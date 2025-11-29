@@ -5,6 +5,38 @@
     {
       "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\configuration\\serviceinitializer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:configuration\\serviceinitializer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\controllers\\usercontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:controllers\\usercontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\repositories\\userrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:repositories\\userrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\services\\userservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:services\\userservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\meadow.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:meadow.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\context\\meadowdbcontext.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:context\\meadowdbcontext.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|d:\\faks\\pmu\\meadow\\backend\\meadow\\dotnet-tools.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
+      "RelativeMoniker": "D:0:0:{1E7FB556-17D5-47A4-8F03-8E0E071480D4}|Meadow.csproj|solutionrelative:dotnet-tools.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
     }
   ],
   "DocumentGroupContainers": [
@@ -14,8 +46,112 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 0,
+          "SelectedChildIndex": 8,
           "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "ServiceInitializer.cs",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Configuration\\ServiceInitializer.cs",
+              "RelativeDocumentMoniker": "Configuration\\ServiceInitializer.cs",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Configuration\\ServiceInitializer.cs",
+              "RelativeToolTip": "Configuration\\ServiceInitializer.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAcAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-11-29T19:32:59.855Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "UserService.cs",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Services\\UserService.cs",
+              "RelativeDocumentMoniker": "Services\\UserService.cs",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Services\\UserService.cs",
+              "RelativeToolTip": "Services\\UserService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABEAAAA4AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-11-29T19:10:52.007Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "UserRepository.cs",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Repositories\\UserRepository.cs",
+              "RelativeDocumentMoniker": "Repositories\\UserRepository.cs",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Repositories\\UserRepository.cs",
+              "RelativeToolTip": "Repositories\\UserRepository.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA8AAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-11-29T19:08:53.754Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "UserController.cs",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Controllers\\UserController.cs",
+              "RelativeDocumentMoniker": "Controllers\\UserController.cs",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Controllers\\UserController.cs",
+              "RelativeToolTip": "Controllers\\UserController.cs",
+              "ViewState": "AgIAAAEAAAAAAAAAAAAIwBQAAAA9AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-11-29T19:07:33.995Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "Meadow",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Meadow.csproj",
+              "RelativeDocumentMoniker": "Meadow.csproj",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Meadow.csproj",
+              "RelativeToolTip": "Meadow.csproj",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
+              "WhenOpened": "2025-11-29T19:06:28.704Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "MeadowDbContext.cs",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Context\\MeadowDbContext.cs",
+              "RelativeDocumentMoniker": "Context\\MeadowDbContext.cs",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Context\\MeadowDbContext.cs",
+              "RelativeToolTip": "Context\\MeadowDbContext.cs",
+              "ViewState": "AgIAACYAAAAAAAAAAAAqwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-11-29T19:00:46.804Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "dotnet-tools.json",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\dotnet-tools.json",
+              "RelativeDocumentMoniker": "dotnet-tools.json",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\dotnet-tools.json",
+              "RelativeToolTip": "dotnet-tools.json",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAsAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
+              "WhenOpened": "2025-11-29T18:34:49.602Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "appsettings.json",
+              "DocumentMoniker": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\appsettings.json",
+              "RelativeDocumentMoniker": "appsettings.json",
+              "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\appsettings.json",
+              "RelativeToolTip": "appsettings.json",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAkAAAANAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
+              "WhenOpened": "2025-11-29T18:11:36.748Z",
+              "EditorCaption": ""
+            },
             {
               "$type": "Document",
               "DocumentIndex": 0,
@@ -24,7 +160,7 @@
               "RelativeDocumentMoniker": "Program.cs",
               "ToolTip": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Program.cs",
               "RelativeToolTip": "Program.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAAYAAAAAAAAAAAAAACkAAAAYAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2025-11-26T21:55:29.268Z",
               "EditorCaption": ""

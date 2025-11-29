@@ -1,0 +1,21 @@
+﻿using Meadow.Context;
+using Meadow.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Meadow.Repositories
+{
+    public class UserRepository
+    {
+        private readonly MeadowDbContext _context;
+
+        public UserRepository(MeadowDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<List<User>> GetAllUsersAsync()
+        {
+            return await _context.Users.ToListAsync();
+        }
+    }
+}
