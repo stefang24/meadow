@@ -23,8 +23,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val navController= rememberNavController()
             NavHost(navController=navController, startDestination = Routes.Login,builder={
-                composable(Routes.Registracion){
-                    Registracion(navController)
+                composable(Routes.Registration){
+                    Registration(navController)
                 }
                 composable(Routes.Login){
                     Login(navController)

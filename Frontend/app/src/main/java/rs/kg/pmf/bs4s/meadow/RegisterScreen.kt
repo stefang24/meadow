@@ -11,14 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
 
 @Composable
-fun Registracion(navController: NavController){
+fun Registration(navController: NavController){
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "registracion"
+            text = "registration"
         )
         Button(onClick = {
             navController.navigate(Routes.Login)
