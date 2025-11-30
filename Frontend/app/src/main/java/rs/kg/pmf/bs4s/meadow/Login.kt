@@ -60,7 +60,7 @@ fun Login(navController: NavController) {
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             Text(
-                text = "Molimo unesite VaÅ¡e akademske podatke.",
+                text = "Molimo unesite Vaše akademske podatke.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Black,
                 textAlign = TextAlign.Center,
@@ -91,7 +91,7 @@ fun Login(navController: NavController) {
                 value = password,
                 onValueChange = { password = it },
                 label = { Text("Lozinka") },
-                placeholder = { Text("â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢") },
+                placeholder = { Text("••••••••") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
