@@ -25,5 +25,10 @@ fun Login(navController: NavController){
         }) {
             Text("idi na register")
         }
+        Button(onClick = {
+            navController.navigate(Routes.Home)
+        }) {
+            Text("idi na Home")
+        }
     }
 }
