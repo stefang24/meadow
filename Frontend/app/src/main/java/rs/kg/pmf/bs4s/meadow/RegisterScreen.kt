@@ -1,6 +1,5 @@
 package rs.kg.pmf.bs4s.meadow
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -32,8 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -41,14 +42,18 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import rs.kg.pmf.bs4s.meadow.config.AcademicEmailDomains
 
-val PurpleMeadow = Color(0xFF8C36E2)
+
 @Composable
 fun Registration(navController: NavController){
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
     var isPasswordVisible by remember { mutableStateOf(false) }
+
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
 
     val focusManager = LocalFocusManager.current
 
@@ -68,17 +73,11 @@ fun Registration(navController: NavController){
     ) {
         Spacer(Modifier.height(80.dp))
 
-        //Image(
-        //    painter = painterResource(id = R.drawable.meadow_logo),
-        //    contentDescription = "Meadow Logo",
-        //    modifier = Modifier.size(64.dp)
-        //)
         Spacer(Modifier.height(32.dp))
 
         Text(
             text = "Registracija",
             style = MaterialTheme.typography.headlineLarge.copy(
-                fontWeight = FontWeight.Bold,
                 fontSize = 32.sp
             ),
             color = Color.Black
@@ -98,7 +97,7 @@ fun Registration(navController: NavController){
 
         Text(
             text = "Akademski email",
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.Start)
@@ -106,18 +105,32 @@ fun Registration(navController: NavController){
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = email,
-            onValueChange = { email = it },
+            onValueChange = {
+                email = it
+                emailError = null // reset greška kad korisnik kuca
+            },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(8.dp),
             placeholder = { Text("akademski.email@univerzitet.rs") },
-            singleLine = true
+            singleLine = true,
+            isError = emailError != null
         )
+        if (emailError != null) {
+            Text(
+                text = emailError!!,
+                color = Color.Red,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp)
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
 
         Text(
             text = "Lozinka",
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.Start)
@@ -125,31 +138,58 @@ fun Registration(navController: NavController){
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = password,
-            onValueChange = { password = it },
+            onValueChange = {
+                password = it
+                passwordError = null
+            },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(8.dp),
             placeholder = { Text("******") },
             singleLine = true,
-
             visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-
             trailingIcon = {
-                val image = if (isPasswordVisible)
-                    Icons.Filled.Visibility
-                else Icons.Filled.VisibilityOff
-
+                val image = if (isPasswordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
                 val description = if (isPasswordVisible) "Sakrij lozinku" else "Prikaži lozinku"
-
                 IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                     Icon(imageVector = image, contentDescription = description)
                 }
-            }
+            },
+            isError = passwordError != null
         )
+        if (passwordError != null) {
+            Text(
+                text = passwordError!!,
+                color = Color.Red,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp)
+            )
+        }
 
         Spacer(Modifier.height(32.dp))
 
         Button(
-            onClick = { focusManager.clearFocus() },
+            onClick = {
+                focusManager.clearFocus()
+
+                emailError = when {
+                    email.isBlank() -> "Unesite email"
+                    !isAcademicEmail(email) -> "Email mora biti akademskog domena (.ac.rs / .edu.rs)"
+                    else -> null
+                }
+
+                passwordError = when {
+                    password.isBlank() -> "Unesite lozinku"
+                    password.length <= 3 -> "Lozinka mora biti duža od 3 karaktera"
+                    else -> null
+                }
+
+                if (emailError == null && passwordError == null) {
+                    // TODO: send verification link
+                    // npr. viewModel.sendVerification(email, password)
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -161,22 +201,40 @@ fun Registration(navController: NavController){
             Text(
                 text = "Pošalji verifikacioni link",
                 fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
             )
         }
 
         Spacer(Modifier.height(24.dp))
 
-        Text(
-            text = "Već imate nalog? Prijavite se",
-            style = MaterialTheme.typography.bodyLarge.copy(
-                textDecoration = TextDecoration.Underline
-            ),
-            color = MeadowColors.VividPurple,
-            modifier = Modifier.clickable {
-                navController.navigate(Routes.Login)
+        val loginAnnotated = buildAnnotatedString {
+            append("Već imate nalog? ")
+            pushStringAnnotation(tag = "LOGIN", annotation = "login")
+            withStyle(style = SpanStyle(color = MeadowColors.VividPurple, textDecoration = TextDecoration.Underline)) {
+                append("Prijavite se")
+            }
+            pop()
+        }
+
+        ClickableText(
+            text = loginAnnotated,
+            style = MaterialTheme.typography.bodyLarge.copy(color = Color.Black),
+            onClick = { offset ->
+                val annotations = loginAnnotated.getStringAnnotations(tag = "LOGIN", start = offset, end = offset)
+                if (annotations.isNotEmpty()) {
+                    navController.navigate(Routes.Login)
+                }
             }
         )
+    }
+}
 
+fun isAcademicEmail(email: String): Boolean {
+    val parts = email.lowercase().trim().split("@")
+    if (parts.size != 2) return false
+
+    val domain = parts[1]
+    return AcademicEmailDomains.list.any {
+        domain == it || domain.endsWith(".$it")
     }
 }
