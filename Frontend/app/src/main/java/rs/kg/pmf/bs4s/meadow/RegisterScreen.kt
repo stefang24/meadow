@@ -107,7 +107,7 @@ fun Registration(navController: NavController){
             value = email,
             onValueChange = {
                 email = it
-                emailError = null // reset greška kad korisnik kuca
+                emailError = null
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(8.dp),
