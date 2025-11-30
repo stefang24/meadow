@@ -5,10 +5,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,13 +22,21 @@ import coil.compose.rememberAsyncImagePainter
 import rs.kg.pmf.bs4s.meadow.components.InterestChip
 import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import rs.kg.pmf.bs4s.meadow.Routes
+import rs.kg.pmf.bs4s.meadow.models.ProfileViewModel
+import rs.kg.pmf.bs4s.meadow.profileViewModelFactory
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(navController: NavController, profile: UserProfile, onInterestsClick: () -> Unit) {
+fun ProfileScreen(navController: NavController, profile: UserProfile, onInterestsClick: () -> Unit, viewModel: ProfileViewModel = viewModel(factory = profileViewModelFactory),) {
+
+    val userProfile by viewModel.userProfile.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+
+    val scrollState = rememberScrollState()
+
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Moj Profil") })
@@ -39,6 +51,7 @@ fun ProfileScreen(navController: NavController, profile: UserProfile, onInterest
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
+                    .verticalScroll(scrollState)
                     .weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -52,6 +65,15 @@ fun ProfileScreen(navController: NavController, profile: UserProfile, onInterest
                         .size(120.dp)
                         .clip(CircleShape)
                 )
+                if (isLoading) {
+                    CircularProgressIndicator()
+                } else if (userProfile != null) {
+                    Column {
+                        Text(userProfile!!.firstName, style = MaterialTheme.typography.headlineMedium)
+                    }
+                } else {
+                    Text("Greška pri učitavanju profila.")
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 

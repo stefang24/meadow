@@ -2,6 +2,7 @@ package rs.kg.pmf.bs4s.meadow
 
 import InterestSelectionScreen
 import MainScreen
+import UserService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,10 +12,28 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import rs.kg.pmf.bs4s.meadow.models.ProfileViewModelFactory
+
+const val BASE_URL = "http://10.0.2.2:5051/"
+val retrofit = Retrofit.Builder()
+    .baseUrl(BASE_URL)
+    .addConverterFactory(GsonConverterFactory.create())
+    .build()
+
+val userService: UserService = retrofit.create(UserService::class.java)
+
+val profileViewModelFactory = ProfileViewModelFactory(userService)
 
 class MainActivity : ComponentActivity() {
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+
+
         enableEdgeToEdge()
         setContent {
             val navController= rememberNavController()

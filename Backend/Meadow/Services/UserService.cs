@@ -1,6 +1,5 @@
 ﻿using Meadow.Models;
 using Meadow.Repositories;
-using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Services
 {
@@ -16,6 +15,11 @@ namespace Meadow.Services
         public async Task<List<User>> GetAllUsersAsync()
         {
             return await _repository.GetAllUsersAsync();
+        }
+
+        public async Task<User?> GetUserByIdAsync(long id)
+        {
+            return await _repository.GetUserByIdAsync(id);
         }
     }
 }

@@ -62,6 +62,9 @@ dependencies {
 	implementation("androidx.compose.material:material-icons-core")
 	implementation("io.coil-kt:coil-compose:2.5.0")
 	implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+    implementation("com.squareup.retrofit2:retrofit:2.9.0") 
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0") 
+    implementation("com.jakewharton.retrofit:retrofit2-kotlin-coroutines-adapter:0.9.2")
 
     val nav_version = "2.9.6"
 
