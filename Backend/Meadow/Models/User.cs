@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace Meadow.Models;
+﻿namespace Meadow.Models;
 
 public partial class User
 {

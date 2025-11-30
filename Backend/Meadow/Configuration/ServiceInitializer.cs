@@ -1,5 +1,6 @@
 ﻿using Meadow.Repositories;
 using Meadow.Services;
+using Meadow.Services.ExternalSystems.MLService;
 
 namespace Meadow.Configuration
 {
@@ -9,6 +10,7 @@ namespace Meadow.Configuration
         {
             services.AddScoped<UserRepository>();
             services.AddScoped<UserService>();
+            services.AddScoped<IMLService, MLService>();
 
             return services;
         }

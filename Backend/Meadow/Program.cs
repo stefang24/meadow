@@ -1,5 +1,6 @@
-using Meadow.Context;
+using Meadow.Common.ConfigProvider;
 using Meadow.Configuration;
+using Meadow.Context;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +30,8 @@ var connectionString = builder.Configuration.GetConnectionString("MeadowPoolerCo
 builder.Services.AddDbContext<MeadowDbContext>(options =>
     options.UseNpgsql(connectionString)
 );
+
+ConfigProvider.Initialize(builder.Configuration);
 
 var app = builder.Build();
 
