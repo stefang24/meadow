@@ -1,9 +1,9 @@
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import rs.kg.pmf.bs4s.meadow.ui.theme.Black
 import rs.kg.pmf.bs4s.meadow.ui.theme.Yellow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,11 +36,14 @@ fun InterestSelectionScreen(
         bottomBar = {
             Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                 Button(
-                    onClick = viewModel::saveInterests,
+                    onClick = onBack,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Yellow
+                        containerColor = Yellow,
+                        contentColor = Black
                     ),
+                    border = BorderStroke(2.dp, Black),
                     modifier = Modifier.fillMaxWidth().height(50.dp)
+
                 ) {
                     Text("Sačuvaj Izbore")
                 }
