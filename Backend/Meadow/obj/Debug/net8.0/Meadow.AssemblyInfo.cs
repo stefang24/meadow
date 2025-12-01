@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Meadow")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c3f841fc26ba58287b15654f4ee886c3160c4f0b")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+40b81c66bad8976fd9d69c1d0460769d5b668e89")]
 [assembly: System.Reflection.AssemblyProductAttribute("Meadow")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Meadow")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

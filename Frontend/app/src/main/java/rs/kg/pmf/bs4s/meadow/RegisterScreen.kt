@@ -186,8 +186,7 @@ fun Registration(navController: NavController){
                 }
 
                 if (emailError == null && passwordError == null) {
-                    // TODO: send verification link
-                    // npr. viewModel.sendVerification(email, password)
+                    navController.navigate(Routes.Verification)
                 }
             },
             modifier = Modifier
