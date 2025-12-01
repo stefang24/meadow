@@ -143,5 +143,10 @@ fun Login(navController: NavController) {
 
             Spacer(modifier = Modifier.weight(1f))
         }
+        Button(onClick = {
+            navController.navigate(Routes.Home)
+        }) {
+            Text("idi na Home")
+        }
     }
 }

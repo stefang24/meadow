@@ -27,7 +27,9 @@ builder.Services.AddCors(options =>
 var connectionString = builder.Configuration.GetConnectionString("MeadowPoolerConnection");
 
 builder.Services.AddDbContext<MeadowDbContext>(options =>
-    options.UseNpgsql(connectionString)
+    {
+        options.UseNpgsql(connectionString);
+    }, ServiceLifetime.Scoped
 );
 
 var app = builder.Build();
@@ -41,7 +43,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 
 app.UseAuthorization();
 

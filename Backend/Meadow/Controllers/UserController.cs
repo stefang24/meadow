@@ -1,5 +1,4 @@
 ﻿using Meadow.Services;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Meadow.Controllers
@@ -19,6 +18,12 @@ namespace Meadow.Controllers
         public async Task<IActionResult> GetAllUsers()
         {
             return Ok(await _userService.GetAllUsersAsync());
+        }
+
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetUserById(long id)
+        {
+            return Ok(await _userService.GetUserByIdAsync(id));
         }
     }
 }
