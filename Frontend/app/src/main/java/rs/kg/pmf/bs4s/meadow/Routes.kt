@@ -6,4 +6,5 @@ object Routes {
     var Profil="ProfileScreen"
     var Home = "MainScreen"
     var Interests = "InterestSelectionScreen"
+    var Verification="Verification"
 }
