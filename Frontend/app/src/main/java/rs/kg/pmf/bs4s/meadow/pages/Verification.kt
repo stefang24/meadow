@@ -1,4 +1,4 @@
-package rs.kg.pmf.bs4s.meadow
+package rs.kg.pmf.bs4s.meadow.pages
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

@@ -1,4 +1,4 @@
-package rs.kg.pmf.bs4s.meadow
+package rs.kg.pmf.bs4s.meadow.pages
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -17,7 +17,7 @@ import androidx.navigation.NavController
 import rs.kg.pmf.bs4s.meadow.ui.theme.OffWhite
 import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
 import rs.kg.pmf.bs4s.meadow.ui.theme.Black
-import rs.kg.pmf.bs4s.meadow.Routes
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.R
 
 @Composable

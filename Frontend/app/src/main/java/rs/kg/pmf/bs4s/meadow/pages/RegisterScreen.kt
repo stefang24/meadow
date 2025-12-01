@@ -1,4 +1,4 @@
-package rs.kg.pmf.bs4s.meadow
+package rs.kg.pmf.bs4s.meadow.pages
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import rs.kg.pmf.bs4s.meadow.config.AcademicEmailDomains
+import rs.kg.pmf.bs4s.meadow.config.Routes
+import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
 
 
 @Composable
@@ -97,7 +99,7 @@ fun Registration(navController: NavController){
 
         Text(
             text = "Akademski email",
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.Start)
@@ -130,7 +132,7 @@ fun Registration(navController: NavController){
 
         Text(
             text = "Lozinka",
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.Start)
@@ -194,13 +196,13 @@ fun Registration(navController: NavController){
                 .height(56.dp),
             shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MeadowColors.VividPurple
+                containerColor = PurplePrimary
             )
         ) {
             Text(
                 text = "Pošalji verifikacioni link",
                 fontSize = 18.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold
             )
         }
 
@@ -209,7 +211,7 @@ fun Registration(navController: NavController){
         val loginAnnotated = buildAnnotatedString {
             append("Već imate nalog? ")
             pushStringAnnotation(tag = "LOGIN", annotation = "login")
-            withStyle(style = SpanStyle(color = MeadowColors.VividPurple, textDecoration = TextDecoration.Underline)) {
+            withStyle(style = SpanStyle(color = PurplePrimary, textDecoration = TextDecoration.Underline)) {
                 append("Prijavite se")
             }
             pop()

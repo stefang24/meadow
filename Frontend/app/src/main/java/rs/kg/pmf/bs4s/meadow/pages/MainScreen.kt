@@ -10,7 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import rs.kg.pmf.bs4s.meadow.R
-import rs.kg.pmf.bs4s.meadow.Routes
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
 import android.util.Log
