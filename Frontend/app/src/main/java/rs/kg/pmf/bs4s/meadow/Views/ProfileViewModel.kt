@@ -1,4 +1,4 @@
-package rs.kg.pmf.bs4s.meadow.models
+package rs.kg.pmf.bs4s.meadow.Views
 
 import UserService
 import android.util.Log
@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.models.User
 
 class ProfileViewModel(
 

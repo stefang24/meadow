@@ -24,7 +24,7 @@ import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import rs.kg.pmf.bs4s.meadow.models.ProfileViewModel
+import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModel
 import rs.kg.pmf.bs4s.meadow.profileViewModelFactory
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 

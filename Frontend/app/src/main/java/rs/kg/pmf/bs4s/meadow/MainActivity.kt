@@ -15,7 +15,7 @@ import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
-import rs.kg.pmf.bs4s.meadow.models.ProfileViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.Registration
 import rs.kg.pmf.bs4s.meadow.pages.Verification
