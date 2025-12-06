@@ -1,4 +1,4 @@
-﻿namespace Meadow.Models;
+﻿namespace Meadow.Models.Entities;
 
 public partial class User
 {

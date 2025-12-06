@@ -1,4 +1,5 @@
-﻿using Meadow.Services;
+﻿using Meadow.Models;
+using Meadow.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Meadow.Controllers
@@ -9,7 +10,7 @@ namespace Meadow.Controllers
     {
         private readonly UserService _userService;
 
-        public UserController(UserService userService) 
+        public UserController(UserService userService)
         {
             _userService = userService;
         }
@@ -25,5 +26,7 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.GetUserByIdAsync(id));
         }
+
+        //public  async Task<IActionResult> InsertNewUser()
     }
 }
