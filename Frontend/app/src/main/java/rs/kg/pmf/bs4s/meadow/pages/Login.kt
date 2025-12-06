@@ -19,15 +19,24 @@ import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
 import rs.kg.pmf.bs4s.meadow.ui.theme.Black
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.R
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.viewmodel.compose.viewModel
+import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 
 @Composable
-fun Login(navController: NavController) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+fun Login(
+    navController: NavController,
+    viewModel: LoginViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
 
-    val performLogin: () -> Unit = {
-        // TODO backend
-        println("Podaci spremni za slanje na backend: Email=$email, Lozinka=$password")
+    // Kada se uspešno uloguje, idi na Home
+    LaunchedEffect(uiState.isLoggedIn) {
+        if (uiState.isLoggedIn) {
+            navController.navigate(Routes.Home) {
+                popUpTo(Routes.Login) { inclusive = true }  // da se ne vrati na login back dugmetom
+            }
+        }
     }
 
     Scaffold(
@@ -52,7 +61,6 @@ fun Login(navController: NavController) {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 2. Forma za Prijavu
             Text(
                 text = "Prijava",
                 style = MaterialTheme.typography.headlineMedium,
@@ -67,10 +75,10 @@ fun Login(navController: NavController) {
                 modifier = Modifier.padding(bottom = 32.dp)
             )
 
-            // Polje za Akademski email
+            // Email
             OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
+                value = uiState.email,
+                onValueChange = { viewModel.onEmailChange(it) },
                 label = { Text("Akademski email") },
                 placeholder = { Text("akademskimejl@primer.ac.rs") },
                 singleLine = true,
@@ -86,10 +94,10 @@ fun Login(navController: NavController) {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Polje za Lozinku
+            // Lozinka
             OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
+                value = uiState.password,
+                onValueChange = { viewModel.onPasswordChange(it) },
                 label = { Text("Lozinka") },
                 placeholder = { Text("••••••••") },
                 singleLine = true,
@@ -104,11 +112,26 @@ fun Login(navController: NavController) {
                 )
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Greška ako postoji
+            if (uiState.errorMessage != null) {
+                Text(
+                    text = uiState.errorMessage!!,
+                    color = Color.Red,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Dugme "Prijavite se"
             Button(
-                onClick = performLogin,
+                onClick = { viewModel.login() },
+                enabled = !uiState.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -117,7 +140,15 @@ fun Login(navController: NavController) {
                     contentColor = OffWhite
                 )
             ) {
-                Text("Prijavite se", style = MaterialTheme.typography.titleMedium)
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = OffWhite
+                    )
+                } else {
+                    Text("Prijavite se", style = MaterialTheme.typography.titleMedium)
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -142,11 +173,6 @@ fun Login(navController: NavController) {
             }
 
             Spacer(modifier = Modifier.weight(1f))
-        }
-        Button(onClick = {
-            navController.navigate(Routes.Home)
-        }) {
-            Text("idi na Home")
         }
     }
 }
