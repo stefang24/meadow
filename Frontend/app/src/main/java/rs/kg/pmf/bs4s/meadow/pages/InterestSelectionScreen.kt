@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import rs.kg.pmf.bs4s.meadow.Views.InterestsViewModel
 import rs.kg.pmf.bs4s.meadow.ui.theme.Black
 import rs.kg.pmf.bs4s.meadow.ui.theme.Yellow
 

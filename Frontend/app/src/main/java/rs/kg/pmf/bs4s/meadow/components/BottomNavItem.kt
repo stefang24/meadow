@@ -1,7 +1,7 @@
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import rs.kg.pmf.bs4s.meadow.Routes
+import rs.kg.pmf.bs4s.meadow.config.Routes
 
 sealed class BottomNavItem(val route: String, val icon: ImageVector, val label: String) {
     object Home : BottomNavItem(Routes.Home, Icons.Default.Home, "Početna")

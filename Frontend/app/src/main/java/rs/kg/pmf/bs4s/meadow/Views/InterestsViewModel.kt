@@ -1,17 +1,31 @@
+package rs.kg.pmf.bs4s.meadow.Views
+
+import InterestItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Coffee
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 
 class InterestsViewModel : ViewModel() {
 
     private val _allInterests = MutableStateFlow(
         listOf(
             // Akademski
-            InterestItem(1, "Matematika", Icons.AutoMirrored.Outlined.MenuBook, InterestType.ACADEMIC),
+            InterestItem(
+                1,
+                "Matematika",
+                Icons.AutoMirrored.Outlined.MenuBook,
+                InterestType.ACADEMIC
+            ),
             InterestItem(2, "Informatika", Icons.Outlined.Code, InterestType.ACADEMIC),
             InterestItem(3, "Biologija", Icons.Outlined.Science, InterestType.ACADEMIC),
             // Stilovi

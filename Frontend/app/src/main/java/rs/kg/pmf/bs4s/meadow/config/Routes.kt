@@ -1,4 +1,4 @@
-package rs.kg.pmf.bs4s.meadow
+package rs.kg.pmf.bs4s.meadow.config
 
 object Routes {
     var Registration="Registration"
@@ -6,4 +6,5 @@ object Routes {
     var Profil="ProfileScreen"
     var Home = "MainScreen"
     var Interests = "InterestSelectionScreen"
+    var Verification="Verification"
 }
