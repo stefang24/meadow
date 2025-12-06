@@ -12,6 +12,6 @@ interface UserService {
         @Path("userId") userId: Int
     ): User
 
-    @POST("api/user/insert")
+    @POST("api/user/insertuser")
     suspend fun insertUser(@Body user: UserRegistration): UserRegistrationResponse
 }

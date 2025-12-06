@@ -2,6 +2,7 @@ package rs.kg.pmf.bs4s.meadow
 
 import InterestSelectionScreen
 import MainScreen
+import RegistrationViewModel
 import UserService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,7 +18,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.Login
-import rs.kg.pmf.bs4s.meadow.pages.Registration
+import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
 import rs.kg.pmf.bs4s.meadow.pages.Verification
 
 const val BASE_URL = "http://10.0.2.2:5051/"
@@ -29,7 +30,7 @@ val retrofit = Retrofit.Builder()
 val userService: UserService = retrofit.create(UserService::class.java)
 
 val profileViewModelFactory = ProfileViewModelFactory(userService)
-
+val registrationViewModelFactory=RegistrationViewModel(userService)
 class MainActivity : ComponentActivity() {
 
 
@@ -43,7 +44,7 @@ class MainActivity : ComponentActivity() {
             val navController= rememberNavController()
             NavHost(navController=navController, startDestination = Routes.Login,builder={
                 composable(Routes.Registration){
-                    Registration(navController)
+                    RegistrationScreen(navController,registrationViewModelFactory)
                 }
                 composable(Routes.Login){
                     Login(navController)
