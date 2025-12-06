@@ -1,5 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.Views
 
+import UserService
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModel
