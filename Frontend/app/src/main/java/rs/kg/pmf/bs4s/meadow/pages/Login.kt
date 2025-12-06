@@ -30,7 +30,7 @@ fun Login(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    // Kada se uspešno uloguje, idi na Home
+    
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
             navController.navigate(Routes.Home) {
@@ -52,7 +52,6 @@ fun Login(
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            // Logo
             Image(
                 painter = painterResource(id = R.drawable.logo),
                 contentDescription = "Meadow Logo",
@@ -75,7 +74,6 @@ fun Login(
                 modifier = Modifier.padding(bottom = 32.dp)
             )
 
-            // Email
             OutlinedTextField(
                 value = uiState.email,
                 onValueChange = { viewModel.onEmailChange(it) },
@@ -94,7 +92,6 @@ fun Login(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Lozinka
             OutlinedTextField(
                 value = uiState.password,
                 onValueChange = { viewModel.onPasswordChange(it) },
@@ -114,7 +111,7 @@ fun Login(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Greška ako postoji
+            
             if (uiState.errorMessage != null) {
                 Text(
                     text = uiState.errorMessage!!,
@@ -128,7 +125,7 @@ fun Login(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Dugme "Prijavite se"
+            
             Button(
                 onClick = { viewModel.login() },
                 enabled = !uiState.isLoading,

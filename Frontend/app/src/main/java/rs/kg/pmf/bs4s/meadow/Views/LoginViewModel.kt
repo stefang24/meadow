@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-// UI state za login
 data class LoginUiState(
     val email: String = "",
     val password: String = "",
@@ -56,7 +55,7 @@ class LoginViewModel() : ViewModel() {
                 // zavisi od apija
                 val response = userService.login(current.email, current.password)
 
-                // Ako je prošlo ok:
+                
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     isLoggedIn = true
