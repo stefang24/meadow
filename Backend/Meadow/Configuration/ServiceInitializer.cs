@@ -1,4 +1,5 @@
-﻿using Meadow.Common.Mapping;
+﻿using MapsterMapper;
+using Meadow.Common.Mapping;
 using Meadow.Repositories;
 using Meadow.Services;
 using Meadow.Services.ExternalSystems.MLService;
@@ -14,7 +15,6 @@ namespace Meadow.Configuration
             services.AddScoped<UserRepository>();
             services.AddScoped<UserService>();
             services.AddScoped<IMLService, MLService>();
-
             return services;
         }
     }

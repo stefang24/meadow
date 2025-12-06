@@ -1,4 +1,5 @@
 ﻿using Meadow.Models;
+using Meadow.Models.DTOs;
 using Meadow.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,9 +28,26 @@ namespace Meadow.Controllers
             return Ok(await _userService.GetUserByIdAsync(id));
         }
 
-        //public async Task<IActionResult> InsertNewUser(){
-            
-            
-        //}
+        [HttpPost("insertuser")]
+        public async Task<IActionResult> InsertNewUser([FromBody] UserInsertRequestDto user)
+        {
+            try
+            {
+                var result = await _userService.InsertNewUser(user);
+
+                if (result == null)
+                {
+                    return BadRequest("Neuspešna registracija (validacija ili DB problem).");
+                }
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                // ovde bi trebalo logovati ex (ILogger)
+                return StatusCode(500, $"Server error: {ex.Message}");
+                //if (ex.Message == "EMAIL_EXISTS")
+                //    return Conflict(new { message = "Email već postoji!" });
+            }
+        }
     }
 }
