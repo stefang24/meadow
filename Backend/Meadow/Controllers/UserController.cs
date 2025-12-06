@@ -43,10 +43,12 @@ namespace Meadow.Controllers
             }
             catch (Exception ex)
             {
-                // ovde bi trebalo logovati ex (ILogger)
+                // ovde bi trebalo logovati (ILogger)
+                
+                if (ex.Message == "EMAIL_EXISTS")
+                    return Conflict(new { message = "Email već postoji!" });
+
                 return StatusCode(500, $"Server error: {ex.Message}");
-                //if (ex.Message == "EMAIL_EXISTS")
-                //    return Conflict(new { message = "Email već postoji!" });
             }
         }
     }

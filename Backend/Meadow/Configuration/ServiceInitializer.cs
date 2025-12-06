@@ -15,6 +15,8 @@ namespace Meadow.Configuration
             services.AddScoped<UserRepository>();
             services.AddScoped<UserService>();
             services.AddScoped<IMLService, MLService>();
+
+            services.AddTransient<IEmailService, EmailService>();
             return services;
         }
     }

@@ -34,9 +34,9 @@ namespace Meadow.Repositories
             }
             return user;
         }
-        //public async Task<bool> EmailExistsAsync(string email)
-        //{
-        //    return await _context.Users.AnyAsync(x => x.Email == email);
-        //}
+        public async Task<bool> EmailExistsAsync(string email)
+        {
+            return await _context.Users.AnyAsync(x => x.Email == email);
+        }
     }
 }
