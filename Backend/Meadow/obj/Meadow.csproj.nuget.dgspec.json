@@ -1,23 +1,23 @@
 {
   "format": 1,
   "restore": {
-    "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Meadow.csproj": {}
+    "D:\\CODE\\Meadow\\meadow\\Backend\\Meadow\\Meadow.csproj": {}
   },
   "projects": {
-    "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Meadow.csproj": {
+    "D:\\CODE\\Meadow\\meadow\\Backend\\Meadow\\Meadow.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Meadow.csproj",
+        "projectUniqueName": "D:\\CODE\\Meadow\\meadow\\Backend\\Meadow\\Meadow.csproj",
         "projectName": "Meadow",
-        "projectPath": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\Meadow.csproj",
-        "packagesPath": "C:\\Users\\stefi\\.nuget\\packages\\",
-        "outputPath": "D:\\faks\\PMU\\meadow\\Backend\\Meadow\\obj\\",
+        "projectPath": "D:\\CODE\\Meadow\\meadow\\Backend\\Meadow\\Meadow.csproj",
+        "packagesPath": "C:\\Users\\aleks\\.nuget\\packages\\",
+        "outputPath": "D:\\CODE\\Meadow\\meadow\\Backend\\Meadow\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
-          "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
+          "D:\\VS SDK\\NuGetPackages"
         ],
         "configFilePaths": [
-          "C:\\Users\\stefi\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Users\\aleks\\AppData\\Roaming\\NuGet\\NuGet.Config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
@@ -50,6 +50,34 @@
         "net8.0": {
           "targetAlias": "net8.0",
           "dependencies": {
+            "Mapster.DependencyInjection": {
+              "target": "Package",
+              "version": "[1.0.1, )"
+            },
+            "Microsoft.EntityFrameworkCore.Design": {
+              "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[8.0.0, )"
+            },
+            "Microsoft.EntityFrameworkCore.Tools": {
+              "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[8.0.0, )"
+            },
+            "Microsoft.Extensions.Configuration.Json": {
+              "target": "Package",
+              "version": "[8.0.0, )"
+            },
+            "Npgsql.EntityFrameworkCore.PostgreSQL": {
+              "target": "Package",
+              "version": "[8.0.0, )"
+            },
+            "Polly": {
+              "target": "Package",
+              "version": "[8.6.5, )"
+            },
             "Swashbuckle.AspNetCore": {
               "target": "Package",
               "version": "[6.6.2, )"
@@ -74,7 +102,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.301/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.305/PortableRuntimeIdentifierGraph.json"
         }
       }
     }
