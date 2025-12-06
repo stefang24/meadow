@@ -16,5 +16,10 @@ namespace Meadow.Services
         {
             return await _repository.GetAllUsersAsync();
         }
+
+        public async Task<User?> GetUserByIdAsync(long id)
+        {
+            return await _repository.GetUserByIdAsync(id);
+        }
     }
 }

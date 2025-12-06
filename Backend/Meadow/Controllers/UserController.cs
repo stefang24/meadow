@@ -19,5 +19,11 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.GetAllUsersAsync());
         }
+
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetUserById(long id)
+        {
+            return Ok(await _userService.GetUserByIdAsync(id));
+        }
     }
 }
