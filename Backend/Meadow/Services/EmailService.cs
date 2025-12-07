@@ -27,11 +27,11 @@ namespace Meadow.Services
                     </body>
                 </html>";
 
-            var smtpHost = _configuration["SmtpSettings:Host"];
-            var smtpPort = int.Parse(_configuration["SmtpSettings:Port"] ?? "587");
-            var smtpUser = _configuration["SmtpSettings:Username"];
-            var smtpPass = _configuration["SmtpSettings:Password"];
-            var senderEmail = _configuration["SmtpSettings:SenderEmail"] ?? "no-reply@yourdomain.com";
+            var smtpHost = _configuration["Smtp:Host"];
+            var smtpPort = int.Parse(_configuration["Smtp:Port"] ?? "587");
+            var smtpUser = _configuration["Smtp:Username"];
+            var smtpPass = _configuration["Smtp:Password"];
+            var senderEmail = _configuration["Smtp:SenderEmail"] ?? "no-reply@yourdomain.com";
 
 
             using (var client = new SmtpClient(smtpHost, smtpPort))

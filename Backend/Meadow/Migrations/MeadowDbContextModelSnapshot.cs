@@ -268,6 +268,13 @@ namespace Meadow.Migrations
                     b.Property<long?>("StudyProgramId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("VerificationToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("VerificationTokenExpires")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Verified")
                         .HasColumnType("boolean");
 
