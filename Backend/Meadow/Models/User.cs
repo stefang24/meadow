@@ -1,6 +1,6 @@
 ﻿namespace Meadow.Models;
 
-public partial class User
+public class User
 {
     public long Id { get; set; }
     public string FirstName { get; set; }
@@ -12,7 +12,7 @@ public partial class User
     public string City { get; set; }
     public string StudyLevel { get; set; }
     public string Gender { get; set; }
-    public long StudyProgramId { get; set; }
-    public StudyProgram StudyProgram { get; set; }
+    public long FacultyStudyProgramId { get; set; }
+    public FacultyStudyProgram FacultyStudyProgram { get; set; }
     public ICollection<UserInterest> UserInterests { get; set; } = new List<UserInterest>();
 }

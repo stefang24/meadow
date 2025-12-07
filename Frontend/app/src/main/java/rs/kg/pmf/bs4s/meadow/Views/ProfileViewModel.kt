@@ -8,14 +8,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.models.User
+import rs.kg.pmf.bs4s.meadow.models.UserProfileDto
 
 class ProfileViewModel(
 
 ) : ViewModel() {
 
     private val userService: UserService
-    private val _userProfile = MutableStateFlow<User?>(null)
-    val userProfile: StateFlow<User?> = _userProfile
+    private val _userProfile = MutableStateFlow<UserProfileDto?>(null)
+    val userProfile: StateFlow<UserProfileDto?> = _userProfile
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -39,6 +40,15 @@ class ProfileViewModel(
                 _userProfile.value = null
             } finally {
                 _isLoading.value = false
+            }
+        }
+    }
+    fun updateProfile(userProfileDto: UserProfileDto) {
+        viewModelScope.launch {
+            try {
+                val res = userService.updateProfile(userProfileDto);
+            } catch (e: Exception) {
+
             }
         }
     }

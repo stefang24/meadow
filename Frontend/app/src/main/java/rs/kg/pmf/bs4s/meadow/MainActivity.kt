@@ -32,11 +32,8 @@ val profileViewModelFactory = ProfileViewModelFactory(userService)
 
 class MainActivity : ComponentActivity() {
 
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-
 
         enableEdgeToEdge()
         setContent {
@@ -48,16 +45,9 @@ class MainActivity : ComponentActivity() {
                 composable(Routes.Login){
                     Login(navController)
                 }
-                val sampleProfile = UserProfile(
-                    imePrezime = "Luka Milinkovic",
-                    titula = "Računarstvo i Informatika, III godina, Univerzitet u Beogradu",
-                    grad = "Beograd",
-                    avatarUrl = "https://i.pinimg.com/736x/25/78/61/25786134576ce0344893b33a051160b1.jpg", // Placeholder
-                    akademskaInteresovanja = listOf("AI", "ML"),
-                    hobiInteresovanja = listOf("Planinarenje", "Čitanje")
-                )
+
                 composable(Routes.Profil){
-                    ProfileScreen(navController, sampleProfile, onInterestsClick = {
+                    ProfileScreen(navController, onInterestsClick = {
                         navController.navigate(Routes.Interests)
                     })
                 }

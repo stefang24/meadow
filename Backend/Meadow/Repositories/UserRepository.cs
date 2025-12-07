@@ -20,7 +20,29 @@ namespace Meadow.Repositories
 
         public async Task<User?> GetUserByIdAsync(long id)
         {
-            return await _context.Users.FindAsync(id);
+            return await _context.Users
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.Faculty)
+                        .ThenInclude(f => f.University)
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.StudyProgram)
+                .Include(u => u.UserInterests)
+                    .ThenInclude(ui => ui.Interest)
+                .FirstOrDefaultAsync(u => u.Id == id);
+        }
+
+        public async Task<String> UpdateProfileAsync(UserProfileDto dto)
+        {
+            var user = await _context.Users.FindAsync(dto.Id);
+            user.FirstName = dto.FirstName;
+            user.LastName = dto.LastName;
+            user.StudyLevel = dto.StudyLevel;
+            user.City = dto.City;
+            user.Gender = dto.Gender;
+
+            await _context.SaveChangesAsync();
+
+            return "Updated";
         }
     }
 }
