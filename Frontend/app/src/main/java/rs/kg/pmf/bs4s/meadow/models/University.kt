@@ -4,6 +4,5 @@ data class University(
     val id: Long,
     val name: String,
     val city: String,
-
     val faculties: List<Faculty> = emptyList()
 )

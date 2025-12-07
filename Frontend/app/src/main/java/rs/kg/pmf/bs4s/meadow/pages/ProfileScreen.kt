@@ -46,6 +46,9 @@ import rs.kg.pmf.bs4s.meadow.models.Faculty
 import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
 import rs.kg.pmf.bs4s.meadow.ApiViewModelFactory
+import rs.kg.pmf.bs4s.meadow.common.FacultySaver
+import rs.kg.pmf.bs4s.meadow.common.StudyProgramSaver
+import rs.kg.pmf.bs4s.meadow.common.UniversitySaver
 import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 
@@ -57,6 +60,8 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
 
     val userProfile by viewModel.userProfile.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isLoadingDetails by viewModel.isLoadingDetails.collectAsState()
+
     var isEditing by rememberSaveable { mutableStateOf(false) }
     var isPassword by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -75,9 +80,9 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
     val allPrograms = viewModel.programs.collectAsState().value // List<Program>
     val allFacultyPrograms = viewModel.facultyPrograms.collectAsState().value
 
-    var selectedUniversity by rememberSaveable { mutableStateOf<University?>(null) }
-    var selectedFaculty by rememberSaveable { mutableStateOf<Faculty?>(null) }
-    var selectedProgram by rememberSaveable { mutableStateOf<StudyProgram?>(null) }
+    var selectedUniversity by rememberSaveable(stateSaver = UniversitySaver) { mutableStateOf<University?>(null) }
+    var selectedFaculty by rememberSaveable(stateSaver = FacultySaver) { mutableStateOf<Faculty?>(null) }
+    var selectedProgram by rememberSaveable(stateSaver = StudyProgramSaver) { mutableStateOf<StudyProgram?>(null) }
 
     var isUniExpanded by remember { mutableStateOf(false) }
     var isFacultyExpanded by remember { mutableStateOf(false) }
@@ -85,11 +90,13 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
 
     var profileImageUrl by rememberSaveable { mutableStateOf(userProfile?.picture) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         selectedImageUri = uri
     }
+
     val context = LocalContext.current
 
     val filteredFaculties = allFaculties.filter { faculty ->
@@ -137,7 +144,8 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                 CircularProgressIndicator()
             }
 
-        } else if(userProfile != null && !isPassword){
+        } else if(userProfile != null && !isPassword && !isLoadingDetails){
+
             LaunchedEffect(userProfile) {
                 editedFirstName = userProfile!!.firstName
                 editedLastName = userProfile!!.lastName
@@ -148,7 +156,9 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                 selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
                 selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
                 selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
+
             }
+
             if(!isEditing) {
                 Column(
                     modifier = Modifier
@@ -205,19 +215,10 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                                 Text("Moji interesi")
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            InterestsBlock(
-                                title = "Akademska interesovanja",
-                                chips = listOf("AI", "ML"),
-                                textColor = Color.White,
-                                color = PurplePrimary
-                            )
-
                             Spacer(modifier = Modifier.height(24.dp))
 
                             InterestsBlock(
-                                title = "Hobi interesovanja",
+                                title = "Interesovanja",
                                 chips = listOf("AI", "ML"),
                                 textColor = Black,
                                 color = Yellow
@@ -252,9 +253,11 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
             }
             else {
                 LaunchedEffect(userProfile) {
+
                     selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
                     selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
                     selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
+
                 }
                 Column(
                     modifier = Modifier

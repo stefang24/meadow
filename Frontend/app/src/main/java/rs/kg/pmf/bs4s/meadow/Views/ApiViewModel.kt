@@ -46,6 +46,9 @@ class ApiViewModel(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
 
+    private val _isLoadingDetails = MutableStateFlow(true)
+    val isLoadingDetails: StateFlow<Boolean> = _isLoadingDetails
+
     private val TEST_USER_ID = 1
 
     init {
@@ -84,6 +87,7 @@ class ApiViewModel(
     }
     fun getAllDetails() {
         viewModelScope.launch {
+            _isLoadingDetails.value = true
             try {
                 val fac = apiService.getAllFaculties()
                 _faculties.value = fac
@@ -96,6 +100,9 @@ class ApiViewModel(
 
             } catch (e: Exception) {
 
+            }
+            finally {
+                _isLoadingDetails.value = false
             }
         }
     }
