@@ -1,13 +1,20 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import android.net.Uri
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -25,25 +32,33 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import rs.kg.pmf.bs4s.meadow.components.InterestChip
-import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import kotlinx.coroutines.newSingleThreadContext
-import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModel
+import coil.compose.rememberAsyncImagePainter
+import coil.compose.rememberImagePainter
+import rs.kg.pmf.bs4s.meadow.Views.ApiViewModel
 import rs.kg.pmf.bs4s.meadow.models.Faculty
 import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
-import rs.kg.pmf.bs4s.meadow.profileViewModelFactory
+import rs.kg.pmf.bs4s.meadow.ApiViewModelFactory
+import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
+
+const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, viewModel: ProfileViewModel = viewModel(factory = profileViewModelFactory),) {
+fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, viewModel: ApiViewModel = viewModel(factory = ApiViewModelFactory),) {
 
     val userProfile by viewModel.userProfile.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     var isEditing by rememberSaveable { mutableStateOf(false) }
+    var isPassword by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     var editedFirstName by rememberSaveable { mutableStateOf("") }
     var editedLastName by rememberSaveable { mutableStateOf("") }
@@ -51,12 +66,15 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
     var editedCity by rememberSaveable { mutableStateOf("") }
     var editedStudyLevel by rememberSaveable { mutableStateOf("") }
 
-    val allPrograms = listOf<StudyProgram>(StudyProgram(1,"SI", null))
-    val allFaculties = listOf<Faculty>(Faculty(1,"PMF","KG", 1, null, null))
-    val allUniversities = listOf<University>(University(1,"Univerzitet u KG","Kragujevac",allFaculties)) // List<University>
+    var currentPassword by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
 
+    val allUniversities = viewModel.universities.collectAsState().value // List<University>
+    val allFaculties = viewModel.faculties.collectAsState().value // List<Faculty>
+    val allPrograms = viewModel.programs.collectAsState().value // List<Program>
+    val allFacultyPrograms = viewModel.facultyPrograms.collectAsState().value
 
-    // --- STANJA ZA IZBOR I PRIKAZ ---
     var selectedUniversity by rememberSaveable { mutableStateOf<University?>(null) }
     var selectedFaculty by rememberSaveable { mutableStateOf<Faculty?>(null) }
     var selectedProgram by rememberSaveable { mutableStateOf<StudyProgram?>(null) }
@@ -65,13 +83,40 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
     var isFacultyExpanded by remember { mutableStateOf(false) }
     var isProgramExpanded by remember { mutableStateOf(false) }
 
+    var profileImageUrl by rememberSaveable { mutableStateOf(userProfile?.picture) }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        selectedImageUri = uri
+    }
+    val context = LocalContext.current
+
+    val filteredFaculties = allFaculties.filter { faculty ->
+        faculty.universityId == selectedUniversity?.id
+    }
+
+    val filteredPrograms = allFacultyPrograms.filter { program ->
+        program.facultyId == selectedFaculty?.id
+    }
 
     fun updateProfile() {
+        if(selectedUniversity == null || selectedFaculty == null || selectedProgram == null)
+        {
+            return;
+        }
+        userProfile!!.facultyStudyProgramId = filteredPrograms.find { program ->
+            program.facultyId == selectedFaculty!!.id && program.studyProgramId == selectedProgram!!.id
+        }!!.id
+        userProfile!!.universityName = selectedUniversity!!.name;
+        userProfile!!.facultyName = selectedFaculty!!.name;
+        userProfile!!.programName = selectedProgram!!.name;
         userProfile!!.firstName = editedFirstName;
         userProfile!!.lastName = editedLastName;
         userProfile!!.gender = editedGender
         userProfile!!.city = editedCity
         userProfile!!.studyLevel = editedStudyLevel
+        selectedImageUri = userProfile!!.picture.toUri()
         viewModel.updateProfile(userProfile!!);
         isEditing = !isEditing;
     }
@@ -82,14 +127,27 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
         }
     ) { paddingValues ->
         if (isLoading) {
-            CircularProgressIndicator()
-        } else if(userProfile != null){
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .verticalScroll(scrollState),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator()
+            }
+
+        } else if(userProfile != null && !isPassword){
             LaunchedEffect(userProfile) {
                 editedFirstName = userProfile!!.firstName
                 editedLastName = userProfile!!.lastName
                 editedGender = userProfile!!.gender
                 editedCity = userProfile!!.city
                 editedStudyLevel = userProfile!!.studyLevel
+                profileImageUrl = BASE_IMAGE_URL + userProfile!!.picture
+                selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
+                selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
+                selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
             }
             if(!isEditing) {
                 Column(
@@ -107,14 +165,25 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                     ) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Column (horizontalAlignment = Alignment.CenterHorizontally){
-                            Image(
-                                painter = rememberAsyncImagePainter("https://static.vecteezy.com/system/resources/thumbnails/035/857/779/small/people-face-avatar-icon-cartoon-character-png.png"),
-                                contentDescription = "Profilna slika",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(120.dp)
-                                    .clip(CircleShape)
+                            ProfileImageSection(
+                                profileImageUrl = profileImageUrl,
+                                selectedImageUri = selectedImageUri,
+                                onImageClick = {
+                                    imagePickerLauncher.launch("image/*")
+                                }
                             )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            Button(
+                                onClick = { viewModel.updateProfileImage(context, selectedImageUri) },
+                                modifier = Modifier
+                                    .height(30.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Yellow,
+                                    contentColor = Black
+                                ), border = BorderStroke(2.dp, Black)
+                            ) {
+                                Text("Azuriraj sliku")
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Text(
@@ -154,7 +223,6 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                                 color = Yellow
                             )
                         }
-                    }
                         Button(
                             onClick = { isEditing = !isEditing },
                             modifier = Modifier
@@ -168,9 +236,26 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                         ) {
                             Text("Izmeni profil")
                         }
+                        Button(
+                            onClick = { isPassword = !isPassword },
+                            modifier = Modifier
+                                .height(40.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PurplePrimary,
+                                contentColor = OffWhite
+                            ), border = BorderStroke(2.dp, Black)
+                        ) {
+                            Text("Izmeni šifru")
+                        }
+                    }
                 }
             }
             else {
+                LaunchedEffect(userProfile) {
+                    selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
+                    selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
+                    selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -184,6 +269,7 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                             .weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+
                         OutlinedTextField(
                             value = editedFirstName,
                             onValueChange = { editedFirstName = it },
@@ -241,10 +327,9 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                                     DropdownMenuItem(
                                         text = { Text(university.name) },
                                         onClick = {
-                                            // 💡 LOGIKA ZA KASKADU
                                             selectedUniversity = university
-                                            selectedFaculty = null // Resetujemo niži nivo
-                                            selectedProgram = null // Resetujemo najniži nivo
+                                            selectedFaculty = null
+                                            selectedProgram = null
                                             isUniExpanded = false
                                         }
                                     )
@@ -252,9 +337,6 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                             }
                         }
 
-                        // =======================================================
-                        // 2. Dropdown za Fakultet (Aktivan samo ako je Uni izabran)
-                        // =======================================================
                         ExposedDropdownMenuBox(
                             expanded = isFacultyExpanded,
                             onExpandedChange = { isFacultyExpanded = !isFacultyExpanded },
@@ -265,7 +347,6 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Fakultet") },
-                                // Onemogućavamo meni ako Univerzitet nije izabran
                                 enabled = selectedUniversity != null,
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isFacultyExpanded) },
                                 modifier = Modifier.menuAnchor().fillMaxWidth()
@@ -275,21 +356,18 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                                 expanded = isFacultyExpanded,
                                 onDismissRequest = { isFacultyExpanded = false }
                             ) {
-                                allFaculties.forEach { faculty ->
+                                filteredFaculties.forEach { faculty ->
                                     DropdownMenuItem(
                                         text = { Text(faculty.name) },
                                         onClick = {
-                                            // 💡 LOGIKA ZA KASKADU
                                             selectedFaculty = faculty
-                                            selectedProgram = null // Resetujemo niži nivo
+                                            selectedProgram = null
                                             isFacultyExpanded = false
                                         }
                                     )
                                 }
                             }
                         }
-
-                        //program
 
                         ExposedDropdownMenuBox(
                             expanded = isProgramExpanded,
@@ -310,19 +388,17 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
                                 expanded = isProgramExpanded,
                                 onDismissRequest = { isProgramExpanded = false }
                             ) {
-                                allPrograms.forEach { program ->
+                                filteredPrograms.forEach { program ->
                                     DropdownMenuItem(
-                                        text = { Text(program.name) },
+                                        text = { Text(allPrograms.find { studyProgram -> studyProgram.id == program.studyProgramId }!!.name )},
                                         onClick = {
-                                            // 💡 LOGIKA ZA KASKADU
-                                            selectedProgram = program
+                                            selectedProgram = allPrograms.find { studyProgram -> studyProgram.id == program.studyProgramId }!!
                                             isProgramExpanded = false
                                         }
                                     )
                                 }
                             }
                         }
-
 
                         Button(
                             onClick = { updateProfile() },
@@ -355,6 +431,70 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
         else {
             Text("Greška pri učitavanju profila.")
         }
+        if (isPassword) {
+            Column(Modifier.padding(top = 120.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+
+                PasswordTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it },
+                    label = "Trenutna šifra"
+                )
+
+                PasswordTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    label = "Nova šifra"
+                )
+
+                PasswordTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = "Potvrdi novu šifru"
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Button(
+                    onClick = {
+                        if (newPassword != confirmPassword) {
+                            Log.e("Password", "Nove šifre se ne podudaraju!")
+                            return@Button
+                        }
+                        if (newPassword.isBlank() || currentPassword.isBlank()) {
+                            Log.e("Password", "Sva polja su obavezna!")
+                            return@Button
+                        }
+
+                        val dto = ChangePasswordDto(
+                            userId = 1,
+                            currentPassword = currentPassword,
+                            newPassword = newPassword
+                        )
+                        viewModel.changePassword(dto)
+
+                        currentPassword = ""
+                        newPassword = ""
+                        confirmPassword = ""
+                        isPassword = !isPassword
+                    }
+                ) {
+                    Text("Sačuvaj novu šifru")
+                }
+                Button(
+                    onClick = { isPassword = !isPassword },
+                    modifier = Modifier
+                        .height(40.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Yellow,
+                        contentColor = Black
+                    ), border = BorderStroke(2.dp, Black)
+                ) {
+                    Text("Otkaži")
+                }
+            }
+        }
     }
 }
 
@@ -385,4 +525,38 @@ fun InterestsBlock(title: String, chips: List<String>, textColor: Color, color: 
             }
         }
     }
+}
+
+@Composable
+fun ProfileImageSection(
+    profileImageUrl: String?,
+    selectedImageUri: Uri?,
+    onImageClick: () -> Unit
+) {
+    val imageSource = selectedImageUri ?: profileImageUrl
+
+    Image(
+        painter = rememberAsyncImagePainter(
+            model = imageSource
+        ),
+        contentDescription = "Slika profila",
+        modifier = Modifier
+            .size(120.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onImageClick),
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.Center
+    )
+}
+
+@Composable
+fun PasswordTextField(value: String, onValueChange: (String) -> Unit, label: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+    )
 }

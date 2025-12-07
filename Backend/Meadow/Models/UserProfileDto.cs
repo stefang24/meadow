@@ -15,5 +15,6 @@
         public string FacultyName { get; set; }
         public string UniversityName { get; set; }
         public ICollection<UserInterest> UserInterests { get; set; } = new List<UserInterest>();
+        public long FacultyStudyProgramId { get; set; }
     }
 }

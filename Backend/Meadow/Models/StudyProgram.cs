@@ -1,4 +1,6 @@
-﻿namespace Meadow.Models
+﻿using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Meadow.Models
 {
     public class StudyProgram
     {

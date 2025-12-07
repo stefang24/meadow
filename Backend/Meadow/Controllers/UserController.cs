@@ -1,6 +1,8 @@
 ﻿using Meadow.Models;
 using Meadow.Services;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Controllers
 {
@@ -30,6 +32,27 @@ namespace Meadow.Controllers
         public async Task<IActionResult> UpdateProfile([FromBody] UserProfileDto dto)
         {
             return Ok(await _userService.UpdateProfileAsync(dto));
+        }
+
+        [HttpPost("upload-image/{userId}")]
+        public async Task<IActionResult> UploadProfileImage(long userId, IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+            {
+                return BadRequest("Nije poslat fajl.");
+            }
+
+            return Ok(await _userService.UploadProfilePictureAsync(userId, file));
+        }
+        [HttpPut("change-password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+        {
+            if (dto == null || string.IsNullOrEmpty(dto.NewPassword))
+            {
+                return BadRequest("Podaci za promenu šifre su neispravni.");
+            }
+
+            return Ok(await _userService.ChangePasswordAsync(dto));
         }
     }
 }

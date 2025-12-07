@@ -4,7 +4,7 @@ data class FacultyStudyProgram(
     val id: Long,
     val facultyId: Long,
     val studyProgramId: Long,
-    val faculty: Faculty,
-    val studyProgram: StudyProgram,
+    val faculty: Faculty?,
+    val studyProgram: StudyProgram?,
     val enrolledUsers: List<User> = listOf()
 )

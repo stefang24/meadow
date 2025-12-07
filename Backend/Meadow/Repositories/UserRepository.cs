@@ -7,7 +7,7 @@ namespace Meadow.Repositories
     public class UserRepository
     {
         private readonly MeadowDbContext _context;
-
+        
         public UserRepository(MeadowDbContext context)
         {
             _context = context;
@@ -39,10 +39,21 @@ namespace Meadow.Repositories
             user.StudyLevel = dto.StudyLevel;
             user.City = dto.City;
             user.Gender = dto.Gender;
+            user.FacultyStudyProgramId = dto.FacultyStudyProgramId;
 
             await _context.SaveChangesAsync();
 
-            return "Updated";
+            return "Profil je ažuriran";
+        }
+        public async Task<User?> GetOnlyUserByIdAsync(long userId)
+        {
+            return await _context.Users.FindAsync(userId);
+        } 
+
+        public async Task SaveChangesAsync()
+        {
+            await _context.SaveChangesAsync();
+            return;
         }
     }
 }

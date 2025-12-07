@@ -9,6 +9,13 @@ namespace Meadow.Configuration
         {
             services.AddScoped<UserRepository>();
             services.AddScoped<UserService>();
+            services.AddScoped<FacultyService>();
+            services.AddScoped<UniversityService>();
+            services.AddScoped<StudyProgramService>();
+            services.AddScoped<FacultyRepository>();
+            services.AddScoped<UniversityRepository>();
+            services.AddScoped<StudyProgramRepository>();
+            
 
             return services;
         }

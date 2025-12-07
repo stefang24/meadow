@@ -10,8 +10,9 @@ data class UserProfileDto(
     var city: String,
     var studyLevel: String,
     var gender: String,
-    val programName: String,
-    val facultyName: String,
-    val universityName: String,
-    val userInterests: List<UserInterest>
+    var programName: String,
+    var facultyName: String,
+    var universityName: String,
+    val userInterests: List<UserInterest>,
+    var facultyStudyProgramId: Long,
 )
