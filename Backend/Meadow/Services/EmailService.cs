@@ -31,7 +31,7 @@ namespace Meadow.Services
             var smtpPort = int.Parse(_configuration["Smtp:Port"] ?? "587");
             var smtpUser = _configuration["Smtp:Username"];
             var smtpPass = _configuration["Smtp:Password"];
-            var senderEmail = _configuration["Smtp:SenderEmail"] ?? "no-reply@yourdomain.com";
+            var senderEmail = _configuration["Smtp  :SenderEmail"] ?? "no-reply@yourdomain.com";
 
 
             using (var client = new SmtpClient(smtpHost, smtpPort))

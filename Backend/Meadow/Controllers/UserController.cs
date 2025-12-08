@@ -33,7 +33,7 @@ namespace Meadow.Controllers
         {
             try
             {
-                var result = await _userService.InsertNewUser(user);
+                var result = await _userService.InsertNewUserAsync(user);
 
                 if (result == null)
                 {
@@ -52,6 +52,20 @@ namespace Meadow.Controllers
 
                 return StatusCode(500, $"Server error: {errorMsg}");
             }
+        }
+        [HttpGet("verify")]
+        public async Task<IActionResult> VerifyUser([FromQuery] string token)
+        {
+            var decodedToken = Uri.UnescapeDataString(token);
+
+            var result = await _userService.VerifyUserAsync(decodedToken);
+
+            if (!result.Success)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+
+            return Ok(new { message = "Uspešno verifikovan nalog!" });
         }
     }
 }

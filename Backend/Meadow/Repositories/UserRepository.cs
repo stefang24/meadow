@@ -38,5 +38,17 @@ namespace Meadow.Repositories
         {
             return await _context.Users.AnyAsync(x => x.Email == email);
         }
+
+        public async Task<User?> GetUserByVerificationTokenAsync(string token)
+        {
+            return await _context.Users.FirstOrDefaultAsync(x => x.VerificationToken == token);
+        }
+
+        public async Task UpdateUserAsync(User user)
+        {
+            _context.Users.Update(user);
+            await _context.SaveChangesAsync();
+        }
+
     }
 }

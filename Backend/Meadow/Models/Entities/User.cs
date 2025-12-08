@@ -8,8 +8,8 @@ public partial class User
     public string Email { get; set; }
     public string Password { get; set; }
     public bool Verified { get; set; } = false;
-    public string VerificationToken { get; set; }
-    public DateTime VerificationTokenExpires { get; set; }
+    public string? VerificationToken { get; set; }
+    public DateTime? VerificationTokenExpires { get; set; }
     public string? Picture { get; set; }
     public string? City { get; set; }
     public string? StudyLevel { get; set; }
