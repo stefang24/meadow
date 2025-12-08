@@ -1,4 +1,4 @@
-﻿using Meadow.Models.DTOs;
+using Meadow.Models.DTOs;
 using Meadow.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +10,7 @@ namespace Meadow.Controllers
     {
         private readonly UserService _userService;
 
-        public UserController(UserService userService) 
+        public UserController(UserService userService)
         {
             _userService = userService;
         }
@@ -66,5 +66,6 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.UpdateInterestsAsync(dto));
         }
+        //public  async Task<IActionResult> InsertNewUser()
     }
 }

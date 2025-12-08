@@ -1,5 +1,3 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
-
 namespace Meadow.Models.Entities
 {
     public class StudyProgram
