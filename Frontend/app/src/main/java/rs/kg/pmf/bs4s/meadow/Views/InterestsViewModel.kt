@@ -2,6 +2,7 @@ package rs.kg.pmf.bs4s.meadow.Views
 
 import ApiService
 import InterestItem
+import android.util.Log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CameraAlt
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.components.InterestChip
 import rs.kg.pmf.bs4s.meadow.models.Interest
+import rs.kg.pmf.bs4s.meadow.models.UpdateInterestDto
+import rs.kg.pmf.bs4s.meadow.pages.Login
+import java.lang.Exception
 
 class InterestsViewModel(private val apiService: ApiService) : ViewModel() {
 
@@ -45,8 +49,21 @@ class InterestsViewModel(private val apiService: ApiService) : ViewModel() {
         getAllInterests()
     }
     fun saveInterests() {
-        val selected = _allInterests.value!!.filter { it.isSelected }
-        println("Sačuvano: ${selected.map { it.label }}")
+        viewModelScope.launch {
+            try {
+                val selected = _allInterests.value!!.filter { it.isSelected }
+                apiService.updateInterests(
+                    UpdateInterestDto(
+                        1,
+                        selected.map { interestItem -> interestItem.id })
+                )
+            } catch (e: Exception) {
+
+            }
+            finally {
+
+            }
+        }
     }
 
      fun getAllInterests() {

@@ -12,6 +12,7 @@ import rs.kg.pmf.bs4s.meadow.models.FacultyStudyProgram
 import rs.kg.pmf.bs4s.meadow.models.Interest
 import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
+import rs.kg.pmf.bs4s.meadow.models.UpdateInterestDto
 import rs.kg.pmf.bs4s.meadow.models.UserProfileDto
 
 interface ApiService {
@@ -54,4 +55,9 @@ interface ApiService {
     @GET("api/user/all-interests")
     suspend fun getAllInterests(
     ): List<Interest>
+
+    @PUT(value = "api/user/update-interests")
+    suspend fun updateInterests(
+        @Body dto: UpdateInterestDto
+    ): String
 }

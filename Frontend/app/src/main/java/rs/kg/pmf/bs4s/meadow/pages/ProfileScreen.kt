@@ -59,6 +59,10 @@ const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 @Composable
 fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, viewModel: ApiViewModel = viewModel(factory = ApiViewModelFactory),) {
 
+    LaunchedEffect(key1 = Unit) {
+        viewModel.fetchUserProfile()
+    }
+
     val userProfile by viewModel.userProfile.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isLoadingDetails by viewModel.isLoadingDetails.collectAsState()
@@ -127,7 +131,6 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
         userProfile!!.gender = editedGender
         userProfile!!.city = editedCity
         userProfile!!.studyLevel = editedStudyLevel
-        selectedImageUri = userProfile!!.picture.toUri()
         viewModel.updateProfile(userProfile!!);
         isEditing = !isEditing;
     }
@@ -141,7 +144,7 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                    .padding(top = 120.dp)
                     .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

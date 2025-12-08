@@ -111,5 +111,10 @@ namespace Meadow.Services
         {
             return await _repository.GetAllInterestsAsync();
         }
+
+        public async Task<string> UpdateInterestsAsync(UpdateInterestDto dto)
+        {
+            return await _repository.UpdateInterestsAsync(dto);
+        }
     }
 }

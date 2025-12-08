@@ -61,5 +61,24 @@ namespace Meadow.Repositories
         {
             return await _context.Interests.ToListAsync();
         }
+
+        public async Task<string> UpdateInterestsAsync(UpdateInterestDto dto)
+        {
+            var existingInterests = await _context.UserInterests
+                .Where(u => u.UserId == dto.UserId)
+                .ToListAsync();
+
+            _context.UserInterests.RemoveRange(existingInterests);
+
+            await _context.SaveChangesAsync();
+
+            foreach (var item in dto.Interests)
+            {
+                await _context.UserInterests.AddAsync(new UserInterest { InterestId = item, UserId = dto.UserId });
+            }
+            await _context.SaveChangesAsync();
+
+            return "Azurirana interesovanja";
+        }
     }
 }

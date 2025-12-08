@@ -60,5 +60,11 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.GetAllInterestsAsync());
         }
+
+        [HttpPut("update-interests")]
+        public async Task<IActionResult> UpdateInterests([FromBody] UpdateInterestDto dto)
+        {
+            return Ok(await _userService.UpdateInterestsAsync(dto));
+        }
     }
 }
