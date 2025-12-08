@@ -12,7 +12,13 @@ namespace Meadow.Configuration
             services.AddMapster();
 
             services.AddScoped<UserRepository>();
+            services.AddScoped<IUniversityRepository, UniversityRepository>();
+            services.AddScoped<IFacultyRepository, FacultyRepository>();
+            services.AddScoped<IInterestRepository, InterestRepository>();
+
+
             services.AddScoped<UserService>();
+            services.AddScoped<ILookupService, LookupService>();
             services.AddScoped<IMLService, MLService>();
 
             return services;
