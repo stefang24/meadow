@@ -1,7 +1,6 @@
 ﻿using Mapster;
 using MapsterMapper;
 using System.Reflection;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Meadow.Common.Mapping
 {
