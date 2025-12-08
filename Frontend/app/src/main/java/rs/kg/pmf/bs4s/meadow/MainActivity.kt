@@ -29,7 +29,7 @@ val retrofit = Retrofit.Builder()
 val apiService: ApiService = retrofit.create(ApiService::class.java)
 
 val ApiViewModelFactory = ApiViewModelFactory(apiService)
-val registrationViewModelFactory=RegistrationViewModel(userService)
+val registrationViewModelFactory=RegistrationViewModel(apiService)
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {

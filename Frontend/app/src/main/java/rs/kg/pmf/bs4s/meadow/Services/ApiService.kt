@@ -14,6 +14,8 @@ import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
 import rs.kg.pmf.bs4s.meadow.models.UpdateInterestDto
 import rs.kg.pmf.bs4s.meadow.models.UserProfileDto
+import rs.kg.pmf.bs4s.meadow.models.UserRegistration
+import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 
 interface ApiService {
     @GET("api/user/{userId}")
@@ -60,4 +62,8 @@ interface ApiService {
     suspend fun updateInterests(
         @Body dto: UpdateInterestDto
     ): String
+
+    @POST("api/user/insertuser")
+    suspend fun insertUser(@Body user: UserRegistration): UserRegistrationResponse
+
 }

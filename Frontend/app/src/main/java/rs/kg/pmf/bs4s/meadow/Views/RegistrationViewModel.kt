@@ -8,7 +8,7 @@ import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 class RegistrationViewModel(
-    private val userService: UserService // dependency injection
+    private val apiService: ApiService // dependency injection
 ) : ViewModel() {
 
     var email by mutableStateOf("")
@@ -28,7 +28,7 @@ class RegistrationViewModel(
             _loading.value = true
             try {
                 val request = UserRegistration(email = email, password = password)
-                val response: UserRegistrationResponse = userService.insertUser(request)
+                val response: UserRegistrationResponse = apiService.insertUser(request)
                 _success.value = response
                 _error.value = null
             } catch (e: Exception) {
