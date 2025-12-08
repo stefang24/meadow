@@ -51,6 +51,7 @@ import rs.kg.pmf.bs4s.meadow.common.StudyProgramSaver
 import rs.kg.pmf.bs4s.meadow.common.UniversitySaver
 import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
+import kotlin.math.log
 
 const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
@@ -79,6 +80,7 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
     val allFaculties = viewModel.faculties.collectAsState().value // List<Faculty>
     val allPrograms = viewModel.programs.collectAsState().value // List<Program>
     val allFacultyPrograms = viewModel.facultyPrograms.collectAsState().value
+    val allInterests = viewModel.interests.collectAsState().value
 
     var selectedUniversity by rememberSaveable(stateSaver = UniversitySaver) { mutableStateOf<University?>(null) }
     var selectedFaculty by rememberSaveable(stateSaver = FacultySaver) { mutableStateOf<Faculty?>(null) }
@@ -106,6 +108,8 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
     val filteredPrograms = allFacultyPrograms.filter { program ->
         program.facultyId == selectedFaculty?.id
     }
+
+    var usersInterest: List<String> = emptyList()
 
     fun updateProfile() {
         if(selectedUniversity == null || selectedFaculty == null || selectedProgram == null)
@@ -219,7 +223,9 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
 
                             InterestsBlock(
                                 title = "Interesovanja",
-                                chips = listOf("AI", "ML"),
+                                chips = allInterests.filter { interest ->
+                                    userProfile!!.userInterests.contains(interest.id)
+                                }.map { interest -> interest.name },
                                 textColor = Black,
                                 color = Yellow
                             )

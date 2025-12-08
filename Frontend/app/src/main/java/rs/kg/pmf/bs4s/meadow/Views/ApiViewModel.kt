@@ -15,6 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.models.Faculty
 import rs.kg.pmf.bs4s.meadow.models.FacultyStudyProgram
+import rs.kg.pmf.bs4s.meadow.models.Interest
 import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
 import rs.kg.pmf.bs4s.meadow.models.UserProfileDto
@@ -42,6 +43,9 @@ class ApiViewModel(
 
     val facultyPrograms: StateFlow<List<FacultyStudyProgram>> = _facultyPrograms
 
+    private val _interests = MutableStateFlow<List<Interest>>(emptyList())
+
+    val interests: StateFlow<List<Interest>> = _interests
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -97,6 +101,7 @@ class ApiViewModel(
                 _programs.value = prog
                 val facProgs = apiService.getAllFacultyStudyPrograms()
                 _facultyPrograms.value = facProgs
+                _interests.value = apiService.getAllInterests()
 
             } catch (e: Exception) {
 

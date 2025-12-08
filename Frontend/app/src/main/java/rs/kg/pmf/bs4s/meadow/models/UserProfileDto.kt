@@ -13,6 +13,6 @@ data class UserProfileDto(
     var programName: String,
     var facultyName: String,
     var universityName: String,
-    val userInterests: List<UserInterest>,
+    val userInterests: List<Long>,
     var facultyStudyProgramId: Long,
 )

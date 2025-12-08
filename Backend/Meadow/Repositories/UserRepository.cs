@@ -55,5 +55,10 @@ namespace Meadow.Repositories
             await _context.SaveChangesAsync();
             return;
         }
+
+        public async Task<List<Interest>> GetAllInterestsAsync()
+        {
+            return await _context.Interests.ToListAsync();
+        }
     }
 }

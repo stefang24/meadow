@@ -28,6 +28,7 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.GetUserByIdAsync(id));
         }
+
         [HttpPost("update-profile")]
         public async Task<IActionResult> UpdateProfile([FromBody] UserProfileDto dto)
         {
@@ -53,6 +54,12 @@ namespace Meadow.Controllers
             }
 
             return Ok(await _userService.ChangePasswordAsync(dto));
+        }
+
+        [HttpGet("all-interests")]
+        public async Task<IActionResult> GetAllInterests()
+        {
+            return Ok(await _userService.GetAllInterestsAsync());
         }
     }
 }

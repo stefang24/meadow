@@ -9,6 +9,7 @@ import retrofit2.http.Path
 import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.models.Faculty
 import rs.kg.pmf.bs4s.meadow.models.FacultyStudyProgram
+import rs.kg.pmf.bs4s.meadow.models.Interest
 import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
 import rs.kg.pmf.bs4s.meadow.models.UserProfileDto
@@ -49,4 +50,8 @@ interface ApiService {
     suspend fun changePassword(
     @Body dto: ChangePasswordDto
     ): String
+
+    @GET("api/user/all-interests")
+    suspend fun getAllInterests(
+    ): List<Interest>
 }

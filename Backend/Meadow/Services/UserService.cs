@@ -1,7 +1,5 @@
 ﻿using Meadow.Models;
 using Meadow.Repositories;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Services
 {
@@ -38,7 +36,7 @@ namespace Meadow.Services
                 ProgramName = user.FacultyStudyProgram.StudyProgram.Name,
                 FacultyName = user.FacultyStudyProgram.Faculty.Name,
                 UniversityName = user.FacultyStudyProgram.Faculty.University.Name,
-                UserInterests = user.UserInterests
+                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList()
             };
             return userDto;
         }
@@ -106,6 +104,11 @@ namespace Meadow.Services
 
             await _repository.SaveChangesAsync();
             return "Uspesno promenjena šifra";
+        }
+
+        public async Task<List<Interest>> GetAllInterestsAsync()
+        {
+            return await _repository.GetAllInterestsAsync();
         }
     }
 }
