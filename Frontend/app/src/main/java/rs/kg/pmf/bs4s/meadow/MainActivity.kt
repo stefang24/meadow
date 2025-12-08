@@ -1,9 +1,9 @@
 package rs.kg.pmf.bs4s.meadow
 
+import ApiService
 import InterestSelectionScreen
 import MainScreen
 import RegistrationViewModel
-import UserService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,12 +11,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
-import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.ApiViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
 import rs.kg.pmf.bs4s.meadow.pages.Verification
@@ -27,17 +26,14 @@ val retrofit = Retrofit.Builder()
     .addConverterFactory(GsonConverterFactory.create())
     .build()
 
-val userService: UserService = retrofit.create(UserService::class.java)
+val apiService: ApiService = retrofit.create(ApiService::class.java)
 
-val profileViewModelFactory = ProfileViewModelFactory(userService)
+val ApiViewModelFactory = ApiViewModelFactory(apiService)
 val registrationViewModelFactory=RegistrationViewModel(userService)
 class MainActivity : ComponentActivity() {
 
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-
 
         enableEdgeToEdge()
         setContent {
@@ -49,16 +45,9 @@ class MainActivity : ComponentActivity() {
                 composable(Routes.Login){
                     Login(navController)
                 }
-                val sampleProfile = UserProfile(
-                    imePrezime = "Luka Milinkovic",
-                    titula = "Računarstvo i Informatika, III godina, Univerzitet u Beogradu",
-                    grad = "Beograd",
-                    avatarUrl = "https://i.pinimg.com/736x/25/78/61/25786134576ce0344893b33a051160b1.jpg", // Placeholder
-                    akademskaInteresovanja = listOf("AI", "ML"),
-                    hobiInteresovanja = listOf("Planinarenje", "Čitanje")
-                )
+
                 composable(Routes.Profil){
-                    ProfileScreen(navController, sampleProfile, onInterestsClick = {
+                    ProfileScreen(navController, onInterestsClick = {
                         navController.navigate(Routes.Interests)
                     })
                 }

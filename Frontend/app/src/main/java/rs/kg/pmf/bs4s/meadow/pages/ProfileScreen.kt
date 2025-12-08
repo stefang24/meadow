@@ -1,18 +1,30 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import android.net.Uri
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,118 +32,479 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import rs.kg.pmf.bs4s.meadow.components.InterestChip
-import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModel
-import rs.kg.pmf.bs4s.meadow.profileViewModelFactory
+import coil.compose.rememberAsyncImagePainter
+import coil.compose.rememberImagePainter
+import rs.kg.pmf.bs4s.meadow.Views.ApiViewModel
+import rs.kg.pmf.bs4s.meadow.models.Faculty
+import rs.kg.pmf.bs4s.meadow.models.StudyProgram
+import rs.kg.pmf.bs4s.meadow.models.University
+import rs.kg.pmf.bs4s.meadow.ApiViewModelFactory
+import rs.kg.pmf.bs4s.meadow.common.FacultySaver
+import rs.kg.pmf.bs4s.meadow.common.StudyProgramSaver
+import rs.kg.pmf.bs4s.meadow.common.UniversitySaver
+import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
+import kotlin.math.log
+
+const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(navController: NavController, profile: UserProfile, onInterestsClick: () -> Unit, viewModel: ProfileViewModel = viewModel(factory = profileViewModelFactory),) {
+fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, viewModel: ApiViewModel = viewModel(factory = ApiViewModelFactory),) {
+
+    LaunchedEffect(key1 = Unit) {
+        viewModel.fetchUserProfile()
+    }
 
     val userProfile by viewModel.userProfile.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isLoadingDetails by viewModel.isLoadingDetails.collectAsState()
 
+    var isEditing by rememberSaveable { mutableStateOf(false) }
+    var isPassword by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+    var editedFirstName by rememberSaveable { mutableStateOf("") }
+    var editedLastName by rememberSaveable { mutableStateOf("") }
+    var editedGender by rememberSaveable { mutableStateOf("") }
+    var editedCity by rememberSaveable { mutableStateOf("") }
+    var editedStudyLevel by rememberSaveable { mutableStateOf("") }
+
+    var currentPassword by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
+
+    val allUniversities = viewModel.universities.collectAsState().value // List<University>
+    val allFaculties = viewModel.faculties.collectAsState().value // List<Faculty>
+    val allPrograms = viewModel.programs.collectAsState().value // List<Program>
+    val allFacultyPrograms = viewModel.facultyPrograms.collectAsState().value
+    val allInterests = viewModel.interests.collectAsState().value
+
+    var selectedUniversity by rememberSaveable(stateSaver = UniversitySaver) { mutableStateOf<University?>(null) }
+    var selectedFaculty by rememberSaveable(stateSaver = FacultySaver) { mutableStateOf<Faculty?>(null) }
+    var selectedProgram by rememberSaveable(stateSaver = StudyProgramSaver) { mutableStateOf<StudyProgram?>(null) }
+
+    var isUniExpanded by remember { mutableStateOf(false) }
+    var isFacultyExpanded by remember { mutableStateOf(false) }
+    var isProgramExpanded by remember { mutableStateOf(false) }
+
+    var profileImageUrl by rememberSaveable { mutableStateOf(userProfile?.picture) }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        selectedImageUri = uri
+    }
+
+    val context = LocalContext.current
+
+    val filteredFaculties = allFaculties.filter { faculty ->
+        faculty.universityId == selectedUniversity?.id
+    }
+
+    val filteredPrograms = allFacultyPrograms.filter { program ->
+        program.facultyId == selectedFaculty?.id
+    }
+
+    var usersInterest: List<String> = emptyList()
+
+    fun updateProfile() {
+        if(selectedUniversity == null || selectedFaculty == null || selectedProgram == null)
+        {
+            return;
+        }
+        userProfile!!.facultyStudyProgramId = filteredPrograms.find { program ->
+            program.facultyId == selectedFaculty!!.id && program.studyProgramId == selectedProgram!!.id
+        }!!.id
+        userProfile!!.universityName = selectedUniversity!!.name;
+        userProfile!!.facultyName = selectedFaculty!!.name;
+        userProfile!!.programName = selectedProgram!!.name;
+        userProfile!!.firstName = editedFirstName;
+        userProfile!!.lastName = editedLastName;
+        userProfile!!.gender = editedGender
+        userProfile!!.city = editedCity
+        userProfile!!.studyLevel = editedStudyLevel
+        viewModel.updateProfile(userProfile!!);
+        isEditing = !isEditing;
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Moj Profil") })
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+        if (isLoading) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .verticalScroll(scrollState)
-                    .weight(1f),
+                    .padding(top = 120.dp)
+                    .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Image(
-                    painter = rememberAsyncImagePainter(profile.avatarUrl),
-                    contentDescription = "Profilna slika",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(120.dp)
-                        .clip(CircleShape)
-                )
-                if (isLoading) {
-                    CircularProgressIndicator()
-                } else if (userProfile != null) {
-                    Column {
-                        Text(userProfile!!.firstName, style = MaterialTheme.typography.headlineMedium)
-                    }
-                } else {
-                    Text("Greška pri učitavanju profila.")
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = profile.imePrezime,
-                    style = MaterialTheme.typography.headlineMedium
-                )
-                Text(
-                    text = profile.titula,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.Gray
-                )
-                Text(
-                    text = profile.grad,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.DarkGray,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-
-                Button(onClick = onInterestsClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PurplePrimary,
-                        contentColor = OffWhite
-                    ), border = BorderStroke(2.dp, Black)) {
-                    Text("Moji interesi")
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                InterestsBlock(
-                    title = "Akademska interesovanja",
-                    chips = profile.akademskaInteresovanja,
-                    textColor = Color.White,
-                    color = PurplePrimary
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                InterestsBlock(
-                    title = "Hobi interesovanja",
-                    chips = profile.hobiInteresovanja,
-                    textColor = Black,
-                    color = Yellow
-                )
+                CircularProgressIndicator()
             }
 
-            Button(
-                onClick = { /* TODO: Navigacija ka izmenama */ },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-                    .height(50.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PurplePrimary,
-                    contentColor = OffWhite
-                ), border = BorderStroke(2.dp, Black)
-            ) {
-                Text("Izmeni profil")
+        } else if(userProfile != null && !isPassword && !isLoadingDetails){
+
+            LaunchedEffect(userProfile) {
+                editedFirstName = userProfile!!.firstName
+                editedLastName = userProfile!!.lastName
+                editedGender = userProfile!!.gender
+                editedCity = userProfile!!.city
+                editedStudyLevel = userProfile!!.studyLevel
+                profileImageUrl = BASE_IMAGE_URL + userProfile!!.picture
+                selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
+                selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
+                selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
+
+            }
+
+            if(!isEditing) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .verticalScroll(scrollState)
+                            .weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Column (horizontalAlignment = Alignment.CenterHorizontally){
+                            ProfileImageSection(
+                                profileImageUrl = profileImageUrl,
+                                selectedImageUri = selectedImageUri,
+                                onImageClick = {
+                                    imagePickerLauncher.launch("image/*")
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            Button(
+                                onClick = { viewModel.updateProfileImage(context, selectedImageUri) },
+                                modifier = Modifier
+                                    .height(30.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Yellow,
+                                    contentColor = Black
+                                ), border = BorderStroke(2.dp, Black)
+                            ) {
+                                Text("Azuriraj sliku")
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                text = userProfile!!.firstName + " " +userProfile!!.lastName,
+                                style = MaterialTheme.typography.headlineMedium
+                            )
+                            Text(
+                                text = userProfile!!.universityName + ", " + userProfile!!.facultyName + ", "+ userProfile!!.programName + ", " + userProfile!!.city,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.DarkGray,
+                                modifier = Modifier.padding(bottom = 12.dp)
+                            )
+
+                            Button(onClick = onInterestsClick,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PurplePrimary,
+                                    contentColor = OffWhite
+                                ), border = BorderStroke(2.dp, Black)) {
+                                Text("Moji interesi")
+                            }
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            InterestsBlock(
+                                title = "Interesovanja",
+                                chips = allInterests.filter { interest ->
+                                    userProfile!!.userInterests.contains(interest.id)
+                                }.map { interest -> interest.name },
+                                textColor = Black,
+                                color = Yellow
+                            )
+                        }
+                        Button(
+                            onClick = { isEditing = !isEditing },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PurplePrimary,
+                                contentColor = OffWhite
+                            ), border = BorderStroke(2.dp, Black)
+                        ) {
+                            Text("Izmeni profil")
+                        }
+                        Button(
+                            onClick = { isPassword = !isPassword },
+                            modifier = Modifier
+                                .height(40.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PurplePrimary,
+                                contentColor = OffWhite
+                            ), border = BorderStroke(2.dp, Black)
+                        ) {
+                            Text("Izmeni šifru")
+                        }
+                    }
+                }
+            }
+            else {
+                LaunchedEffect(userProfile) {
+
+                    selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
+                    selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
+                    selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
+
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .verticalScroll(scrollState)
+                            .weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+
+                        OutlinedTextField(
+                            value = editedFirstName,
+                            onValueChange = { editedFirstName = it },
+                            label = { Text("Ime") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = editedLastName,
+                            onValueChange = { editedLastName = it },
+                            label = { Text("Prezime") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = editedGender,
+                            onValueChange = { editedGender = it },
+                            label = { Text("Pol") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = editedCity,
+                            onValueChange = { editedCity = it },
+                            label = { Text("Grad") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = editedStudyLevel,
+                            onValueChange = { editedStudyLevel = it },
+                            label = { Text("Nivo studija") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        )
+
+                        ExposedDropdownMenuBox(
+                            expanded = isUniExpanded,
+                            onExpandedChange = { isUniExpanded = !isUniExpanded },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = selectedUniversity?.name ?: "Izaberite Univerzitet",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Univerzitet") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isUniExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = isUniExpanded,
+                                onDismissRequest = { isUniExpanded = false }
+                            ) {
+                                allUniversities.forEach { university ->
+                                    DropdownMenuItem(
+                                        text = { Text(university.name) },
+                                        onClick = {
+                                            selectedUniversity = university
+                                            selectedFaculty = null
+                                            selectedProgram = null
+                                            isUniExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        ExposedDropdownMenuBox(
+                            expanded = isFacultyExpanded,
+                            onExpandedChange = { isFacultyExpanded = !isFacultyExpanded },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = selectedFaculty?.name ?: "Izaberite Fakultet",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Fakultet") },
+                                enabled = selectedUniversity != null,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isFacultyExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = isFacultyExpanded,
+                                onDismissRequest = { isFacultyExpanded = false }
+                            ) {
+                                filteredFaculties.forEach { faculty ->
+                                    DropdownMenuItem(
+                                        text = { Text(faculty.name) },
+                                        onClick = {
+                                            selectedFaculty = faculty
+                                            selectedProgram = null
+                                            isFacultyExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        ExposedDropdownMenuBox(
+                            expanded = isProgramExpanded,
+                            onExpandedChange = { isProgramExpanded = !isProgramExpanded },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = selectedProgram?.name ?: "Izaberite Program",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Program") },
+                                enabled = selectedFaculty != null,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isProgramExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = isProgramExpanded,
+                                onDismissRequest = { isProgramExpanded = false }
+                            ) {
+                                filteredPrograms.forEach { program ->
+                                    DropdownMenuItem(
+                                        text = { Text(allPrograms.find { studyProgram -> studyProgram.id == program.studyProgramId }!!.name )},
+                                        onClick = {
+                                            selectedProgram = allPrograms.find { studyProgram -> studyProgram.id == program.studyProgramId }!!
+                                            isProgramExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = { updateProfile() },
+                            modifier = Modifier
+                                .padding(24.dp)
+                                .height(40.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PurplePrimary,
+                                contentColor = OffWhite
+                            ), border = BorderStroke(2.dp, Black)
+                        ) {
+                            Text("Sacuvaj")
+                        }
+                        Button(
+                            onClick = { isEditing = !isEditing },
+                            modifier = Modifier
+                                .height(40.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Yellow,
+                                contentColor = Black
+                            ), border = BorderStroke(2.dp, Black)
+                        ) {
+                            Text("Otkaži")
+                        }
+                    }
+                }
+
+            }
+        }
+        else {
+            Text("Greška pri učitavanju profila.")
+        }
+        if (isPassword) {
+            Column(Modifier.padding(top = 120.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+
+                PasswordTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it },
+                    label = "Trenutna šifra"
+                )
+
+                PasswordTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    label = "Nova šifra"
+                )
+
+                PasswordTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = "Potvrdi novu šifru"
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Button(
+                    onClick = {
+                        if (newPassword != confirmPassword) {
+                            Log.e("Password", "Nove šifre se ne podudaraju!")
+                            return@Button
+                        }
+                        if (newPassword.isBlank() || currentPassword.isBlank()) {
+                            Log.e("Password", "Sva polja su obavezna!")
+                            return@Button
+                        }
+
+                        val dto = ChangePasswordDto(
+                            userId = 1,
+                            currentPassword = currentPassword,
+                            newPassword = newPassword
+                        )
+                        viewModel.changePassword(dto)
+
+                        currentPassword = ""
+                        newPassword = ""
+                        confirmPassword = ""
+                        isPassword = !isPassword
+                    }
+                ) {
+                    Text("Sačuvaj novu šifru")
+                }
+                Button(
+                    onClick = { isPassword = !isPassword },
+                    modifier = Modifier
+                        .height(40.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Yellow,
+                        contentColor = Black
+                    ), border = BorderStroke(2.dp, Black)
+                ) {
+                    Text("Otkaži")
+                }
             }
         }
     }
@@ -164,4 +537,38 @@ fun InterestsBlock(title: String, chips: List<String>, textColor: Color, color: 
             }
         }
     }
+}
+
+@Composable
+fun ProfileImageSection(
+    profileImageUrl: String?,
+    selectedImageUri: Uri?,
+    onImageClick: () -> Unit
+) {
+    val imageSource = selectedImageUri ?: profileImageUrl
+
+    Image(
+        painter = rememberAsyncImagePainter(
+            model = imageSource
+        ),
+        contentDescription = "Slika profila",
+        modifier = Modifier
+            .size(120.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onImageClick),
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.Center
+    )
+}
+
+@Composable
+fun PasswordTextField(value: String, onValueChange: (String) -> Unit, label: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+    )
 }

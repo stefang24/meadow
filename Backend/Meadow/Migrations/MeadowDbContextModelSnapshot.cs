@@ -49,13 +49,21 @@ namespace Meadow.Migrations
 
             modelBuilder.Entity("Meadow.Models.FacultyStudyProgram", b =>
                 {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long>("FacultyId")
                         .HasColumnType("bigint");
 
                     b.Property<long>("StudyProgramId")
                         .HasColumnType("bigint");
 
-                    b.HasKey("FacultyId", "StudyProgramId");
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacultyId");
 
                     b.HasIndex("StudyProgramId");
 
@@ -137,6 +145,9 @@ namespace Meadow.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<long>("FacultyStudyProgramId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -161,15 +172,12 @@ namespace Meadow.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<long>("StudyProgramId")
-                        .HasColumnType("bigint");
-
                     b.Property<bool>("Verified")
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudyProgramId");
+                    b.HasIndex("FacultyStudyProgramId");
 
                     b.ToTable("Users");
                 });
@@ -221,13 +229,13 @@ namespace Meadow.Migrations
 
             modelBuilder.Entity("Meadow.Models.User", b =>
                 {
-                    b.HasOne("Meadow.Models.StudyProgram", "StudyProgram")
-                        .WithMany()
-                        .HasForeignKey("StudyProgramId")
+                    b.HasOne("Meadow.Models.FacultyStudyProgram", "FacultyStudyProgram")
+                        .WithMany("EnrolledUsers")
+                        .HasForeignKey("FacultyStudyProgramId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("StudyProgram");
+                    b.Navigation("FacultyStudyProgram");
                 });
 
             modelBuilder.Entity("Meadow.Models.UserInterest", b =>
@@ -252,6 +260,11 @@ namespace Meadow.Migrations
             modelBuilder.Entity("Meadow.Models.Faculty", b =>
                 {
                     b.Navigation("FacultyStudyPrograms");
+                });
+
+            modelBuilder.Entity("Meadow.Models.FacultyStudyProgram", b =>
+                {
+                    b.Navigation("EnrolledUsers");
                 });
 
             modelBuilder.Entity("Meadow.Models.Interest", b =>

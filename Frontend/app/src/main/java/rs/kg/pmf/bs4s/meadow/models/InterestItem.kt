@@ -1,9 +1,9 @@
 import androidx.compose.ui.graphics.vector.ImageVector
 
-enum class InterestType { ACADEMIC, ACTIVITY, STYLE }
+enum class InterestType { Akademski, Aktivnost, Stil }
 
 data class InterestItem(
-    val id: Int,
+    val id: Long,
     val label: String,
     val icon: ImageVector,
     val type: InterestType,

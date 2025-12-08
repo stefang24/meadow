@@ -1,4 +1,4 @@
-﻿using Meadow.Models;
+﻿using Meadow.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Context;
@@ -16,7 +16,6 @@ public partial class MeadowDbContext : DbContext
     public DbSet<Faculty> Faculties { get; set; }
     public DbSet<StudyProgram> StudyPrograms { get; set; }
     public DbSet<Interest> Interests { get; set; }
-
     public DbSet<UserInterest> UserInterests { get; set; }
     public DbSet<FacultyStudyProgram> FacultyStudyPrograms { get; set; }
 
@@ -38,7 +37,7 @@ public partial class MeadowDbContext : DbContext
             .HasForeignKey(ui => ui.InterestId);
 
         modelBuilder.Entity<FacultyStudyProgram>()
-            .HasKey(fsp => new { fsp.FacultyId, fsp.StudyProgramId });
+            .HasKey(fsp => fsp.Id);
 
         modelBuilder.Entity<FacultyStudyProgram>()
             .HasOne(fsp => fsp.Faculty)
@@ -49,5 +48,10 @@ public partial class MeadowDbContext : DbContext
             .HasOne(fsp => fsp.StudyProgram)
             .WithMany(sp => sp.FacultyStudyPrograms)
             .HasForeignKey(fsp => fsp.StudyProgramId);
+
+        modelBuilder.Entity<User>()
+            .HasOne(u => u.FacultyStudyProgram)
+            .WithMany(fsp => fsp.EnrolledUsers)
+            .HasForeignKey(u => u.FacultyStudyProgramId);
     }
 }
