@@ -1,5 +1,6 @@
 ﻿using Meadow.Context;
-using Meadow.Models;
+using Meadow.Models.DTOs;
+using Meadow.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Repositories

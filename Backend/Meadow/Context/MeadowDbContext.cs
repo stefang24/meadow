@@ -1,4 +1,4 @@
-﻿using Meadow.Models;
+﻿using Meadow.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Context;

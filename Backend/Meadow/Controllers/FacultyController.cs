@@ -1,5 +1,4 @@
-﻿using Meadow.Models;
-using Meadow.Services;
+﻿using Meadow.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Meadow.Controllers

@@ -1,8 +1,6 @@
-﻿using Meadow.Models;
+﻿using Meadow.Models.DTOs;
 using Meadow.Services;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Controllers
 {
@@ -45,6 +43,7 @@ namespace Meadow.Controllers
 
             return Ok(await _userService.UploadProfilePictureAsync(userId, file));
         }
+
         [HttpPut("change-password")]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
         {

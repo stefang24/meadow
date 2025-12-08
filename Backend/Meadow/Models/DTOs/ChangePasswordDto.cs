@@ -1,4 +1,4 @@
-﻿namespace Meadow.Models
+﻿namespace Meadow.Models.DTOs
 {
     public class ChangePasswordDto
     {
