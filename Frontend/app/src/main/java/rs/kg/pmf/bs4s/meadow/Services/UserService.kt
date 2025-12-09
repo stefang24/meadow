@@ -1,3 +1,4 @@
+package rs.kg.pmf.bs4s.meadow.Services
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST

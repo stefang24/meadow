@@ -1,6 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
-import RegistrationViewModel
+import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -203,6 +203,11 @@ fun RegistrationScreen(
                 if (annotations.isNotEmpty()) navController.navigate(Routes.Login)
             }
         )
+        Button(onClick = {
+            navController.navigate(Routes.AcademicDetails)
+        }) {
+            Text("idi na Home")
+        }
     }
 }
 

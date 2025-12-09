@@ -1,3 +1,4 @@
+package rs.kg.pmf.bs4s.meadow.Views
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
@@ -7,9 +8,10 @@ import rs.kg.pmf.bs4s.meadow.models.UserRegistration
 import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 class RegistrationViewModel(
-    private val userService: UserService,private val prefsManager: SharedPreferencesManager // dependency injection
+    private val userService: UserService, private val prefsManager: SharedPreferencesManager // dependency injection
 ) : ViewModel() {
 
     var email by mutableStateOf("")

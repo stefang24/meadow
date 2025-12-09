@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import rs.kg.pmf.bs4s.meadow.config.Routes
 
 @Composable
 fun Verification(navController: NavController) {
@@ -104,6 +105,11 @@ fun Verification(navController: NavController) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+            Button(onClick = {
+                navController.navigate(Routes.Home)
+            }) {
+                Text("idi na Home")
+            }
         }
     }
 }
