@@ -1,12 +1,13 @@
 package rs.kg.pmf.bs4s.meadow.Views
 
-import UserService
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.data.remote.ApiClient
+import rs.kg.pmf.bs4s.meadow.data.remote.dto.LoginRequestDto
 
 data class LoginUiState(
     val email: String = "",
@@ -16,16 +17,12 @@ data class LoginUiState(
     val isLoggedIn: Boolean = false
 )
 
-class LoginViewModel() : ViewModel() {
+class LoginViewModel : ViewModel() {
 
-    private val userService: UserService
+    private val userService = ApiClient.userService
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState
-
-    init {
-        this.userService = rs.kg.pmf.bs4s.meadow.userService
-    }
 
     fun onEmailChange(newEmail: String) {
         _uiState.value = _uiState.value.copy(email = newEmail)
@@ -52,14 +49,29 @@ class LoginViewModel() : ViewModel() {
             )
 
             try {
-                // zavisi od apija
-                val response = userService.login(current.email, current.password)
-
-                
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    isLoggedIn = true
+                val response = userService.login(
+                    LoginRequestDto(
+                        email = current.email,
+                        password = current.password
+                    )
                 )
+
+                if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        isLoggedIn = true
+                    )
+                } else if (response.code() == 401) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = "Pogrešan email ili lozinka."
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        errorMessage = "Greška: ${response.code()}"
+                    )
+                }
 
             } catch (e: Exception) {
                 Log.e("LoginError", "Greška pri loginu: ${e.message}", e)
