@@ -42,5 +42,20 @@ namespace Meadow.Services
             }
             return null;
         }
+
+        public async Task<UserResponseDto?> LoginAsync(LoginRequestDto request)
+        {
+            var existingUser = await _repository.GetByEmailAndPasswordAsync(
+                request.Email,
+                request.Password
+            );
+
+            if (existingUser == null)
+            {
+                return null;
+            }
+
+            return _mapper.Map<UserResponseDto>(existingUser);
+        }
     }
 }

@@ -43,11 +43,30 @@ namespace Meadow.Controllers
             }
             catch (Exception ex)
             {
-                // ovde bi trebalo logovati ex (ILogger)
+              
                 return StatusCode(500, $"Server error: {ex.Message}");
-                //if (ex.Message == "EMAIL_EXISTS")
-                //    return Conflict(new { message = "Email već postoji!" });
             }
         }
+        [HttpPost("login")]
+        public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
+        {
+            try
+            {
+                var result = await _userService.LoginAsync(request);
+
+                if (result == null)
+                {
+                    
+                    return Unauthorized("Pogrešan email ili lozinka.");
+                }
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Server error: {ex.Message}");
+            }
+        }
+
     }
 }
