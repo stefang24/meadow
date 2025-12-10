@@ -6,7 +6,7 @@ namespace Meadow.Services
     {
         Task<List<LookupDto>> GetUniversitiesAsync();
         Task<List<LookupDto>> GetFacultiesAsync();
-        Task<List<InterestLookupDto>> GetInterestsAsync();
+        Task<PaginationResponse<InterestLookupDto>> GetInterestsAsync(InterestSearchRequestDto request);
         Task<List<string>> GetCitiesAsync();
         List<string> GetStudyLevels();
         List<string> GetGenders();

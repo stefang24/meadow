@@ -1,4 +1,5 @@
 ﻿using MapsterMapper;
+using Meadow.Common.Constants;
 using Meadow.Context;
 using Meadow.Models.DTOs;
 using Meadow.Repositories;
@@ -45,14 +46,17 @@ public class LookupService : ILookupService
             .ToList();
     }
 
-    public async Task<List<InterestLookupDto>> GetInterestsAsync()
+    public async Task<PaginationResponse<InterestLookupDto>> GetInterestsAsync(InterestSearchRequestDto request)
     {
-        var interests = await _interestRepository.GetAllAsync();
+        var (interests, totalCount) = await _interestRepository.SearchInterestsAsync(request);
+        var interestDtos = _mapper.Map<List<InterestLookupDto>>(interests);
 
-        return _mapper.Map<List<InterestLookupDto>>(interests)
-            .OrderBy(i => i.Category)
-            .ThenBy(i => i.Name)
-            .ToList();
+        return new PaginationResponse<InterestLookupDto>(
+            items: interestDtos,
+            count: totalCount,
+            pageNumber: request.PageNumber,
+            pageSize: request.PageSize
+        );
     }
 
     public async Task<List<string>> GetCitiesAsync()
@@ -66,16 +70,11 @@ public class LookupService : ILookupService
 
     public List<string> GetGenders()
     {
-        return new List<string> { "Musko", "Zensko" };
+        return AppConstants.Genders;
     }
 
     public List<string> GetStudyLevels()
     {
-        return new List<string>
-        {
-            "OAS1", "OAS2", "OAS3", "OAS4", "OAS5", "OAS6",
-            "MAS1", "MAS2",
-            "DAS1", "DAS2", "DAS3"
-        };
+        return AppConstants.StudyLevels;
     }
 }

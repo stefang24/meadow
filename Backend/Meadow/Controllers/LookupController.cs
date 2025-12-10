@@ -60,14 +60,14 @@ public class LookupController : ControllerBase
     /// GET /api/lookup/interests
     /// </summary>
     [HttpGet("interests")]
-    [ProducesResponseType(typeof(List<InterestLookupDto>), 200)]
+    [ProducesResponseType(typeof(PaginationResponse<InterestLookupDto>), 200)]
     [ProducesResponseType(500)]
-    public async Task<IActionResult> GetInterests()
+    public async Task<IActionResult> GetInterests([FromQuery] InterestSearchRequestDto request)
     {
         try
         {
-            var interests = await _lookupService.GetInterestsAsync();
-            return Ok(interests);
+            var interestsResponse = await _lookupService.GetInterestsAsync(request);
+            return Ok(interestsResponse);
         }
         catch (Exception ex)
         {
