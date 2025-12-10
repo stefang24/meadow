@@ -33,7 +33,7 @@ class RegistrationViewModel(
                 val request = UserRegistration(email = email, password = password)
                 val response: UserRegistrationResponse = userService.insertUser(request)
 
-                prefsManager.saveUserId(response.user.id)
+                prefsManager.saveUserId(response.id)
 
                 _success.value = response
                 _error.value = null

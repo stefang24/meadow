@@ -49,7 +49,7 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                var verifyUrl = $"http://localhost:5051/api/user/verify?token={encodedToken}";
+                var verifyUrl = $"http://192.168.0.26:5051/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,

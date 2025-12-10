@@ -1,9 +1,12 @@
 package rs.kg.pmf.bs4s.meadow
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
@@ -15,12 +18,11 @@ import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
-import rs.kg.pmf.bs4s.meadow.models.UserProfile
-import rs.kg.pmf.bs4s.meadow.pages.*
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
+import rs.kg.pmf.bs4s.meadow.pages.*
 
-const val BASE_URL = "http://10.0.2.2:5051/"
+const val BASE_URL = "http://192.168.0.26:5051/"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -31,6 +33,9 @@ val userService: UserService = retrofit.create(UserService::class.java)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)
 
 class MainActivity : ComponentActivity() {
+
+    private val APP_SCHEME = "meadowapp"
+    private var deepLinkRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,35 +68,47 @@ class MainActivity : ComponentActivity() {
         val academicViewModel =
             ViewModelProvider(this, academicFactory).get(AcademicDetailsViewModel::class.java)
 
-       // val profileViewModelFactory = ProfileViewModelFactory(userService)
-
         enableEdgeToEdge()
+
+        parseDeepLink(intent)
+
         setContent {
             val navController = rememberNavController()
 
-            val sampleProfile = UserProfile(
-                imePrezime = "Luka Milinkovic",
-                titula = "Računarstvo i Informatika, III godina, Univerzitet u Beogradu",
-                grad = "Beograd",
-                avatarUrl = "https://i.pinimg.com/736x/25/78/61/25786134576ce0344893b33a051160b1.jpg",
-                akademskaInteresovanja = listOf("AI", "ML"),
-                hobiInteresovanja = listOf("Planinarenje", "Čitanje")
-            )
-
-            NavHost(navController = navController, startDestination = Routes.Login) {
-                composable(Routes.Registration) {
-                    RegistrationScreen(navController, registrationViewModel)
-                }
-                composable(Routes.Login) {
-                    Login(navController)
-                }
-                composable(Routes.Verification) {
-                    Verification(navController)
-                }
-                composable(Routes.AcademicDetails) {
-                    AcademicDetailsScreen(navController, academicViewModel)
+            LaunchedEffect(deepLinkRoute) {
+                deepLinkRoute?.let { route ->
+                    navController.navigate(route) {
+                        popUpTo(Routes.Login) { inclusive = true }
+                    }
+                    deepLinkRoute = null
                 }
             }
+
+            NavHost(navController = navController, startDestination = Routes.Login) {
+                composable(Routes.Registration) { RegistrationScreen(navController, registrationViewModel) }
+                composable(Routes.Login) { Login(navController) }
+                composable(Routes.Verification) { Verification(navController) }
+                composable(Routes.AcademicDetails) { AcademicDetailsScreen(navController, academicViewModel) }
+            }
         }
+    }
+
+    private fun parseDeepLink(intent: Intent?) {
+        val data: Uri? = intent?.data
+        if (data != null && data.scheme == APP_SCHEME) {
+            val first = data.pathSegments.getOrNull(0)
+            deepLinkRoute = when {
+                first == "success" -> Routes.AcademicDetails
+                first == "failed" -> Routes.Login
+                data.host == "verify" && data.pathSegments.getOrNull(0) == "success" -> Routes.AcademicDetails
+                else -> null
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        parseDeepLink(intent)
     }
 }

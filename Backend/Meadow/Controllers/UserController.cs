@@ -60,12 +60,16 @@ namespace Meadow.Controllers
 
             var result = await _userService.VerifyUserAsync(decodedToken);
 
+            string appScheme = "meadowapp";
+
             if (!result.Success)
             {
-                return BadRequest(new { message = result.Message });
+                var errorMsg = Uri.EscapeDataString(result.Message);
+
+                return Redirect($"{appScheme}://verify/failed?message={errorMsg}");
             }
 
-            return Ok(new { message = "Uspešno verifikovan nalog!" });
+            return Redirect($"{appScheme}://verify/success");
         }
     }
 }
