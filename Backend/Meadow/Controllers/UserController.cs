@@ -89,5 +89,19 @@ namespace Meadow.Controllers
                 refreshToken = result.RefreshToken
             });
         }
+        //[HttpPost("refresh")]
+        //public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto request)
+        //{
+        //    var result = await _userService.RefreshTokensAsync(request.RefreshToken);
+
+        //    if (!result.Success)
+        //        return BadRequest(new { message = result.Message });
+
+        //    return Ok(new
+        //    {
+        //        jwtToken = result.JwtToken,
+        //        refreshToken = result.RefreshToken
+        //    });
+        //}
     }
 }
