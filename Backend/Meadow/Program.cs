@@ -1,6 +1,7 @@
 using Meadow.Common.ConfigProvider;
 using Meadow.Configuration;
 using Meadow.Context;
+using Meadow.Models.Configuration;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +33,8 @@ builder.Services.AddDbContext<MeadowDbContext>(options =>
         options.UseNpgsql(connectionString);
     }, ServiceLifetime.Scoped
 );
+
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
 
 ConfigProvider.Initialize(builder.Configuration);
 

@@ -17,4 +17,8 @@ public partial class User
     public long? StudyProgramId { get; set; }
     public StudyProgram? StudyProgram { get; set; }
     public ICollection<UserInterest>? UserInterests { get; set; } = new List<UserInterest>();
+
+    public string? RefreshToken { get; set; }
+    public DateTime? RefreshTokenExpires { get; set; }
+    public DateTime? RefreshTokenCreated { get; set; } 
 }

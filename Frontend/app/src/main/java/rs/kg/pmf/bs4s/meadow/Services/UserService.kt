@@ -6,6 +6,9 @@ import retrofit2.http.Path
 import rs.kg.pmf.bs4s.meadow.models.User
 import rs.kg.pmf.bs4s.meadow.models.UserRegistration
 import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
+import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
+import retrofit2.Call
+import rs.kg.pmf.bs4s.meadow.models.TokenResponse
 
 interface UserService {
     @GET("api/user/{userId}")
@@ -15,4 +18,9 @@ interface UserService {
 
     @POST("api/user/insertuser")
     suspend fun insertUser(@Body user: UserRegistration): UserRegistrationResponse
+
+    @POST("api/user/exchange-verification-token")
+    suspend fun exchangeVerificationToken(
+        @Body request: VerifyRequestDto
+    ): TokenResponse
 }

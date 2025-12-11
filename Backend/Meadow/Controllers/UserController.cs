@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Meadow.Controllers
 {
-    [Route("api/user/")]
+    [Route("api/user")]
     [ApiController]
     public class UserController : ControllerBase
     {
@@ -25,7 +25,9 @@ namespace Meadow.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetUserById(long id)
         {
-            return Ok(await _userService.GetUserByIdAsync(id));
+            var user = await _userService.GetUserByIdAsync(id);
+            if (user == null) return NotFound();
+            return Ok(user);
         }
 
         [HttpPost("insertuser")]
@@ -53,23 +55,39 @@ namespace Meadow.Controllers
                 return StatusCode(500, $"Server error: {errorMsg}");
             }
         }
+
         [HttpGet("verify")]
         public async Task<IActionResult> VerifyUser([FromQuery] string token)
         {
             var decodedToken = Uri.UnescapeDataString(token);
 
-            var result = await _userService.VerifyUserAsync(decodedToken);
+            var result = await _userService.MarkUserAsVerifiedAsync(decodedToken);
 
             string appScheme = "meadowapp";
 
             if (!result.Success)
             {
                 var errorMsg = Uri.EscapeDataString(result.Message);
-
                 return Redirect($"{appScheme}://verify/failed?message={errorMsg}");
             }
+            return Redirect($"{appScheme}://verify/success?token={Uri.EscapeDataString(decodedToken)}");
+        }
 
-            return Redirect($"{appScheme}://verify/success");
+        [HttpPost("exchange-verification-token")]
+        public async Task<IActionResult> ExchangeVerificationToken([FromBody] VerifyRequestDto request)
+        {
+            var decodedToken = Uri.UnescapeDataString(request.Token);
+
+            var result = await _userService.GenerateTokensForVerifiedUserAsync(decodedToken);
+
+            if (!result.Success)
+                return BadRequest(new { message = result.Message });
+
+            return Ok(new
+            {
+                jwtToken = result.JwtToken,
+                refreshToken = result.RefreshToken
+            });
         }
     }
 }

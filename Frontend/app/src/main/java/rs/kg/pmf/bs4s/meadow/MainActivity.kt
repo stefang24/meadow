@@ -6,12 +6,20 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
@@ -20,8 +28,10 @@ import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
+import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
+import rs.kg.pmf.bs4s.meadow.models.TokenResponse
 import rs.kg.pmf.bs4s.meadow.pages.*
-
+import androidx.compose.ui.Modifier
 const val BASE_URL = "http://192.168.0.26:5051/"
 
 val retrofit: Retrofit = Retrofit.Builder()
@@ -34,10 +44,10 @@ val academicService: AcademicService = retrofit.create(AcademicService::class.ja
 
 class MainActivity : ComponentActivity() {
 
-    private val APP_SCHEME = "meadowapp"
-    private var deepLinkRoute by mutableStateOf<String?>(null)
+    private var tokenToExchangeState = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
 
         val prefsManager = SharedPreferencesManager(this)
@@ -70,38 +80,56 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
-        parseDeepLink(intent)
+        val initialToken = extractTokenFromIntent(intent)
+        tokenToExchangeState.value = initialToken
 
         setContent {
             val navController = rememberNavController()
+            val tokenToExchange by tokenToExchangeState
 
-            LaunchedEffect(deepLinkRoute) {
-                deepLinkRoute?.let { route ->
-                    navController.navigate(route) {
-                        popUpTo(Routes.Login) { inclusive = true }
-                    }
-                    deepLinkRoute = null
+            val startDestination = when {
+                tokenToExchange != null -> Routes.Verification
+                prefsManager.getJwtToken() != null -> Routes.AcademicDetails
+                else -> Routes.Login
+            }
+
+            NavHost(navController = navController, startDestination = startDestination) {
+                composable(Routes.Registration) {
+                    RegistrationScreen(navController, registrationViewModel)
                 }
-            }
 
-            NavHost(navController = navController, startDestination = Routes.Login) {
-                composable(Routes.Registration) { RegistrationScreen(navController, registrationViewModel) }
-                composable(Routes.Login) { Login(navController) }
-                composable(Routes.Verification) { Verification(navController) }
-                composable(Routes.AcademicDetails) { AcademicDetailsScreen(navController, academicViewModel) }
-            }
-        }
-    }
+                composable(Routes.Login) {
+                    Login(navController)
+                }
 
-    private fun parseDeepLink(intent: Intent?) {
-        val data: Uri? = intent?.data
-        if (data != null && data.scheme == APP_SCHEME) {
-            val first = data.pathSegments.getOrNull(0)
-            deepLinkRoute = when {
-                first == "success" -> Routes.AcademicDetails
-                first == "failed" -> Routes.Login
-                data.host == "verify" && data.pathSegments.getOrNull(0) == "success" -> Routes.AcademicDetails
-                else -> null
+                composable(Routes.Verification) {
+                    val token = tokenToExchangeState.value
+
+                    if (!token.isNullOrEmpty()) {
+                        VerificationExchangeScreen(
+                            token = token,
+                            onExchangeSuccess = {
+                                tokenToExchangeState.value = null
+                                navController.navigate(Routes.AcademicDetails) {
+                                    popUpTo(Routes.Login) { inclusive = true }
+                                }
+                            },
+                            onExchangeFailed = {
+                                tokenToExchangeState.value = null
+                                navController.navigate(Routes.Login) {
+                                    popUpTo(Routes.Login) { inclusive = true }
+                                }
+                            },
+                            prefsManager = prefsManager
+                        )
+                    } else {
+                        Verification(navController)
+                    }
+                }
+
+                composable(Routes.AcademicDetails) {
+                    AcademicDetailsScreen(navController, academicViewModel)
+                }
             }
         }
     }
@@ -109,6 +137,57 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
-        parseDeepLink(intent)
+        val token = extractTokenFromIntent(intent)
+        tokenToExchangeState.value = token
+    }
+
+    private fun extractTokenFromIntent(intent: Intent?): String? {
+        val data: Uri? = intent?.data
+        if (data == null) {
+            return intent?.getStringExtra("token")
+        }
+
+        val queryToken = data.getQueryParameter("token")
+        if (!queryToken.isNullOrEmpty()) return queryToken
+
+        val fragment = data.fragment
+        if (!fragment.isNullOrEmpty()) {
+            val fragParams = fragment.split("&").mapNotNull {
+                val parts = it.split("=")
+                if (parts.size == 2) parts[0] to parts[1] else null
+            }.toMap()
+            val fragToken = fragParams["token"] ?: fragParams["jwt"] ?: fragParams["access_token"]
+            if (!fragToken.isNullOrEmpty()) return fragToken
+        }
+
+        return null
+    }
+
+    @Composable
+    private fun VerificationExchangeScreen(
+        token: String,
+        onExchangeSuccess: () -> Unit,
+        onExchangeFailed: () -> Unit,
+        prefsManager: SharedPreferencesManager
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+
+        LaunchedEffect(token) {
+            try {
+                val body = VerifyRequestDto(token)
+                val result: TokenResponse = withContext(Dispatchers.IO) {
+                    userService.exchangeVerificationToken(body)
+                }
+
+                prefsManager.saveJwtToken(result.jwtToken)
+                prefsManager.saveRefreshToken(result.refreshToken)
+
+                onExchangeSuccess()
+            } catch (e: Exception) {
+                onExchangeFailed()
+            }
+        }
     }
 }

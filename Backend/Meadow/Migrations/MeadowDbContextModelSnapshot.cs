@@ -262,6 +262,15 @@ namespace Meadow.Migrations
                     b.Property<string>("Picture")
                         .HasColumnType("text");
 
+                    b.Property<string>("RefreshToken")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("RefreshTokenCreated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RefreshTokenExpires")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("StudyLevel")
                         .HasColumnType("text");
 

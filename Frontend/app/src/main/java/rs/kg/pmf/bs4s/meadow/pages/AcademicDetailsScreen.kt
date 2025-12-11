@@ -28,9 +28,8 @@ import androidx.compose.foundation.layout.systemBarsPadding
 @Composable
 fun AcademicDetailsScreen(
     navController: NavController,
-    viewModel: AcademicDetailsViewModel // obavezno prosledi ViewModel (ili koristi factory/DI)
+    viewModel: AcademicDetailsViewModel
 ) {
-    // StateFlow -> collectAsState sa inicijalnom vrednošću
     val universities by viewModel.filteredUniversities.collectAsState(initial = emptyList())
     val selectedUni by viewModel.selectedUniversity // University?
 
@@ -45,7 +44,6 @@ fun AcademicDetailsScreen(
     val loading by viewModel.loading // Boolean (delagate)
     val error by viewModel.error // String?
 
-    // Statički podaci
     val cities = listOf("Beograd", "Novi Sad", "Kragujevac")
     val studyLevels = listOf("Osnovne", "Master", "Doktorske")
     val studyYears = listOf("1", "2", "3", "4", "5")
@@ -70,7 +68,6 @@ fun AcademicDetailsScreen(
                 .padding(bottom = 24.dp)
         )
 
-        // 1. Univerzitet
         SearchableDropdown(
             label = "Univerzitet",
             placeholder = "Odaberite univerzitet",
@@ -80,7 +77,6 @@ fun AcademicDetailsScreen(
             onItemSelect = viewModel::selectUniversity
         )
 
-        // 2. Fakultet
         SimpleDropdown(
             label = "Fakultet",
             placeholder = selectedUni?.let { "Odaberite fakultet" } ?: "Prvo odaberite univerzitet",
@@ -91,7 +87,6 @@ fun AcademicDetailsScreen(
             onItemSelected = viewModel::selectFaculty
         )
 
-        // 3. Program
         SimpleDropdown(
             label = "Program",
             placeholder = selectedFac?.let { "Odaberite program" } ?: "Prvo odaberite fakultet",
@@ -102,7 +97,6 @@ fun AcademicDetailsScreen(
             onItemSelected = viewModel::selectProgram
         )
 
-        // 4. Grad
         SimpleDropdown(
             label = "Grad",
             placeholder = "Odaberite grad",
@@ -112,7 +106,6 @@ fun AcademicDetailsScreen(
             onItemSelected = { viewModel.selectedCity.value = it }
         )
 
-        // 5. Nivo studija
         SimpleDropdown(
             label = "Nivo studija",
             placeholder = "Odaberite nivo studija",
@@ -122,7 +115,6 @@ fun AcademicDetailsScreen(
             onItemSelected = { viewModel.selectedLevel.value = it }
         )
 
-        // 6. Godina studija
         SimpleDropdown(
             label = "Godina studija",
             placeholder = "Odaberite godinu",
@@ -132,7 +124,6 @@ fun AcademicDetailsScreen(
             onItemSelected = { viewModel.selectedYear.value = it }
         )
 
-        // 7. Pol
         SimpleDropdown(
             label = "Pol",
             placeholder = "Odaberite pol",
@@ -142,7 +133,6 @@ fun AcademicDetailsScreen(
             onItemSelected = { viewModel.selectedGender.value = it }
         )
 
-        // Profilna fotografija
         Text(
             text = "Profilna fotografija",
             fontWeight = FontWeight.Bold,
@@ -179,12 +169,10 @@ fun AcademicDetailsScreen(
             textAlign = TextAlign.Center
         )
 
-        // Prikaz greške
         error?.let {
             Text(it, color = Color.Red, modifier = Modifier.padding(bottom = 8.dp))
         }
 
-        // Dugme Registruj se
         Button(
             onClick = { viewModel.submitAcademicDetails() },
             modifier = Modifier
