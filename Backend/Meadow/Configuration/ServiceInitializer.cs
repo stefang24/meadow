@@ -1,4 +1,5 @@
-﻿using Meadow.Common.Mapping;
+﻿using MapsterMapper;
+using Meadow.Common.Mapping;
 using Meadow.Repositories;
 using Meadow.Services;
 using Meadow.Services.ExternalSystems.MLService;
@@ -21,6 +22,7 @@ namespace Meadow.Configuration
             services.AddScoped<StudyProgramRepository>();
             services.AddScoped<IMLService, MLService>();
 
+            services.AddTransient<IEmailService, EmailService>();
             return services;
         }
     }
