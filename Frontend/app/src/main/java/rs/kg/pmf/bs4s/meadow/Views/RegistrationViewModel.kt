@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 class RegistrationViewModel(
-    private val apiService: ApiService // dependency injection
     private val userService: UserService, private val prefsManager: SharedPreferencesManager // dependency injection
 ) : ViewModel() {
 
@@ -32,7 +31,6 @@ class RegistrationViewModel(
             _loading.value = true
             try {
                 val request = UserRegistration(email = email, password = password)
-                val response: UserRegistrationResponse = apiService.insertUser(request)
                 val response: UserRegistrationResponse = userService.insertUser(request)
 
                 prefsManager.saveUserId(response.id)

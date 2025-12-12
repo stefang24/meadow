@@ -254,7 +254,7 @@ namespace Meadow.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<long>("FacultyStudyProgramId")
+                    b.Property<long?>("FacultyStudyProgramId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("FirstName")
@@ -284,9 +284,6 @@ namespace Meadow.Migrations
 
                     b.Property<string>("StudyLevel")
                         .HasColumnType("text");
-
-                    b.Property<long?>("StudyProgramId")
-                        .HasColumnType("bigint");
 
                     b.Property<string>("VerificationToken")
                         .HasColumnType("text");
@@ -351,11 +348,9 @@ namespace Meadow.Migrations
 
             modelBuilder.Entity("Meadow.Models.Entities.User", b =>
                 {
-                    b.HasOne("Meadow.Models.FacultyStudyProgram", "FacultyStudyProgram")
+                    b.HasOne("Meadow.Models.Entities.FacultyStudyProgram", "FacultyStudyProgram")
                         .WithMany("EnrolledUsers")
-                        .HasForeignKey("FacultyStudyProgramId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("FacultyStudyProgramId");
 
                     b.Navigation("FacultyStudyProgram");
                 });
@@ -384,12 +379,12 @@ namespace Meadow.Migrations
                     b.Navigation("FacultyStudyPrograms");
                 });
 
-            modelBuilder.Entity("Meadow.Models.FacultyStudyProgram", b =>
+            modelBuilder.Entity("Meadow.Models.Entities.FacultyStudyProgram", b =>
                 {
                     b.Navigation("EnrolledUsers");
                 });
 
-            modelBuilder.Entity("Meadow.Models.Interest", b =>
+            modelBuilder.Entity("Meadow.Models.Entities.Interest", b =>
                 {
                     b.Navigation("UserInterests");
                 });

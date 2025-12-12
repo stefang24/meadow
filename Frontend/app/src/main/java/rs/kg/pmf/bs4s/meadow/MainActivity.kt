@@ -3,7 +3,6 @@ package rs.kg.pmf.bs4s.meadow
 import ApiService
 import InterestSelectionScreen
 import MainScreen
-import RegistrationViewModel
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -54,7 +53,6 @@ val academicService: AcademicService = retrofit.create(AcademicService::class.ja
 val apiService: ApiService = retrofit.create(ApiService::class.java)
 
 val ApiViewModelFactory = ApiViewModelFactory(apiService)
-val registrationViewModelFactory=RegistrationViewModel(apiService)
 class MainActivity : ComponentActivity() {
 
     private var tokenToExchangeState = mutableStateOf<String?>(null)
@@ -115,10 +113,11 @@ class MainActivity : ComponentActivity() {
                     Login(navController)
                 }
 
-                composable(Routes.Profil){
+                composable(Routes.Profil) {
                     ProfileScreen(navController, onInterestsClick = {
                         navController.navigate(Routes.Interests)
                     })
+                }
                 composable(Routes.Verification) {
                     val token = tokenToExchangeState.value
 
@@ -208,4 +207,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-}
+

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Meadow.Migrations
 {
     [DbContext(typeof(MeadowDbContext))]
-    [Migration("20251208095512_ImeMigracije")]
-    partial class ImeMigracije
+    [Migration("20251212181251_Initial")]
+    partial class Initial
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -162,13 +162,21 @@ namespace Meadow.Migrations
 
             modelBuilder.Entity("Meadow.Models.Entities.FacultyStudyProgram", b =>
                 {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long>("FacultyId")
                         .HasColumnType("bigint");
 
                     b.Property<long>("StudyProgramId")
                         .HasColumnType("bigint");
 
-                    b.HasKey("FacultyId", "StudyProgramId");
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacultyId");
 
                     b.HasIndex("StudyProgramId");
 
@@ -249,6 +257,9 @@ namespace Meadow.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<long?>("FacultyStudyProgramId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("FirstName")
                         .HasColumnType("text");
 
@@ -265,11 +276,17 @@ namespace Meadow.Migrations
                     b.Property<string>("Picture")
                         .HasColumnType("text");
 
-                    b.Property<string>("StudyLevel")
+                    b.Property<string>("RefreshToken")
                         .HasColumnType("text");
 
-                    b.Property<long?>("StudyProgramId")
-                        .HasColumnType("bigint");
+                    b.Property<DateTime?>("RefreshTokenCreated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RefreshTokenExpires")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("StudyLevel")
+                        .HasColumnType("text");
 
                     b.Property<string>("VerificationToken")
                         .HasColumnType("text");
@@ -282,7 +299,7 @@ namespace Meadow.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudyProgramId");
+                    b.HasIndex("FacultyStudyProgramId");
 
                     b.ToTable("Users");
                 });
@@ -334,11 +351,11 @@ namespace Meadow.Migrations
 
             modelBuilder.Entity("Meadow.Models.Entities.User", b =>
                 {
-                    b.HasOne("Meadow.Models.Entities.StudyProgram", "StudyProgram")
-                        .WithMany()
-                        .HasForeignKey("StudyProgramId");
+                    b.HasOne("Meadow.Models.Entities.FacultyStudyProgram", "FacultyStudyProgram")
+                        .WithMany("EnrolledUsers")
+                        .HasForeignKey("FacultyStudyProgramId");
 
-                    b.Navigation("StudyProgram");
+                    b.Navigation("FacultyStudyProgram");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.UserInterest", b =>
@@ -363,6 +380,11 @@ namespace Meadow.Migrations
             modelBuilder.Entity("Meadow.Models.Entities.Faculty", b =>
                 {
                     b.Navigation("FacultyStudyPrograms");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.FacultyStudyProgram", b =>
+                {
+                    b.Navigation("EnrolledUsers");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Interest", b =>
