@@ -107,7 +107,7 @@ namespace Meadow.Services
             var jwtToken = GenerateJwtToken(user, _jwtSettings);
             var refreshToken = GenerateRefreshToken();
 
-            user.RefreshToken = BCrypt.Net.BCrypt.HashPassword(refreshToken);
+            user.RefreshToken = refreshToken;
             user.RefreshTokenCreated = DateTime.UtcNow;
             user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
 
@@ -117,6 +117,33 @@ namespace Meadow.Services
             await _repository.UpdateUserAsync(user);
 
             return (true, "OK", jwtToken, refreshToken);
+        }
+
+
+        public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)> RefreshTokensAsync(string refreshToken)
+        {
+            if (string.IsNullOrWhiteSpace(refreshToken))
+                return (false, "Nije prosleđen refresh token.", null, null);
+
+            var user = await _repository.GetUserByRefreshTokenAsync(refreshToken);
+
+            if (user == null)
+                return (false, "Refresh token ne postoji ili je neispravan.", null, null);
+
+            if (user.RefreshTokenExpires < DateTime.UtcNow)
+                return (false, "Refresh token je istekao.", null, null);
+
+            var newJwt = GenerateJwtToken(user, _jwtSettings);
+
+            var newRefresh = GenerateRefreshToken();
+
+            user.RefreshToken = newRefresh;
+            user.RefreshTokenCreated = DateTime.UtcNow;
+            user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
+
+            await _repository.UpdateUserAsync(user);
+
+            return (true, "OK", newJwt, newRefresh);
         }
 
         private string GenerateJwtToken(User user, JwtSettings jwtSettings)
@@ -147,32 +174,5 @@ namespace Meadow.Services
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
         }
-        //public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)> RefreshTokensAsync(string refreshToken)
-        //{
-        //    var user = await _repository.GetUserByRefreshTokenAsync();
-
-        //    if (user == null)
-        //        return (false, "Refresh token ne postoji.", null, null);
-
-        //    var refreshOk = BCrypt.Net.BCrypt.Verify(refreshToken, user.RefreshToken);
-
-        //    if (!refreshOk)
-        //        return (false, "Pogrešan refresh token.", null, null);
-
-        //    if (user.RefreshTokenExpires < DateTime.UtcNow)
-        //        return (false, "Refresh token je istekao.", null, null);
-
-        //    var newJwt = GenerateJwtToken(user, _jwtSettings);
-
-        //    var newRefresh = GenerateRefreshToken();
-        //    user.RefreshToken = BCrypt.Net.BCrypt.HashPassword(newRefresh);
-        //    user.RefreshTokenCreated = DateTime.UtcNow;
-        //    user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
-
-        //    await _repository.UpdateUserAsync(user);
-
-        //    return (true, "OK", newJwt, newRefresh);
-        //}
-
     }
 }
