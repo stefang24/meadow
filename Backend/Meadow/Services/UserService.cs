@@ -266,6 +266,19 @@ namespace Meadow.Services
         {
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
+        public async Task<UserResponseDto?> LoginAsync(LoginRequestDto request)
+        {
+            var existingUser = await _repository.GetByEmailAndPasswordAsync(
+                request.Email,
+                request.Password
+            );
+
+            if (existingUser == null)
+            {
+                return null;
+            }
+
+            return _mapper.Map<UserResponseDto>(existingUser);
         }
     }
 }

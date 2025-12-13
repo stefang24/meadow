@@ -143,5 +143,25 @@ namespace Meadow.Controllers
         //        refreshToken = result.RefreshToken
         //    });
         //}
+        [HttpPost("login")]
+        public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
+        {
+            try
+            {
+                var result = await _userService.LoginAsync(request);
+
+                if (result == null)
+                {
+                    
+                    return Unauthorized("Pogrešan email ili lozinka.");
+                }
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Server error: {ex.Message}");
+            }
+        }
     }
 }
