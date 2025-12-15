@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -63,67 +65,67 @@ fun TypeaheadFilterCompact(
                 if (typeaheadState.hasMorePages &&
                     !typeaheadState.isLoading &&
                     lastIndex != null &&
-                    lastIndex >= typeaheadState.results.size - 4
+                    lastIndex >= typeaheadState.results.size - 2
                 ) {
                     viewModel.searchInterests(typeaheadState.searchTerm, resetPage = false)
                 }
             }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Selected items as chips above the input
-        if (selectedItems.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                selectedItems.forEach { item ->
-                    InputChip(
-                        selected = true,
-                        onClick = {
-                            viewModel.updatePendingFilter(FilterType.INTEREST_NAME, item, false)
-                        },
-                        label = {
-                            Text(
-                                text = item,
-                                fontSize = 12.sp
-                            )
-                        },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Default.Clear,
-                                contentDescription = "Ukloni",
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        colors = InputChipDefaults.inputChipColors(
-                            selectedContainerColor = PurpleSecondary,
-                            selectedLabelColor = Black
-                        ),
-                        border = InputChipDefaults.inputChipBorder(
-                            enabled = true,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Selected items as chips above the input
+            if (selectedItems.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    selectedItems.forEach { item ->
+                        InputChip(
                             selected = true,
-                            borderColor = Black,
-                            selectedBorderColor = Black,
-                            borderWidth = 2.dp,
-                            selectedBorderWidth = 2.dp
-                        ),
-                        modifier = Modifier.height(26.dp)
-                    )
+                            onClick = {
+                                viewModel.updatePendingFilter(FilterType.INTEREST_NAME, item, false)
+                            },
+                            label = {
+                                Text(
+                                    text = item,
+                                    fontSize = 12.sp
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = "Ukloni",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = InputChipDefaults.inputChipColors(
+                                selectedContainerColor = PurpleSecondary,
+                                selectedLabelColor = Black
+                            ),
+                            border = InputChipDefaults.inputChipBorder(
+                                enabled = true,
+                                selected = true,
+                                borderColor = Black,
+                                selectedBorderColor = Black,
+                                borderWidth = 2.dp,
+                                selectedBorderWidth = 2.dp
+                            ),
+                            modifier = Modifier.height(26.dp)
+                        )
+                    }
                 }
             }
-        }
 
-        ExposedDropdownMenuBox(
-            expanded = isDropdownExpanded && typeaheadState.results.isNotEmpty(),
-            onExpandedChange = { isDropdownExpanded = it }
-        ) {
+            // Text field
             OutlinedTextField(
                 value = localSearchTerm,
-                onValueChange = { localSearchTerm = it },
+                onValueChange = {
+                    localSearchTerm = it
+                },
                 label = {
                     Text(
                         label,
@@ -140,7 +142,6 @@ fun TypeaheadFilterCompact(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .menuAnchor()
                     .border(
                         width = 2.dp,
                         color = Black,
@@ -151,6 +152,7 @@ fun TypeaheadFilterCompact(
                         IconButton(onClick = {
                             localSearchTerm = ""
                             viewModel.clearInterestTypeahead()
+                            isDropdownExpanded = false
                         }) {
                             Icon(Icons.Default.Clear, contentDescription = "Obriši")
                         }
@@ -168,45 +170,69 @@ fun TypeaheadFilterCompact(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
             )
+        }
 
-            ExposedDropdownMenu(
-                expanded = isDropdownExpanded && typeaheadState.results.isNotEmpty(),
+        // Custom Popup for dropdown with LazyColumn
+        if (isDropdownExpanded && typeaheadState.results.isNotEmpty()) {
+            Popup(
                 onDismissRequest = { isDropdownExpanded = false },
-                modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .heightIn(max = 250.dp)
+                properties = PopupProperties(focusable = false)
             ) {
-                LazyColumn(state = listState) {
-                    items(typeaheadState.results) { interest ->
-                        if (!selectedItems.contains(interest.name)) {
-                            DropdownMenuItem(
-                                text = { InterestDropdownItem(interest) },
-                                onClick = {
-                                    viewModel.updatePendingFilter(
-                                        FilterType.INTEREST_NAME,
-                                        interest.name,
-                                        true
-                                    )
-                                    localSearchTerm = ""
-                                    viewModel.clearInterestTypeahead()
-                                    isDropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-
-                    if (typeaheadState.isLoading) {
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = PurplePrimary
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .heightIn(max = 300.dp)
+                        .border(
+                            width = 2.dp,
+                            color = Black,
+                            shape = RoundedCornerShape(8.dp)
+                        ),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(8.dp)
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(typeaheadState.results) { interest ->
+                            if (!selectedItems.contains(interest.name)) {
+                                DropdownMenuItem(
+                                    text = { InterestDropdownItem(interest) },
+                                    onClick = {
+                                        viewModel.updatePendingFilter(
+                                            FilterType.INTEREST_NAME,
+                                            interest.name,
+                                            true
+                                        )
+                                        localSearchTerm = ""
+                                        viewModel.clearInterestTypeahead()
+                                        isDropdownExpanded = false
+                                    }
                                 )
+                            }
+                        }
+
+                        if (typeaheadState.isLoading) {
+                            item {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(28.dp),
+                                        color = PurplePrimary,
+                                        strokeWidth = 3.dp
+                                    )
+                                }
+                            }
+                        }
+
+                        if (typeaheadState.hasMorePages && !typeaheadState.isLoading) {
+                            item {
+                                Spacer(modifier = Modifier.height(8.dp))
                             }
                         }
                     }
@@ -219,7 +245,9 @@ fun TypeaheadFilterCompact(
 @Composable
 fun InterestDropdownItem(interest: InterestLookupDto) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

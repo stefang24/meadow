@@ -4,8 +4,8 @@
     {
         public static readonly List<string> Genders = new List<string>
         {
-            "Musko",
-            "Zensko"
+            "Muški",
+            "Ženski"
         };
 
         public static readonly List<string> StudyLevels = new List<string>

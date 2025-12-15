@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,7 +51,7 @@ fun SearchScreen(
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { lastIndex ->
                 if (lastIndex != null &&
-                    lastIndex >= uiState.searchResults.size - 4 &&
+                    lastIndex >= uiState.searchResults.size - 3 &&
                     !uiState.isLoading &&
                     uiState.hasMorePages
                 ) {
@@ -109,7 +110,7 @@ fun SearchScreen(
 
         // Results Header
         Text(
-            text = "Rezultati pretrage (${uiState.totalResults})",
+            text = "Rezultati pretrage (učitano: ${uiState.searchResults.size} / ${uiState.totalResults})",
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
@@ -140,16 +141,45 @@ fun SearchScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            if (uiState.isLoading && uiState.hasMorePages) {
+            // Loading indicator
+            if (uiState.isLoading) {
                 item {
-                    Row(
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(
+                                color = PurplePrimary,
+                                modifier = Modifier.size(40.dp),
+                                strokeWidth = 4.dp
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                "Učitavanje još rezultata...",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Black,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
+            // End of results indicator
+            if (!uiState.hasMorePages && uiState.searchResults.isNotEmpty() && !uiState.isLoading) {
+                item {
+                    Text(
+                        text = "Kraj rezultata",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        CircularProgressIndicator(color = PurplePrimary)
-                    }
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Black.copy(alpha = 0.5f),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

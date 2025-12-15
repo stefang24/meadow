@@ -81,7 +81,6 @@ class SearchViewModel(
     init {
         viewModelScope.launch {
             searchService.fetchAllLookups()
-            // Load all users initially without filters
             searchUsers(resetPage = true)
         }
     }
