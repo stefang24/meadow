@@ -1,4 +1,5 @@
 ﻿using Meadow.Services;
+using Meadow.Services.ExternalSystems.MLService;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Meadow.Controllers
@@ -18,6 +19,11 @@ namespace Meadow.Controllers
         public async Task<IActionResult> GetAllPrograms()
         {
             return Ok(await _programService.GetAllProgramsAsync());
+        }
+        [HttpGet("by-faculty/{facultyId}")]
+        public async Task<IActionResult> GetByFaculty(long facultyId)
+        {
+            return Ok(await _programService.GetStudyProgramsByFacultyIdAsync(facultyId));
         }
     }
 }
