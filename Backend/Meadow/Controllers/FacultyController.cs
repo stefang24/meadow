@@ -25,5 +25,14 @@ namespace Meadow.Controllers
         {
             return Ok(await _facultyService.GetFacultyStudyProgramsAsync());
         }
+
+        [HttpGet("by-university/{universityId}")]
+        public async Task<IActionResult> GetFacultiesByUniversity(long universityId)
+        {
+            var faculties = await _facultyService.GetFacultiesByUniversityIdAsync(universityId);
+            return Ok(faculties);
+        }
+        
+
     }
 }
