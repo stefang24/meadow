@@ -15,8 +15,12 @@ import rs.kg.pmf.bs4s.meadow.models.UserProfile
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import rs.kg.pmf.bs4s.meadow.Services.LookupApi
+import rs.kg.pmf.bs4s.meadow.Services.SearchService
+import rs.kg.pmf.bs4s.meadow.Services.UserSearchApi
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
 import rs.kg.pmf.bs4s.meadow.pages.Verification
@@ -28,6 +32,12 @@ val retrofit = Retrofit.Builder()
     .build()
 
 val userService: UserService = retrofit.create(UserService::class.java)
+val userSearchApi: UserSearchApi = retrofit.create(UserSearchApi::class.java)
+val lookupApi: LookupApi = retrofit.create(LookupApi::class.java)
+
+val searchService: SearchService = SearchService(userSearchApi, lookupApi)
+
+val searchViewModelFactory = SearchViewModelFactory(searchService)
 
 val profileViewModelFactory = ProfileViewModelFactory(userService)
 val registrationViewModelFactory=RegistrationViewModel(userService)
@@ -63,7 +73,7 @@ class MainActivity : ComponentActivity() {
                     })
                 }
                 composable(Routes.Home){
-                    MainScreen()
+                    MainScreen(searchViewModelFactory = searchViewModelFactory)
                 }
                 composable(Routes.Interests){
                     InterestSelectionScreen(onBack = { navController.popBackStack() })

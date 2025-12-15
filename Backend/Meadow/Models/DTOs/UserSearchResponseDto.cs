@@ -14,6 +14,6 @@
         public string FacultyName { get; set; }
         public string UniversityName { get; set; }
 
-        public List<string> InterestNames { get; set; } = new List<string>();
+        public List<InterestLookupDto> Interests { get; set; } = new List<InterestLookupDto>();
     }
 }

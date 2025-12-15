@@ -7,4 +7,5 @@ object Routes {
     var Home = "MainScreen"
     var Interests = "InterestSelectionScreen"
     var Verification="Verification"
+    var Search = "SearchScreen"
 }

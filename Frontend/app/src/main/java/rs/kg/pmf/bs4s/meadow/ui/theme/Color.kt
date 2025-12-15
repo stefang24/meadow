@@ -23,3 +23,16 @@ val YellowAccent = Color(0xFFFACC15)
 val PurpleSecondary = Color(0xFFD1C4E9)
 
 val Yellow = Color(0xFFFACC15)
+
+object InterestTagColors {
+    // Category name constant - change this when you decide on final name
+    const val ACADEMIC_CATEGORY = "Akademska"
+
+    // Colors for tags
+    val Academic = YellowAccent        // Yellow for academic interests
+    val Other = PurplePrimary          // Purple for other interests/activities
+
+    // Text colors for tags
+    val AcademicText = Black
+    val OtherText = Color.White
+}
