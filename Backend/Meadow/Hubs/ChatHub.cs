@@ -1,0 +1,529 @@
+﻿using Meadow.Context;
+using Meadow.Models.Entities;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using System.Collections.Concurrent;
+
+namespace Meadow.Hubs
+{
+    public class ChatHub : Hub
+    {
+        private readonly MeadowDbContext _context;
+        private readonly ILogger<ChatHub> _logger;
+
+        private static readonly ConcurrentDictionary<long, HashSet<string>> _userConnections = new();
+
+        public ChatHub(MeadowDbContext context, ILogger<ChatHub> logger)
+        {
+            _context = context;
+            _logger = logger;
+        }
+
+        public override async Task OnConnectedAsync()
+        {
+            var userId = GetUserId();
+            var connectionId = Context.ConnectionId;
+            var deviceType = Context.GetHttpContext()?.Request.Headers["DeviceType"].ToString() ?? "Unknown";
+            var deviceId = Context.GetHttpContext()?.Request.Headers["DeviceId"].ToString();
+
+            if (userId > 0)
+            {
+
+                var userConnection = new UserConnection
+                {
+                    ConnectionId = connectionId,
+                    UserId = userId,
+                    DeviceType = deviceType,
+                    DeviceId = deviceId,
+                    ConnectedAt = DateTime.UtcNow,
+                    LastActivityAt = DateTime.UtcNow
+                };
+
+                _context.UserConnections.Add(userConnection);
+
+                var user = await _context.Users.FindAsync(userId);
+                if (user != null)
+                {
+                    user.IsOnline = true;
+                    user.LastSeenAt = DateTime.UtcNow;
+                }
+
+                await _context.SaveChangesAsync();
+
+                _userConnections.AddOrUpdate(
+                    userId,
+                    new HashSet<string> { connectionId },
+                    (key, existingSet) =>
+                    {
+                        existingSet.Add(connectionId);
+                        return existingSet;
+                    }
+                );
+
+                await AddUserToTheirGroups(userId);
+
+                await NotifyContactsUserOnline(userId);
+
+                _logger.LogInformation($"User {userId} connected with ConnectionId {connectionId}");
+            }
+
+            await base.OnConnectedAsync();
+        }
+
+        public override async Task OnDisconnectedAsync(Exception exception)
+        {
+            var userId = GetUserId();
+            var connectionId = Context.ConnectionId;
+
+            if (userId > 0)
+            {
+                var connection = await _context.UserConnections
+                    .FirstOrDefaultAsync(c => c.ConnectionId == connectionId);
+
+                if (connection != null)
+                {
+                    _context.UserConnections.Remove(connection);
+                    await _context.SaveChangesAsync();
+                }
+
+                if (_userConnections.TryGetValue(userId, out var connections))
+                {
+                    connections.Remove(connectionId);
+
+                    if (connections.Count == 0)
+                    {
+                        _userConnections.TryRemove(userId, out _);
+
+                        var user = await _context.Users.FindAsync(userId);
+                        if (user != null)
+                        {
+                            user.IsOnline = false;
+                            user.LastSeenAt = DateTime.UtcNow;
+                            await _context.SaveChangesAsync();
+                        }
+
+                        await NotifyContactsUserOffline(userId);
+                    }
+                }
+
+                _logger.LogInformation($"User {userId} disconnected from ConnectionId {connectionId}");
+            }
+
+            await base.OnDisconnectedAsync(exception);
+        }
+        public async Task SendPrivateMessage(int recipientUserId, string messageContent)
+        {
+            var senderId = GetUserId();
+
+            if (senderId <= 0) return;
+
+            var chat = await GetOrCreatePrivateChat(senderId, recipientUserId);
+
+            var message = new Message
+            {
+                ChatId = chat.ChatId,
+                SenderId = senderId,
+                MessageContent = messageContent,
+                MessageType = "Text",
+                SentAt = DateTime.UtcNow
+            };
+
+            _context.Messages.Add(message);
+
+            chat.LastMessageAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            var sender = await _context.Users.FindAsync(senderId);
+
+            var messageDto = new
+            {
+                messageId = message.MessageId,
+                chatId = chat.ChatId,
+                senderId = senderId,
+                senderName = sender.FirstName + " " + sender.LastName,
+                senderImage = sender.Picture,
+                content = messageContent,
+                sentAt = message.SentAt,
+                messageType = message.MessageType
+            };
+
+            await SendToUserAllDevices(senderId, "ReceiveMessage", messageDto);
+
+            await SendToUserAllDevices(recipientUserId, "ReceiveMessage", messageDto);
+        }
+
+        public async Task SendGroupMessage(int chatId, string messageContent)
+        {
+            var senderId = GetUserId();
+
+            if (senderId <= 0) return;
+
+            var isParticipant = await _context.ChatParticipants
+                .AnyAsync(cp => cp.ChatId == chatId && cp.UserId == senderId && cp.LeftAt == null);
+
+            if (!isParticipant)
+            {
+                await Clients.Caller.SendAsync("Error", "You are not a member of this chat");
+                return;
+            }
+
+            var message = new Message
+            {
+                ChatId = chatId,
+                SenderId = senderId,
+                MessageContent = messageContent,
+                MessageType = "Text",
+                SentAt = DateTime.UtcNow
+            };
+
+            _context.Messages.Add(message);
+
+            var chat = await _context.Chats.FindAsync(chatId);
+            if (chat != null)
+            {
+                chat.LastMessageAt = DateTime.UtcNow;
+            }
+
+            await _context.SaveChangesAsync();
+
+            var sender = await _context.Users.FindAsync(senderId);
+
+            var messageDto = new
+            {
+                messageId = message.MessageId,
+                chatId = chatId,
+                senderId = senderId,
+                senderName = sender.FirstName + " " + sender.LastName,
+                senderImage = sender.Picture,
+                content = messageContent,
+                sentAt = message.SentAt,
+                messageType = message.MessageType
+            };
+
+            await Clients.Group($"Chat_{chatId}").SendAsync("ReceiveMessage", messageDto);
+        }
+
+        public async Task CreateGroupChat(string groupName, List<int> participantUserIds)
+        {
+            var creatorId = GetUserId();
+
+            if (creatorId <= 0) return;
+
+            var chat = new Chat
+            {
+                ChatType = "Group",
+                ChatName = groupName,
+                CreatedBy = creatorId,
+                CreatedAt = DateTime.UtcNow,
+                LastMessageAt = DateTime.UtcNow,
+                IsActive = true
+            };
+
+            _context.Chats.Add(chat);
+            await _context.SaveChangesAsync();
+
+            var creatorParticipant = new ChatParticipant
+            {
+                ChatId = chat.ChatId,
+                UserId = creatorId,
+                JoinedAt = DateTime.UtcNow,
+                IsAdmin = true
+            };
+            _context.ChatParticipants.Add(creatorParticipant);
+
+            foreach (var userId in participantUserIds.Distinct())
+            {
+                if (userId != creatorId)
+                {
+                    var participant = new ChatParticipant
+                    {
+                        ChatId = chat.ChatId,
+                        UserId = userId,
+                        JoinedAt = DateTime.UtcNow,
+                        IsAdmin = false
+                    };
+                    _context.ChatParticipants.Add(participant);
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            var allParticipantIds = new List<int> { creatorId };
+            allParticipantIds.AddRange(participantUserIds);
+
+            foreach (var userId in allParticipantIds.Distinct())
+            {
+                await AddUserToGroup(userId, chat.ChatId);
+
+                await SendToUserAllDevices(userId, "GroupCreated", new { chatId = chat.ChatId, chatName = groupName });
+            }
+        }
+
+        public async Task AddParticipantsToGroup(int chatId, List<int> userIds)
+        {
+            var requesterId = GetUserId();
+
+            var isAdmin = await _context.ChatParticipants
+                .AnyAsync(cp => cp.ChatId == chatId && cp.UserId == requesterId && cp.IsAdmin);
+
+            if (!isAdmin)
+            {
+                await Clients.Caller.SendAsync("Error", "Only admins can add participants");
+                return;
+            }
+
+            foreach (var userId in userIds.Distinct())
+            {
+                var existing = await _context.ChatParticipants
+                    .FirstOrDefaultAsync(cp => cp.ChatId == chatId && cp.UserId == userId);
+
+                if (existing == null)
+                {
+                    var participant = new ChatParticipant
+                    {
+                        ChatId = chatId,
+                        UserId = userId,
+                        JoinedAt = DateTime.UtcNow
+                    };
+                    _context.ChatParticipants.Add(participant);
+                }
+                else if (existing.LeftAt != null)
+                {
+                    existing.LeftAt = null;
+                    existing.JoinedAt = DateTime.UtcNow;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+
+            foreach (var userId in userIds.Distinct())
+            {
+                await AddUserToGroup(userId, chatId);
+
+                var chat = await _context.Chats.FindAsync(chatId);
+                await SendToUserAllDevices(userId, "AddedToGroup", new { chatId, chatName = chat.ChatName });
+            }
+
+            await Clients.Group($"Chat_{chatId}").SendAsync("ParticipantsAdded", new { chatId, userIds });
+        }
+
+        public async Task LeaveGroup(int chatId)
+        {
+            var userId = GetUserId();
+
+            var participant = await _context.ChatParticipants
+                .FirstOrDefaultAsync(cp => cp.ChatId == chatId && cp.UserId == userId);
+
+            if (participant != null)
+            {
+                participant.LeftAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+
+                await RemoveUserFromGroup(userId, chatId);
+
+                await Clients.Group($"Chat_{chatId}").SendAsync("ParticipantLeft", new { chatId, userId });
+            }
+        }
+
+        public async Task UserTyping(int chatId)
+        {
+            var userId = GetUserId();
+            var user = await _context.Users.FindAsync(userId);
+
+            await Clients.OthersInGroup($"Chat_{chatId}").SendAsync("UserTyping", new
+            {
+                chatId,
+                userId,
+                userName = user?.FirstName  + " " + user?.LastName
+            });
+        }
+
+        public async Task UserStoppedTyping(int chatId)
+        {
+            var userId = GetUserId();
+
+            await Clients.OthersInGroup($"Chat_{chatId}").SendAsync("UserStoppedTyping", new { chatId, userId });
+        }
+
+        public async Task MarkMessageAsRead(int messageId)
+        {
+            var userId = GetUserId();
+
+            var existing = await _context.MessageReadReceipts
+                .FirstOrDefaultAsync(r => r.MessageId == messageId && r.UserId == userId);
+
+            if (existing == null)
+            {
+                var receipt = new MessageReadReceipt
+                {
+                    MessageId = messageId,
+                    UserId = userId,
+                    ReadAt = DateTime.UtcNow
+                };
+                _context.MessageReadReceipts.Add(receipt);
+                await _context.SaveChangesAsync();
+
+                var message = await _context.Messages.FindAsync(messageId);
+                if (message != null)
+                {
+                    await SendToUserAllDevices(message.SenderId, "MessageRead", new
+                    {
+                        messageId,
+                        chatId = message.ChatId,
+                        userId,
+                        readAt = receipt.ReadAt
+                    });
+
+                    var participant = await _context.ChatParticipants
+                        .FirstOrDefaultAsync(cp => cp.ChatId == message.ChatId && cp.UserId == userId);
+
+                    if (participant != null && (participant.LastReadMessageId == null || participant.LastReadMessageId < messageId))
+                    {
+                        participant.LastReadMessageId = messageId;
+                        await _context.SaveChangesAsync();
+                    }
+                }
+            }
+        }
+
+        private async Task AddUserToTheirGroups(int userId)
+        {
+            var chatIds = await _context.ChatParticipants
+                .Where(cp => cp.UserId == userId && cp.LeftAt == null)
+                .Select(cp => cp.ChatId)
+                .ToListAsync();
+
+            if (_userConnections.TryGetValue(userId, out var connections))
+            {
+                foreach (var connectionId in connections)
+                {
+                    foreach (var chatId in chatIds)
+                    {
+                        await Groups.AddToGroupAsync(connectionId, $"Chat_{chatId}");
+                    }
+                }
+            }
+        }
+
+        private async Task AddUserToGroup(long userId, long chatId)
+        {
+            if (_userConnections.TryGetValue(userId, out var connections))
+            {
+                foreach (var connectionId in connections)
+                {
+                    await Groups.AddToGroupAsync(connectionId, $"Chat_{chatId}");
+                }
+            }
+        }
+
+        private async Task RemoveUserFromGroup(int userId, int chatId)
+        {
+            if (_userConnections.TryGetValue(userId, out var connections))
+            {
+                foreach (var connectionId in connections)
+                {
+                    await Groups.RemoveFromGroupAsync(connectionId, $"Chat_{chatId}");
+                }
+            }
+        }
+
+        private async Task SendToUserAllDevices(long userId, string method, object data)
+        {
+            if (_userConnections.TryGetValue(userId, out var connections))
+            {
+                foreach (var connectionId in connections)
+                {
+                    await Clients.Client(connectionId).SendAsync(method, data);
+                }
+            }
+        }
+
+        private async Task<Chat> GetOrCreatePrivateChat(int user1Id, int user2Id)
+        {
+            var existingChat = await _context.Chats
+                .Where(c => c.ChatType == "Private")
+                .Where(c => _context.ChatParticipants
+                    .Count(cp => cp.ChatId == c.ChatId && (cp.UserId == user1Id || cp.UserId == user2Id) && cp.LeftAt == null) == 2)
+                .FirstOrDefaultAsync();
+
+            if (existingChat != null)
+                return existingChat;
+
+            var chat = new Chat
+            {
+                ChatType = "Private",
+                CreatedBy = user1Id,
+                CreatedAt = DateTime.UtcNow,
+                LastMessageAt = DateTime.UtcNow,
+                IsActive = true
+            };
+
+            _context.Chats.Add(chat);
+            await _context.SaveChangesAsync();
+
+            _context.ChatParticipants.AddRange(
+                new ChatParticipant { ChatId = chat.ChatId, UserId = user1Id, JoinedAt = DateTime.UtcNow },
+                new ChatParticipant { ChatId = chat.ChatId, UserId = user2Id, JoinedAt = DateTime.UtcNow }
+            );
+
+            await _context.SaveChangesAsync();
+
+            await AddUserToGroup(user1Id, chat.ChatId);
+            await AddUserToGroup(user2Id, chat.ChatId);
+
+            return chat;
+        }
+
+        private async Task NotifyContactsUserOnline(int userId)
+        {
+            var contactUserIds = await _context.ChatParticipants
+                .Where(cp => cp.ChatId == _context.ChatParticipants
+                    .Where(cp2 => cp2.UserId == userId && cp2.LeftAt == null)
+                    .Select(cp2 => cp2.ChatId)
+                    .FirstOrDefault())
+                .Where(cp => cp.UserId != userId && cp.LeftAt == null)
+                .Select(cp => cp.UserId)
+                .Distinct()
+                .ToListAsync();
+
+            foreach (var contactUserId in contactUserIds)
+            {
+                await SendToUserAllDevices(contactUserId, "UserOnline", new { userId });
+            }
+        }
+
+        private async Task NotifyContactsUserOffline(int userId)
+        {
+            var contactUserIds = await _context.ChatParticipants
+                .Where(cp => cp.ChatId == _context.ChatParticipants
+                    .Where(cp2 => cp2.UserId == userId && cp2.LeftAt == null)
+                    .Select(cp2 => cp2.ChatId)
+                    .FirstOrDefault())
+                .Where(cp => cp.UserId != userId && cp.LeftAt == null)
+                .Select(cp => cp.UserId)
+                .Distinct()
+                .ToListAsync();
+
+            var user = await _context.Users.FindAsync(userId);
+
+            foreach (var contactUserId in contactUserIds)
+            {
+                await SendToUserAllDevices(contactUserId, "UserOffline", new
+                {
+                    userId,
+                    lastSeenAt = user?.LastSeenAt
+                });
+            }
+        }
+
+        private int GetUserId()
+        {
+            var userIdClaim = Context.User?.FindFirst("userId")?.Value
+                           ?? Context.User?.FindFirst("sub")?.Value
+                           ?? Context.User?.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value;
+
+            return int.TryParse(userIdClaim, out var userId) ? userId : 0;
+        }
+    }
+}

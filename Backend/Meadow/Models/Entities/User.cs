@@ -19,5 +19,10 @@ public class User
     public DateTime? VerificationTokenExpires { get; set; }
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpires { get; set; }
-    public DateTime? RefreshTokenCreated { get; set; } 
+    public DateTime? RefreshTokenCreated { get; set; }
+    public DateTime? LastSeenAt { get; set; }
+    public bool IsOnline { get; set; }
+    public ICollection<ChatParticipant> ChatParticipants { get; set; }
+    public ICollection<Message> Messages { get; set; }
+    public ICollection<UserConnection> Connections { get; set; }
 }
