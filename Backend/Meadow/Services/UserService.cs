@@ -266,6 +266,7 @@ namespace Meadow.Services
         {
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
+        }
         public async Task<UserResponseDto?> LoginAsync(LoginRequestDto request)
         {
             var existingUser = await _repository.GetByEmailAndPasswordAsync(

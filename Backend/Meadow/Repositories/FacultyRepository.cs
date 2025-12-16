@@ -21,5 +21,11 @@ namespace Meadow.Repositories
             return await _context.FacultyStudyPrograms
                 .ToListAsync();
         }
+        public async Task<List<Faculty>> GetFacultiesByUniversityIdAsync(long universityId)
+        {
+            return await _context.Faculties
+                                 .Where(f => f.UniversityId == universityId)
+                                 .ToListAsync();
+        }
     }
 }
