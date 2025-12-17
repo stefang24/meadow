@@ -11,7 +11,7 @@
         public List<string>? StudyLevels { get; set; }
 
         public List<long>? UniversityIds { get; set; }
-        public List<long>? FacultyIds { get; set; }
+        public List<string>? FacultyNames { get; set; }
         public List<string>? InterestNames { get; set; }
         public List<string>? ActivityTypes { get; set; }
 

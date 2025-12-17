@@ -13,7 +13,7 @@ interface UserSearchApi {
         @Query("Genders") genders: List<String>?,
         @Query("StudyLevels") studyLevels: List<String>?,
         @Query("UniversityIds") universityIds: List<Long>?,
-        @Query("FacultyIds") facultyIds: List<Long>?,
+        @Query("FacultyNames") facultyNames: List<String>?,
         @Query("InterestNames") interestNames: List<String>?,
         @Query("ActivityTypes") activityTypes: List<String>?,
         @Query("pageNumber") pageNumber: Int,

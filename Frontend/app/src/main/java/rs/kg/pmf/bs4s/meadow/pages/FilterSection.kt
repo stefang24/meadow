@@ -58,14 +58,9 @@ fun FilterSection(viewModel: SearchViewModel) {
         FilterDropdown(
             label = "Fakultet",
             options = lookups.faculties.map { it.name },
-            selectedOptions = filters.facultyIds.mapNotNull { id ->
-                lookups.faculties.firstOrNull { it.id == id }?.name
-            },
+            selectedOptions = filters.facultyNames.toList(), // CHANGED - directly use names
             onOptionToggle = { name, isSelected ->
-                val id = lookups.faculties.firstOrNull { it.name == name }?.id
-                if (id != null) {
-                    viewModel.updatePendingFilter(FilterType.FACULTY, id, isSelected)
-                }
+                viewModel.updatePendingFilter(FilterType.FACULTY, name, isSelected) // Pass name directly
             }
         )
 

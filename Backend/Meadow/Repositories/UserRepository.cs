@@ -53,18 +53,32 @@ namespace Meadow.Repositories
                 query = query.Where(u => searchDto.StudyLevels.Contains(u.StudyLevel));
             }
 
-            if (searchDto.UniversityIds != null && searchDto.UniversityIds.Any())
+            // IMPROVED: Combined University and Faculty filtering
+            bool hasUniversityFilter = searchDto.UniversityIds != null && searchDto.UniversityIds.Any();
+            bool hasFacultyFilter = searchDto.FacultyNames != null && searchDto.FacultyNames.Any();
+
+            if (hasUniversityFilter && hasFacultyFilter)
             {
+                // Both filters applied: Faculty must match name AND belong to selected University AND match user's city
                 query = query.Where(u => u.StudyProgram.FacultyStudyPrograms
-                    .Any(fsp => searchDto.UniversityIds.Contains(fsp.Faculty.UniversityId)
+                    .Any(fsp => searchDto.FacultyNames.Contains(fsp.Faculty.Name)
+                             && searchDto.UniversityIds.Contains(fsp.Faculty.UniversityId)
                              && fsp.Faculty.City == u.City)
                 );
             }
-
-            if (searchDto.FacultyIds != null && searchDto.FacultyIds.Any())
+            else if (hasFacultyFilter)
             {
+                // Only Faculty filter: Match faculty name and user's city
                 query = query.Where(u => u.StudyProgram.FacultyStudyPrograms
-                    .Any(fsp => searchDto.FacultyIds.Contains(fsp.FacultyId)
+                    .Any(fsp => searchDto.FacultyNames.Contains(fsp.Faculty.Name)
+                             && fsp.Faculty.City == u.City)
+                );
+            }
+            else if (hasUniversityFilter)
+            {
+                // Only University filter: Match university and user's city
+                query = query.Where(u => u.StudyProgram.FacultyStudyPrograms
+                    .Any(fsp => searchDto.UniversityIds.Contains(fsp.Faculty.UniversityId)
                              && fsp.Faculty.City == u.City)
                 );
             }

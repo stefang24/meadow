@@ -42,6 +42,8 @@ public class LookupService : ILookupService
         var faculties = await _facultyRepository.GetAllAsync();
 
         return _mapper.Map<List<LookupDto>>(faculties)
+            .GroupBy(f => f.Name)
+            .Select(g => g.First())
             .OrderBy(f => f.Name)
             .ToList();
     }

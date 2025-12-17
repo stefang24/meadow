@@ -6,7 +6,7 @@ data class UserSearchRequestDto(
     val studyLevels: List<String>? = null,
 
     val universityIds: List<Long>? = null,
-    val facultyIds: List<Long>? = null,
+    val facultyNames: List<String>? = null,
     val interestNames: List<String>? = null,
     val activityTypes: List<String>? = null,
 

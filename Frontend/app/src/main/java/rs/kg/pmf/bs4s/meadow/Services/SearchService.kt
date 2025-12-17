@@ -45,7 +45,7 @@ class SearchService(
             genders = request.genders?.takeIf { it.isNotEmpty() },
             studyLevels = request.studyLevels?.takeIf { it.isNotEmpty() },
             universityIds = request.universityIds?.takeIf { it.isNotEmpty() },
-            facultyIds = request.facultyIds?.takeIf { it.isNotEmpty() },
+            facultyNames = request.facultyNames?.takeIf { it.isNotEmpty() },
             interestNames = request.interestNames?.takeIf { it.isNotEmpty() },
             activityTypes = request.activityTypes?.takeIf { it.isNotEmpty() },
             pageNumber = request.pageNumber,

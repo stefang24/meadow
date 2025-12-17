@@ -36,7 +36,7 @@ data class FilterState(
     val genders: Set<String> = emptySet(),
     val studyLevels: Set<String> = emptySet(),
     val universityIds: Set<Long> = emptySet(),
-    val facultyIds: Set<Long> = emptySet(),
+    val facultyNames: Set<String> = emptySet(),
     val interestNames: Set<String> = emptySet(),
     val activityTypes: Set<String> = emptySet()
 ) {
@@ -45,7 +45,7 @@ data class FilterState(
         genders = genders.toList().ifEmpty { null },
         studyLevels = studyLevels.toList().ifEmpty { null },
         universityIds = universityIds.toList().ifEmpty { null },
-        facultyIds = facultyIds.toList().ifEmpty { null },
+        facultyNames = facultyNames.toList().ifEmpty { null },
         interestNames = interestNames.toList().ifEmpty { null },
         activityTypes = activityTypes.toList().ifEmpty { null },
         pageNumber = pageNumber,
@@ -161,7 +161,7 @@ class SearchViewModel(
                     universityIds = updateSet(pending.universityIds, item as Long, isSelected)
                 )
                 FilterType.FACULTY -> pending.copy(
-                    facultyIds = updateSet(pending.facultyIds, item as Long, isSelected)
+                    facultyNames = updateSet(pending.facultyNames, item as String, isSelected)
                 )
                 FilterType.INTEREST_NAME -> pending.copy(
                     interestNames = updateSet(pending.interestNames, item as String, isSelected)
