@@ -99,12 +99,16 @@ class MainActivity : ComponentActivity() {
             val tokenToExchange by tokenToExchangeState
 
             val startDestination = when {
-                //tokenToExchange != null -> Routes.Verification ovo sam obrisao dok se testira app
-                ///prefsManager.getJwtToken() != null -> Routes.AcademicDetails
+                tokenToExchange != null -> Routes.Verification
+                prefsManager.getJwtToken() != null -> Routes.AcademicDetails
                 else -> Routes.Login
             }
 
             NavHost(navController = navController, startDestination = startDestination) {
+                composable(Routes.Home) {
+                    MainScreen()
+                }
+
                 composable(Routes.Registration) {
                     RegistrationScreen(navController, registrationViewModel)
                 }

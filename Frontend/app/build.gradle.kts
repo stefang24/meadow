@@ -44,6 +44,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.appcompat)
     val nav_version = "2.9.6"
 
     implementation(libs.androidx.core.ktx)
