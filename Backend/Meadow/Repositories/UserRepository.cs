@@ -8,7 +8,7 @@ namespace Meadow.Repositories
     public class UserRepository
     {
         private readonly MeadowDbContext _context;
-
+        
         public UserRepository(MeadowDbContext context)
         {
             _context = context;
@@ -21,7 +21,103 @@ namespace Meadow.Repositories
 
         public async Task<User?> GetUserByIdAsync(long id)
         {
-            return await _context.Users.FindAsync(id);
+            return await _context.Users
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.Faculty)
+                        .ThenInclude(f => f.University)
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.StudyProgram)
+                .Include(u => u.UserInterests)
+                    .ThenInclude(ui => ui.Interest)
+                .FirstOrDefaultAsync(u => u.Id == id);
+        }
+
+        public async Task<String> UpdateProfileAsync(UserProfileDto dto)
+        {
+            var user = await _context.Users.FindAsync(dto.Id);
+            user.FirstName = dto.FirstName;
+            user.LastName = dto.LastName;
+            user.StudyLevel = dto.StudyLevel;
+            user.City = dto.City;
+            user.Gender = dto.Gender;
+            user.FacultyStudyProgramId = dto.FacultyStudyProgramId;
+
+            await _context.SaveChangesAsync();
+
+            return "Profil je ažuriran";
+        }
+        public async Task<User?> GetOnlyUserByIdAsync(long userId)
+        {
+            return await _context.Users.FindAsync(userId);
+        } 
+
+        public async Task SaveChangesAsync()
+        {
+            await _context.SaveChangesAsync();
+            return;
+        }
+
+        public async Task<List<Interest>> GetAllInterestsAsync()
+        {
+            return await _context.Interests.ToListAsync();
+        }
+
+        public async Task<string> UpdateInterestsAsync(UpdateInterestDto dto)
+        {
+            var existingInterests = await _context.UserInterests
+                .Where(u => u.UserId == dto.UserId)
+                .ToListAsync();
+
+            _context.UserInterests.RemoveRange(existingInterests);
+
+            await _context.SaveChangesAsync();
+
+            foreach (var item in dto.Interests)
+            {
+                await _context.UserInterests.AddAsync(new UserInterest { InterestId = item, UserId = dto.UserId });
+            }
+            await _context.SaveChangesAsync();
+
+            return "Azurirana interesovanja";
+        }
+
+        public async Task<User?> GetUserByEmailAsync(string email)
+        {
+            return await _context.Users.FirstOrDefaultAsync(x => x.Email == email);
+        }
+        public async Task<User?> GetByEmailAndPasswordAsync(string email, string password)
+        {
+            return await _context.Users
+                .FirstOrDefaultAsync(u => u.Email == email && u.Password == password);
+            //hashiranje 
+        }
+
+
+        public async Task<User?> InsertUserAsync(User user)
+        {
+            await _context.Users.AddAsync(user);
+            int result = await _context.SaveChangesAsync();
+            return result > 0 ? user : null;
+        }
+
+        public async Task<bool> EmailExistsAsync(string email)
+        {
+            return await _context.Users.AnyAsync(x => x.Email == email);
+        }
+
+        public async Task<User?> GetUserByVerificationTokenAsync(string token)
+        {
+            return await _context.Users.FirstOrDefaultAsync(x => x.VerificationToken == token);
+        }
+
+        public async Task UpdateUserAsync(User user)
+        {
+            _context.Users.Update(user);
+            await _context.SaveChangesAsync();
+        }
+        public async Task<User?> GetUserByRefreshTokenAsync(string refreshToken)
+        {
+            return await _context.Users.FirstOrDefaultAsync(u => u.RefreshToken == refreshToken);
         }
 
         /// <summary>

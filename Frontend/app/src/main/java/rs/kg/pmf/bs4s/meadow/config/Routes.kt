@@ -8,4 +8,6 @@ object Routes {
     var Interests = "InterestSelectionScreen"
     var Verification="Verification"
     var Search = "SearchScreen"
+
+    var AcademicDetails="AcademicDetails"
 }

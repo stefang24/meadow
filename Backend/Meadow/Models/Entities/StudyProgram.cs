@@ -1,4 +1,4 @@
-﻿namespace Meadow.Models.Entities
+namespace Meadow.Models.Entities
 {
     public class StudyProgram
     {

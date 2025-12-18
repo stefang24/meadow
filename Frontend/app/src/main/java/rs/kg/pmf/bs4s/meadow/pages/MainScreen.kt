@@ -65,7 +65,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
                 InterestSelectionScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.Profil) {
-                ProfileScreen(navController,sampleProfile, onInterestsClick = {
+                ProfileScreen(navController, onInterestsClick = {
                     navController.navigate(Routes.Interests)
                 })
             }

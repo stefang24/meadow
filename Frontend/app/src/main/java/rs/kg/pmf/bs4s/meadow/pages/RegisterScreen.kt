@@ -1,6 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
-import RegistrationViewModel
+import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +50,7 @@ import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
 @Composable
 fun RegistrationScreen(
     navController: NavController,
-    viewModel: RegistrationViewModel // prosledi ViewModel instancu
+    viewModel: RegistrationViewModel
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -92,7 +92,7 @@ fun RegistrationScreen(
 
         Spacer(Modifier.height(48.dp))
 
-        // --- Email ---
+
         Text(
             text = "Akademski email",
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -115,7 +115,6 @@ fun RegistrationScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // --- Password ---
         var isPasswordVisible by remember { mutableStateOf(false) }
 
         Text(
@@ -147,7 +146,6 @@ fun RegistrationScreen(
 
         Spacer(Modifier.height(32.dp))
 
-        // --- Dugme ---
         Button(
             onClick = {
                 focusManager.clearFocus()
@@ -180,7 +178,6 @@ fun RegistrationScreen(
         if (loading) Text("Loading...")
         error?.let { Text("Greška: $it", color = Color.Red) }
 
-        // Navigacija nakon uspeha
         if (success != null) {
             LaunchedEffect(success) {
                 navController.navigate(Routes.Verification)
@@ -206,6 +203,11 @@ fun RegistrationScreen(
                 if (annotations.isNotEmpty()) navController.navigate(Routes.Login)
             }
         )
+        Button(onClick = {
+            navController.navigate(Routes.AcademicDetails)
+        }) {
+            Text("idi na Home")
+        }
     }
 }
 

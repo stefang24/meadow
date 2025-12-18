@@ -20,6 +20,7 @@ val OffWhite = Color(0xFFF8FAFC)
 
 val SoftPurple = Color(0xFFD1C4E9)
 val YellowAccent = Color(0xFFFACC15)
+
 val PurpleSecondary = Color(0xFFD1C4E9)
 
 val Yellow = Color(0xFFFACC15)
