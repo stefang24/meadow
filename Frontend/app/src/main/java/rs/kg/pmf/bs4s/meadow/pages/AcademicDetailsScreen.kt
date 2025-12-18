@@ -188,7 +188,16 @@ fun AcademicDetailsScreen(
                 Text("Registruj se", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-
+        Button(
+            onClick = {viewModel.obrisijwt()}
+        ) {
+            Text("obrisi jwt ")
+        }
+        Button(
+            onClick = {viewModel.testJwtCall()}
+        ) {
+            Text("Testiraj jwt ")
+        }
         Spacer(Modifier.height(32.dp))
     }
 }

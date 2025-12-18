@@ -7,15 +7,14 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-
 builder.Services.InitializeServices();
 
 builder.Services.AddCors(options =>
@@ -30,11 +29,10 @@ builder.Services.AddCors(options =>
 });
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-
 builder.Services.AddDbContext<MeadowDbContext>(options =>
-    {
-        options.UseNpgsql(connectionString);
-    }, ServiceLifetime.Scoped
+{
+    options.UseNpgsql(connectionString);
+}, ServiceLifetime.Scoped
 );
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
@@ -49,17 +47,55 @@ builder.Services.AddAuthentication(options =>
 {
     options.RequireHttpsMetadata = false;
     options.SaveToken = true;
-
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
-
         ValidIssuer = jwtSettings.Issuer,
         ValidAudience = jwtSettings.Audience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret))
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
+        ClockSkew = TimeSpan.Zero 
+    };
+
+    //  OPTIONAL: Add detailed logging to see what's happening
+    options.Events = new JwtBearerEvents
+    {
+        OnAuthenticationFailed = context =>
+        {
+            if (context.Exception.GetType() == typeof(SecurityTokenExpiredException))
+            {
+                Console.WriteLine($" Token expired at: {DateTime.UtcNow}");
+                Console.WriteLine($"   Exception: {context.Exception.Message}");
+            }
+            else
+            {
+                Console.WriteLine($" Authentication failed: {context.Exception.Message}");
+            }
+            return Task.CompletedTask;
+        },
+        OnTokenValidated = context =>
+        {
+            var claims = context.Principal?.Claims;
+            var expClaim = claims?.FirstOrDefault(c => c.Type == "exp")?.Value;
+            if (expClaim != null && long.TryParse(expClaim, out long exp))
+            {
+                var expiryTime = DateTimeOffset.FromUnixTimeSeconds(exp).UtcDateTime;
+                Console.WriteLine($" Token validated successfully");
+                Console.WriteLine($"   Expires at: {expiryTime} UTC");
+                Console.WriteLine($"   Current time: {DateTime.UtcNow} UTC");
+                Console.WriteLine($"   Time until expiry: {(expiryTime - DateTime.UtcNow).TotalSeconds} seconds");
+            }
+            return Task.CompletedTask;
+        },
+        OnChallenge = context =>
+        {
+            Console.WriteLine($" OnChallenge triggered");
+            Console.WriteLine($"   Error: {context.Error}");
+            Console.WriteLine($"   Error Description: {context.ErrorDescription}");
+            return Task.CompletedTask;
+        }
     };
 
     options.Events = new JwtBearerEvents
@@ -91,8 +127,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowAll");
-
 //app.UseHttpsRedirection();
+
 app.UseAuthentication();
 app.UseAuthorization();
 

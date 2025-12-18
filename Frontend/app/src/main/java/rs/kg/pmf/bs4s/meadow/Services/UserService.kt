@@ -9,9 +9,10 @@ import rs.kg.pmf.bs4s.meadow.models.User
 import rs.kg.pmf.bs4s.meadow.models.UserRegistration
 import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
-import retrofit2.Call
-import rs.kg.pmf.bs4s.meadow.models.TokenResponse
+import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
+import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
+import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
 
 interface UserService {
@@ -26,9 +27,18 @@ interface UserService {
     @POST("api/user/exchange-verification-token")
     suspend fun exchangeVerificationToken(
         @Body request: VerifyRequestDto
-    ): TokenResponse
+    ): TokenResponseDto
+
+    @POST("api/user/refreshjwt")
+    suspend fun refreshJwtToken(
+        @Body request: RefreshJwtRequestDto
+    ): Response<RefreshJwtResponseDto>
+
     @POST("api/user/login")
     suspend fun login(
         @Body request: LoginRequestDto
     ): Response<UserResponseDto>
+
+    @GET("api/user/test")
+    suspend fun testJwt(): retrofit2.Response<Unit>
 }
