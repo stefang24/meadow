@@ -18,10 +18,6 @@ namespace Meadow.Repositories
             return await _context.Faculties.ToListAsync();
         }
 
-        public async Task<List<Faculty>> GetAllFacultiesAsync()
-        {
-            return await _context.Faculties.ToListAsync();
-        }
         public async Task<List<FacultyStudyProgram>> GetFacultyStudyProgramsAsync()
         {
             return await _context.FacultyStudyPrograms

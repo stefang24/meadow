@@ -9,18 +9,21 @@ namespace Meadow.Common.Mapping
         public void Register(TypeAdapterConfig config)
         {
             config.NewConfig<User, UserSearchResponseDto>()
-               .Map(dest => dest.StudyProgramName, src => src.StudyProgram.Name)
+               .Map(dest => dest.StudyProgramName,
+                   src => src.FacultyStudyProgram != null ? src.FacultyStudyProgram.StudyProgram.Name : "")
                .Map(dest => dest.FacultyName,
-                   src => UserMappingHelper.GetFacultyName(src))
+                   src => src.FacultyStudyProgram != null ? src.FacultyStudyProgram.Faculty.Name : "")
                .Map(dest => dest.UniversityName,
-                   src => UserMappingHelper.GetUniversityName(src))
+                   src => src.FacultyStudyProgram != null ? src.FacultyStudyProgram.Faculty.University.Name : "")
                .Map(dest => dest.Interests,
-                   src => src.UserInterests.Select(ui => new InterestLookupDto
-                   {
-                       Id = ui.Interest.Id,
-                       Name = ui.Interest.Name,
-                       Category = ui.Interest.Category
-                   }).ToList());
+                   src => src.UserInterests != null
+                       ? src.UserInterests.Select(ui => new InterestLookupDto
+                       {
+                           Id = ui.Interest.Id,
+                           Name = ui.Interest.Name,
+                           Category = ui.Interest.Category
+                       }).ToList()
+                       : new List<InterestLookupDto>());
         }
     }
 }

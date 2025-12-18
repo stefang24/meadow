@@ -129,10 +129,11 @@ namespace Meadow.Repositories
             IQueryable<User> query = _context.Users
                 .Include(u => u.UserInterests)
                     .ThenInclude(ui => ui.Interest)
-                .Include(u => u.StudyProgram)
-                    .ThenInclude(sp => sp.FacultyStudyPrograms)
-                        .ThenInclude(fsp => fsp.Faculty)
-                            .ThenInclude(f => f.University);
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.Faculty)
+                        .ThenInclude(f => f.University)
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.StudyProgram);
 
             if (searchDto.Cities != null && searchDto.Cities.Any())
             {
@@ -154,25 +155,22 @@ namespace Meadow.Repositories
 
             if (hasUniversityFilter && hasFacultyFilter)
             {
-                query = query.Where(u => u.StudyProgram.FacultyStudyPrograms
-                    .Any(fsp => searchDto.FacultyNames.Contains(fsp.Faculty.Name)
-                             && searchDto.UniversityIds.Contains(fsp.Faculty.UniversityId)
-                             && fsp.Faculty.City == u.City)
-                );
+                // Both filters: Faculty name AND University must match
+                query = query.Where(u => u.FacultyStudyProgram != null
+                                      && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name)
+                                      && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
             }
             else if (hasFacultyFilter)
             {
-                query = query.Where(u => u.StudyProgram.FacultyStudyPrograms
-                    .Any(fsp => searchDto.FacultyNames.Contains(fsp.Faculty.Name)
-                             && fsp.Faculty.City == u.City)
-                );
+                // Only Faculty filter
+                query = query.Where(u => u.FacultyStudyProgram != null
+                                      && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name));
             }
             else if (hasUniversityFilter)
             {
-                query = query.Where(u => u.StudyProgram.FacultyStudyPrograms
-                    .Any(fsp => searchDto.UniversityIds.Contains(fsp.Faculty.UniversityId)
-                             && fsp.Faculty.City == u.City)
-                );
+                // Only University filter
+                query = query.Where(u => u.FacultyStudyProgram != null
+                                      && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
             }
 
             if (searchDto.InterestNames != null && searchDto.InterestNames.Any())
