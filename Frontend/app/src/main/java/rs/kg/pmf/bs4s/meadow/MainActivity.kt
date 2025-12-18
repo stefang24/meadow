@@ -34,13 +34,13 @@ import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
 import rs.kg.pmf.bs4s.meadow.pages.Verification
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
-import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponse
 import rs.kg.pmf.bs4s.meadow.pages.*
 import androidx.compose.ui.Modifier
-const val BASE_URL = "http://192.168.0.26:5051/"
+import rs.kg.pmf.bs4s.meadow.Services.UserService
+const val BASE_URL = "http://10.0.2.2:5051/"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)

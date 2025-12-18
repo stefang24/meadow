@@ -420,7 +420,7 @@ namespace Meadow.Migrations
                     b.Property<string>("Gender")
                         .HasColumnType("text");
 
-                    b.Property<bool>("IsOnline")
+                    b.Property<bool?>("IsOnline")
                         .HasColumnType("boolean");
 
                     b.Property<string>("LastName")

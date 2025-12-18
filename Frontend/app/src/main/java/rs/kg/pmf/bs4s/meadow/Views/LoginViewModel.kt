@@ -6,8 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import rs.kg.pmf.bs4s.meadow.data.remote.ApiClient
-import rs.kg.pmf.bs4s.meadow.data.remote.dto.LoginRequestDto
+import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
 
 data class LoginUiState(
     val email: String = "",
@@ -19,7 +18,7 @@ data class LoginUiState(
 
 class LoginViewModel : ViewModel() {
 
-    private val userService = ApiClient.userService
+    private val userService = rs.kg.pmf.bs4s.meadow.userService
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState
