@@ -1,6 +1,7 @@
 using Meadow.Models;
 using Meadow.Models.DTOs;
 using Meadow.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Meadow.Controllers
@@ -69,7 +70,7 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.UpdateInterestsAsync(dto));
         }
-        //public  async Task<IActionResult> InsertNewUser()
+        
         [HttpPost("insertuser")]
         public async Task<IActionResult> InsertNewUser([FromBody] UserInsertRequestDto user)
         {
@@ -129,20 +130,20 @@ namespace Meadow.Controllers
                 refreshToken = result.RefreshToken
             });
         }
-        //[HttpPost("refresh")]
-        //public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto request)
-        //{
-        //    var result = await _userService.RefreshTokensAsync(request.RefreshToken);
+        [HttpPost("refreshjwt")]
+        public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto request)
+        {
+            var result = await _userService.RefreshTokensAsync(request.RefreshToken);
 
-        //    if (!result.Success)
-        //        return BadRequest(new { message = result.Message });
+            if (!result.Success)
+                return BadRequest(new { message = result.Message });
 
-        //    return Ok(new
-        //    {
-        //        jwtToken = result.JwtToken,
-        //        refreshToken = result.RefreshToken
-        //    });
-        //}
+            return Ok(new
+            {
+                jwtToken = result.JwtToken,
+                refreshToken = result.RefreshToken
+            });
+        }
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
@@ -162,6 +163,15 @@ namespace Meadow.Controllers
             {
                 return StatusCode(500, $"Server error: {ex.Message}");
             }
+        }   
+        [Authorize]
+        [HttpGet("test")]
+        public IActionResult TestJwt()
+        {
+            return Ok(new
+            {
+                message = "JWT je validan (ili je uspešno refresovan).",
+            });
         }
     }
 }

@@ -1,0 +1,72 @@
+package rs.kg.pmf.bs4s.meadow.networking
+
+import android.content.Context
+import android.util.Log
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import rs.kg.pmf.bs4s.meadow.BASE_URL
+import rs.kg.pmf.bs4s.meadow.Services.UserService
+import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import java.util.concurrent.TimeUnit
+
+object RetrofitClient {
+
+    private const val TAG = "RetrofitClient"
+
+    private lateinit var prefs: SharedPreferencesManager
+    private lateinit var userServiceImpl: UserService
+    private lateinit var authUserServiceImpl: UserService
+
+    @Synchronized
+    fun init(context: Context) {
+        if (::userServiceImpl.isInitialized) {
+            Log.d(TAG, "RetrofitClient je već inicijalizovan")
+            return
+        }
+
+        prefs = SharedPreferencesManager(context.applicationContext)
+
+        // --- 1. Instanca ZA LOGIN/REFRESH (Bez presretača) ---
+        val authRetrofit = Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+
+        authUserServiceImpl = authRetrofit.create(UserService::class.java)
+
+        // --- 2. OkHttpClient ZA SVE OSTALO (Sa tokenima i refresh-om) ---
+        val okHttpClient = OkHttpClient.Builder()
+            .addInterceptor(AuthInterceptor(prefs))
+            .authenticator(TokenAuthenticator(prefs, authUserServiceImpl))
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+
+        // --- 3. Glavna Retrofit instanca ---
+        val mainRetrofit = Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+
+        userServiceImpl = mainRetrofit.create(UserService::class.java)
+        Log.d(TAG, "RetrofitClient inicijalizovan sa UserService-om")
+    }
+
+    /**
+     * Koristi ovo za sve standardne API pozive (npr. getUserById).
+     * Automatski dodaje Authorization zaglavlje.
+     */
+    val service: UserService
+        get() = if (::userServiceImpl.isInitialized) userServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    /**
+     * Koristi ovo ISKLJUČIVO za Login i Registraciju.
+     */
+    val serviceWithoutAuth: UserService
+        get() = if (::authUserServiceImpl.isInitialized) authUserServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan.")
+}

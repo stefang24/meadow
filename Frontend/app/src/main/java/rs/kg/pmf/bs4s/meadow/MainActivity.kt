@@ -1,11 +1,10 @@
 package rs.kg.pmf.bs4s.meadow
 
 import ApiService
-import InterestSelectionScreen
-import MainScreen
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,9 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -37,9 +34,11 @@ import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
-import rs.kg.pmf.bs4s.meadow.models.TokenResponse
+import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.pages.*
 import androidx.compose.ui.Modifier
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+
 const val BASE_URL = "http://192.168.0.26:5051/"
 
 val retrofit: Retrofit = Retrofit.Builder()
@@ -51,7 +50,7 @@ val userService: UserService = retrofit.create(UserService::class.java)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)
 
 val apiService: ApiService = retrofit.create(ApiService::class.java)
-
+private const val TAG = "VERIFY_FLOW"
 val ApiViewModelFactory = ApiViewModelFactory(apiService)
 class MainActivity : ComponentActivity() {
 
@@ -60,14 +59,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
-
+        RetrofitClient.init(this)
         val prefsManager = SharedPreferencesManager(this)
 
         val registrationFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(RegistrationViewModel::class.java)) {
                     @Suppress("UNCHECKED_CAST")
-                    return RegistrationViewModel(userService, prefsManager) as T
+                    return RegistrationViewModel(prefsManager) as T
                 }
                 throw IllegalArgumentException()
             }
@@ -77,7 +76,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(AcademicDetailsViewModel::class.java)) {
                     @Suppress("UNCHECKED_CAST")
-                    return AcademicDetailsViewModel(academicService) as T
+                    return AcademicDetailsViewModel(academicService,prefsManager) as T
                 }
                 throw IllegalArgumentException()
             }
@@ -99,8 +98,8 @@ class MainActivity : ComponentActivity() {
             val tokenToExchange by tokenToExchangeState
 
             val startDestination = when {
-                //tokenToExchange != null -> Routes.Verification ovo sam obrisao dok se testira app
-                ///prefsManager.getJwtToken() != null -> Routes.AcademicDetails
+                tokenToExchange != null -> Routes.Verification
+                prefsManager.getJwtToken() != null -> Routes.AcademicDetails
                 else -> Routes.Login
             }
 
@@ -192,19 +191,38 @@ class MainActivity : ComponentActivity() {
 
         LaunchedEffect(token) {
             try {
+                Log.d(TAG, "➡️ Exchange započet")
+                Log.d(TAG, "📨 Verification token: $token")
+
                 val body = VerifyRequestDto(token)
-                val result: TokenResponse = withContext(Dispatchers.IO) {
+
+                val result: TokenResponseDto = withContext(Dispatchers.IO) {
                     userService.exchangeVerificationToken(body)
                 }
 
-                prefsManager.saveJwtToken(result.jwtToken)
-                prefsManager.saveRefreshToken(result.refreshToken)
+                Log.d(TAG, "✅ Exchange response primljen")
+                Log.d(TAG, "🔐 JWT token: ${result.jwtToken}")
+                Log.d(TAG, "♻️ Refresh token: ${result.refreshToken}")
+
+                if (!result.jwtToken.isNullOrEmpty() && !result.refreshToken.isNullOrEmpty()) {
+                    prefsManager.saveJwtToken(result.jwtToken)
+                    prefsManager.saveRefreshToken(result.refreshToken)
+
+                    Log.d(TAG, "💾 Tokeni sačuvani u SharedPreferences")
+                } else {
+                    Log.e(TAG, "❌ Tokeni su NULL ili prazni")
+                    onExchangeFailed()
+                    return@LaunchedEffect
+                }
 
                 onExchangeSuccess()
+
             } catch (e: Exception) {
+                Log.e(TAG, "🔥 Greška tokom exchange-a", e)
                 onExchangeFailed()
             }
         }
+
     }
 }
 
