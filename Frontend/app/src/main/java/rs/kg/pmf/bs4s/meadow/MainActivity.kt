@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(AcademicDetailsViewModel::class.java)) {
                     @Suppress("UNCHECKED_CAST")
-                    return AcademicDetailsViewModel(academicService,prefsManager) as T
+                    return AcademicDetailsViewModel(prefsManager) as T
                 }
                 throw IllegalArgumentException()
             }
