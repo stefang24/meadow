@@ -23,9 +23,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import rs.kg.pmf.bs4s.meadow.Services.LookupApi
+import rs.kg.pmf.bs4s.meadow.Services.SearchService
+import rs.kg.pmf.bs4s.meadow.Services.UserSearchApi
+import rs.kg.pmf.bs4s.meadow.config.Routes
+import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
-import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.Views.ApiViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
@@ -47,6 +52,12 @@ val retrofit: Retrofit = Retrofit.Builder()
     .build()
 
 val userService: UserService = retrofit.create(UserService::class.java)
+val userSearchApi: UserSearchApi = retrofit.create(UserSearchApi::class.java)
+val lookupApi: LookupApi = retrofit.create(LookupApi::class.java)
+
+val searchService: SearchService = SearchService(userSearchApi, lookupApi)
+
+val searchViewModelFactory = SearchViewModelFactory(searchService)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)
 
 val apiService: ApiService = retrofit.create(ApiService::class.java)
@@ -117,6 +128,10 @@ class MainActivity : ComponentActivity() {
                         navController.navigate(Routes.Interests)
                     })
                 }
+                composable(Routes.Home){
+                    MainScreen(searchViewModelFactory = searchViewModelFactory)
+                }
+                
                 composable(Routes.Verification) {
                     val token = tokenToExchangeState.value
 

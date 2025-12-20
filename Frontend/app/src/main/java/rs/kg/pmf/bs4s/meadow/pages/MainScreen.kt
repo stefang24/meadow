@@ -16,12 +16,14 @@ import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.navigation.compose.currentBackStackEntryAsState
+import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
+import rs.kg.pmf.bs4s.meadow.pages.SearchScreen
 
 const val TAG = "NavigationDebug"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen() {
+fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
     val navController = rememberNavController()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -51,7 +53,12 @@ fun MainScreen() {
             modifier = Modifier.padding(paddingValues)
         ) {
             composable(Routes.Home) { HomeScreen() }
-            composable("Destinations.SEARCH_ROUTE") { Text("Pretraga Screen") }
+            composable(Routes.Search) {
+                SearchScreen(
+                    navController = navController,
+                    factory = searchViewModelFactory
+                )
+            }
             composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
             composable("Destinations.EVENTS_ROUTE") { Text("Događaji Screen") }
             composable(Routes.Interests) {

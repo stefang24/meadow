@@ -8,17 +8,17 @@ namespace Meadow.Services
 {
     public class FacultyService
     {
-        private readonly FacultyRepository _repository;
+        private readonly IFacultyRepository _repository;
         private readonly IMapper _mapper;
 
-        public FacultyService(FacultyRepository repository, IMapper mapper)
+        public FacultyService(IFacultyRepository repository, IMapper mapper)
         {
             _repository = repository;
             _mapper = mapper;
         }
         public async Task<List<Faculty>> GetAllFacultiesAsync()
         {
-            return await _repository.GetAllFacultiesAsync();
+            return await _repository.GetAllAsync();
         }
 
         public async Task<List<FacultyStudyProgram>> GetFacultyStudyProgramsAsync()

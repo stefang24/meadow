@@ -70,6 +70,38 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.UpdateInterestsAsync(dto));
         }
+        //public  async Task<IActionResult> InsertNewUser()
+
+        /// <summary>
+        /// Glavni endpoint za pretragu korisnika sa dinamičkim filterima i paginacijom.
+        /// Prima UserSearchRequestDto parametre iz query stringa.
+        /// Primer: GET /api/users/search?city=Beograd&studyLevel=OAS1&pageNumber=1
+        /// </summary>
+        [HttpGet("search")]
+        [ProducesResponseType(typeof(PaginationResponse<UserSearchResponseDto>), 200)]
+        [ProducesResponseType(400)]
+        [ProducesResponseType(500)]
+        public async Task<IActionResult> SearchUsers([FromQuery] UserSearchRequestDto searchDto)
+        {
+            if (searchDto.PageNumber < 1)
+            {
+                return BadRequest(new { error = "PageNumber mora biti veći ili jednak 1." });
+            }
+            if (searchDto.PageSize < 1 || searchDto.PageSize > 100)
+            {
+                return BadRequest(new { error = "PageSize mora biti između 1 i 100." });
+            }
+
+            try
+            {
+                var response = await _userService.SearchUsersAsync(searchDto);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = "Došlo je do interne greške servera prilikom obrade pretrage." });
+            }
+        }
         
         [HttpPost("insertuser")]
         public async Task<IActionResult> InsertNewUser([FromBody] UserInsertRequestDto user)

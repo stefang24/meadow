@@ -281,5 +281,21 @@ namespace Meadow.Services
 
             return _mapper.Map<UserResponseDto>(existingUser);
         }
+
+        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto) 
+        {
+            var (users, totalCount) = await _repository.SearchUsersAsync(searchDto);
+            var userDtos = _mapper.Map<List<UserSearchResponseDto>>(users);
+
+            var response = new PaginationResponse<UserSearchResponseDto>
+            (
+                items: userDtos,
+                count: totalCount,
+                pageNumber: searchDto.PageNumber,
+                pageSize: searchDto.PageSize
+            );
+
+            return response;
+        }
     }
 }
