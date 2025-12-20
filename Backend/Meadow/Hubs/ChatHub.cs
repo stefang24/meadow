@@ -1,11 +1,13 @@
 ﻿using Meadow.Context;
 using Meadow.Models.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Concurrent;
 
 namespace Meadow.Hubs
 {
+    [Authorize]
     public class ChatHub : Hub
     {
         private readonly MeadowDbContext _context;
@@ -204,7 +206,7 @@ namespace Meadow.Hubs
             await Clients.Group($"Chat_{chatId}").SendAsync("ReceiveMessage", messageDto);
         }
 
-        public async Task CreateGroupChat(string groupName, List<int> participantUserIds)
+        public async Task CreateGroupChat(string groupName, List<long> participantUserIds)
         {
             var creatorId = GetUserId();
 
@@ -249,7 +251,7 @@ namespace Meadow.Hubs
 
             await _context.SaveChangesAsync();
 
-            var allParticipantIds = new List<int> { creatorId };
+            var allParticipantIds = new List<long> { creatorId };
             allParticipantIds.AddRange(participantUserIds);
 
             foreach (var userId in allParticipantIds.Distinct())
@@ -387,7 +389,7 @@ namespace Meadow.Hubs
             }
         }
 
-        private async Task AddUserToTheirGroups(int userId)
+        private async Task AddUserToTheirGroups(long userId)
         {
             var chatIds = await _context.ChatParticipants
                 .Where(cp => cp.UserId == userId && cp.LeftAt == null)
@@ -417,7 +419,7 @@ namespace Meadow.Hubs
             }
         }
 
-        private async Task RemoveUserFromGroup(int userId, int chatId)
+        private async Task RemoveUserFromGroup(long userId, int chatId)
         {
             if (_userConnections.TryGetValue(userId, out var connections))
             {
@@ -439,7 +441,7 @@ namespace Meadow.Hubs
             }
         }
 
-        private async Task<Chat> GetOrCreatePrivateChat(int user1Id, int user2Id)
+        private async Task<Chat> GetOrCreatePrivateChat(long user1Id, long user2Id)
         {
             var existingChat = await _context.Chats
                 .Where(c => c.ChatType == "Private")
@@ -475,7 +477,7 @@ namespace Meadow.Hubs
             return chat;
         }
 
-        private async Task NotifyContactsUserOnline(int userId)
+        private async Task NotifyContactsUserOnline(long userId)
         {
             var contactUserIds = await _context.ChatParticipants
                 .Where(cp => cp.ChatId == _context.ChatParticipants
@@ -493,7 +495,7 @@ namespace Meadow.Hubs
             }
         }
 
-        private async Task NotifyContactsUserOffline(int userId)
+        private async Task NotifyContactsUserOffline(long userId)
         {
             var contactUserIds = await _context.ChatParticipants
                 .Where(cp => cp.ChatId == _context.ChatParticipants
@@ -517,13 +519,13 @@ namespace Meadow.Hubs
             }
         }
 
-        private int GetUserId()
+        private long GetUserId()
         {
             var userIdClaim = Context.User?.FindFirst("userId")?.Value
                            ?? Context.User?.FindFirst("sub")?.Value
                            ?? Context.User?.FindFirst("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier")?.Value;
 
-            return int.TryParse(userIdClaim, out var userId) ? userId : 0;
+            return long.TryParse(userIdClaim, out var userId) ? userId : 0;
         }
     }
 }

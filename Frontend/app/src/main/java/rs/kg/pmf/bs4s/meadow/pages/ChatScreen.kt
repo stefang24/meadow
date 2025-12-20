@@ -1,0 +1,395 @@
+package rs.kg.pmf.bs4s.meadow.pages
+
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.manager.ChatManager
+import rs.kg.pmf.bs4s.meadow.manager.ChatMessage
+import java.text.SimpleDateFormat
+import java.util.*
+
+data class MessageItem(
+    val messageId: Long,
+    val chatId: Long,
+    val senderId: Long,
+    val senderName: String,
+    val senderImage: String?,
+    val content: String,
+    val sentAt: String,
+    val messageType: String,
+    val isRead: Boolean = false,
+    val isSentByMe: Boolean = false
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatScreen(
+    navController: NavController,
+    chatId: Long,
+    chatName: String,
+    chatType: String,
+    recipientUserId: Long,
+    chatManager: ChatManager,
+    currentUserId: Long
+) {
+    var messages by remember { mutableStateOf<List<MessageItem>>(emptyList()) }
+    var messageText by remember { mutableStateOf("") }
+    var isTyping by remember { mutableStateOf(false) }
+    var typingUsers by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    // Load messages
+    LaunchedEffect(chatId) {
+        // TODO: Load messages from your API
+        // messages = apiService.getChatMessages(chatId)
+        isLoading = false
+    }
+
+    // Setup SignalR listeners
+    LaunchedEffect(chatManager) {
+        // Message received
+        chatManager.setOnMessageReceived { message ->
+            if (message.chatId == chatId) {
+                val newMessage = MessageItem(
+                    messageId = message.messageId,
+                    chatId = message.chatId,
+                    senderId = message.senderId,
+                    senderName = message.senderName,
+                    senderImage = message.senderImage,
+                    content = message.content,
+                    sentAt = message.sentAt,
+                    messageType = message.messageType,
+                    isSentByMe = message.senderId == currentUserId
+                )
+                messages = messages + newMessage
+
+                // Mark as read
+                chatManager.markMessageAsRead(message.messageId)
+
+                // Scroll to bottom
+                coroutineScope.launch {
+                    listState.animateScrollToItem(messages.size - 1)
+                }
+            }
+        }
+
+        // Typing indicators
+        chatManager.setOnUserTyping { typingChatId, userId, userName ->
+            if (typingChatId == chatId && userId != currentUserId) {
+                typingUsers = typingUsers + userName
+            }
+        }
+
+        chatManager.setOnUserStoppedTyping { typingChatId, userId ->
+            if (typingChatId == chatId) {
+                typingUsers = typingUsers.filter { it != userId.toString() }.toSet()
+            }
+        }
+
+        // Read receipts
+        chatManager.setOnMessageRead { messageId, userId, readAt ->
+            messages = messages.map { msg ->
+                if (msg.messageId == messageId) {
+                    msg.copy(isRead = true)
+                } else msg
+            }
+        }
+    }
+
+    // Handle typing indicator
+    LaunchedEffect(messageText) {
+        if (messageText.isNotEmpty() && !isTyping) {
+            isTyping = true
+            chatManager.notifyTyping(chatId)
+        }
+
+        delay(2000)
+
+        if (isTyping) {
+            isTyping = false
+            chatManager.notifyStoppedTyping(chatId)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(
+                            model = "https://via.placeholder.com/150",
+                            contentDescription = "Chat Avatar",
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = chatName,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (typingUsers.isNotEmpty()) {
+                                Text(
+                                    text = "${typingUsers.first()} is typing...",
+                                    fontSize = 12.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = Color.White
+                )
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // Messages list
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else if (messages.isEmpty()) {
+                    Text(
+                        text = "No messages yet\nSend the first message!",
+                        modifier = Modifier.align(Alignment.Center),
+                        color = Color.Gray
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(8.dp)
+                    ) {
+                        items(messages) { message ->
+                            MessageBubble(message = message)
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                    }
+                }
+            }
+
+            // Input area
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shadowElevation = 8.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextField(
+                        value = messageText,
+                        onValueChange = { messageText = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Type a message...") },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color(0xFFF5F5F5),
+                            unfocusedContainerColor = Color(0xFFF5F5F5),
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        shape = RoundedCornerShape(24.dp)
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    IconButton(
+                        onClick = {
+                            if (messageText.isNotBlank()) {
+                                // Send message
+                                if (chatType == "Private") {
+                                    chatManager.sendPrivateMessage(recipientUserId, messageText)
+                                } else {
+                                    chatManager.sendGroupMessage(chatId, messageText)
+                                }
+                                messageText = ""
+
+                                // Stop typing
+                                if (isTyping) {
+                                    chatManager.notifyStoppedTyping(chatId)
+                                    isTyping = false
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send",
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MessageBubble(message: MessageItem) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (message.isSentByMe) Arrangement.End else Arrangement.Start
+    ) {
+        if (!message.isSentByMe) {
+            // Sender avatar
+            AsyncImage(
+                model = message.senderImage ?: "https://via.placeholder.com/150",
+                contentDescription = "Sender Avatar",
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
+        Column(
+            modifier = Modifier.widthIn(max = 280.dp),
+            horizontalAlignment = if (message.isSentByMe) Alignment.End else Alignment.Start
+        ) {
+            if (!message.isSentByMe) {
+                Text(
+                    text = message.senderName,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 2.dp)
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(
+                    topStart = if (message.isSentByMe) 16.dp else 4.dp,
+                    topEnd = if (message.isSentByMe) 4.dp else 16.dp,
+                    bottomStart = 16.dp,
+                    bottomEnd = 16.dp
+                ),
+                color = if (message.isSentByMe) Color(0xFFDCF8C6) else Color.White,
+                shadowElevation = 1.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp)
+                ) {
+                    Text(
+                        text = message.content,
+                        fontSize = 15.sp,
+                        color = Color.Black
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = formatMessageTime(message.sentAt),
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
+
+                        if (message.isSentByMe) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (message.isRead) "✓✓" else "✓",
+                                fontSize = 12.sp,
+                                color = if (message.isRead)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    Color.Gray
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (message.isSentByMe) {
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+    }
+}
+
+private fun formatMessageTime(timestamp: String): String {
+    return try {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+        val date = sdf.parse(timestamp) ?: return ""
+
+        val now = Calendar.getInstance()
+        val messageTime = Calendar.getInstance().apply { time = date }
+
+        when {
+            now.get(Calendar.DAY_OF_YEAR) == messageTime.get(Calendar.DAY_OF_YEAR) &&
+                    now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+            }
+            now.get(Calendar.DAY_OF_YEAR) - 1 == messageTime.get(Calendar.DAY_OF_YEAR) &&
+                    now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
+                "Yesterday " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+            }
+            else -> {
+                SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(date)
+            }
+        }
+    } catch (e: Exception) {
+        ""
+    }
+}

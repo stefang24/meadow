@@ -52,16 +52,27 @@ import rs.kg.pmf.bs4s.meadow.common.UniversitySaver
 import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import kotlin.math.log
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
+import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+
 
 const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, viewModel: ApiViewModel = viewModel(factory = ApiViewModelFactory),) {
+fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, onChatClick: () -> Unit, viewModel: ApiViewModel = viewModel(factory = ApiViewModelFactory),) {
+
+
+    val context = LocalContext.current
+
+    val prefsManager = remember { SharedPreferencesManager(context) }
 
     LaunchedEffect(key1 = Unit) {
-        viewModel.fetchUserProfile()
+        viewModel.fetchUserProfile(prefsManager.getUserId())
     }
+
+
 
     val userProfile by viewModel.userProfile.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -103,7 +114,7 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
         selectedImageUri = uri
     }
 
-    val context = LocalContext.current
+
 
     val filteredFaculties = allFaculties.filter { faculty ->
         faculty.universityId == selectedUniversity?.id
@@ -137,7 +148,19 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, vi
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Moj Profil") })
+            TopAppBar(title = { Text("Moj Profil") },
+                actions = {
+                    IconButton(
+                        onClick = onChatClick
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Chat,
+                            contentDescription = "Chat",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            )
         }
     ) { paddingValues ->
         if (isLoading) {
@@ -530,7 +553,9 @@ fun InterestsBlock(title: String, chips: List<String>, textColor: Color, color: 
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 chips.forEach { interest ->
                     InterestChip(text = interest, textColor = textColor ,backgroundColor = color)
                 }

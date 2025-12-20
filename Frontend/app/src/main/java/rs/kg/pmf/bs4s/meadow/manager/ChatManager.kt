@@ -10,7 +10,8 @@ import kotlinx.coroutines.withContext
 import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import io.reactivex.Single
+import io.reactivex.rxjava3.core.Single
+
 data class ChatMessage(
     val messageId: Long,
     val chatId: Long,
@@ -40,31 +41,36 @@ data class ChatParticipant(
     val lastSeenAt: String?
 )
 
-class ChatManager(private val baseUrl: String, private val authToken: String) {
-
+class ChatManager(
+    private val baseUrl: String,
+    private val authTokenProvider: () -> String
+) {
     private var hubConnection: HubConnection? = null
     private val gson = Gson()
 
     // Callbacks
     private var onMessageReceived: ((ChatMessage) -> Unit)? = null
-    private var onUserTyping: ((chatId: Int, userId: Int, userName: String) -> Unit)? = null
-    private var onUserStoppedTyping: ((chatId: Int, userId: Int) -> Unit)? = null
-    private var onMessageRead: ((messageId: Int, userId: Int, readAt: String) -> Unit)? = null
-    private var onUserOnline: ((userId: Int) -> Unit)? = null
-    private var onUserOffline: ((userId: Int, lastSeenAt: String?) -> Unit)? = null
-    private var onGroupCreated: ((chatId: Int, chatName: String) -> Unit)? = null
-    private var onAddedToGroup: ((chatId: Int, chatName: String) -> Unit)? = null
-    private var onParticipantLeft: ((chatId: Int, userId: Int) -> Unit)? = null
+    private var onUserTyping: ((chatId: Long, userId: Long, userName: String) -> Unit)? = null
+    private var onUserStoppedTyping: ((chatId: Long, userId: Long) -> Unit)? = null
+    private var onMessageRead: ((messageId: Long, userId: Long, readAt: String) -> Unit)? = null
+    private var onUserOnline: ((userId: Long) -> Unit)? = null
+    private var onUserOffline: ((userId: Long, lastSeenAt: String?) -> Unit)? = null
+    private var onGroupCreated: ((chatId: Long, chatName: String) -> Unit)? = null
+    private var onAddedToGroup: ((chatId: Long, chatName: String) -> Unit)? = null
+    private var onParticipantLeft: ((chatId: Long, userId: Long) -> Unit)? = null
     private var onError: ((String) -> Unit)? = null
+    private var onConnectedCallback: (() -> Unit)? = null
 
     fun connect(
         deviceType: String = "Android",
         deviceId: String,
         onConnected: () -> Unit
     ) {
-        hubConnection = HubConnectionBuilder.create("$baseUrl/chatHub")
-            .withAccessTokenProvider(io.reactivex.rxjava3.core.Single.defer {
-                io.reactivex.rxjava3.core.Single.just(authToken)
+        onConnectedCallback = onConnected
+
+        hubConnection = HubConnectionBuilder.create("$baseUrl" + "chatHub")
+            .withAccessTokenProvider(Single.defer {
+                Single.just(authTokenProvider())
             })
             .withHeader("DeviceType", deviceType)
             .withHeader("DeviceId", deviceId)
@@ -77,7 +83,7 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 hubConnection?.start()?.blockingAwait()
                 withContext(Dispatchers.Main) {
-                    onConnected()
+                    onConnectedCallback?.invoke()
                     Log.d("ChatManager", "Connected to SignalR")
                 }
             } catch (e: Exception) {
@@ -107,8 +113,8 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val chatId = (data["chatId"] as Double).toInt()
-                val userId = (data["userId"] as Double).toInt()
+                val chatId = (data["chatId"] as Double).toLong()
+                val userId = (data["userId"] as Double).toLong()
                 val userName = data["userName"] as String
 
                 CoroutineScope(Dispatchers.Main).launch {
@@ -124,8 +130,8 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val chatId = (data["chatId"] as Double).toInt()
-                val userId = (data["userId"] as Double).toInt()
+                val chatId = (data["chatId"] as Double).toLong()
+                val userId = (data["userId"] as Double).toLong()
 
                 CoroutineScope(Dispatchers.Main).launch {
                     onUserStoppedTyping?.invoke(chatId, userId)
@@ -140,8 +146,8 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val messageId = (data["messageId"] as Double).toInt()
-                val userId = (data["userId"] as Double).toInt()
+                val messageId = (data["messageId"] as Double).toLong()
+                val userId = (data["userId"] as Double).toLong()
                 val readAt = data["readAt"] as String
 
                 CoroutineScope(Dispatchers.Main).launch {
@@ -157,7 +163,7 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val userId = (data["userId"] as Double).toInt()
+                val userId = (data["userId"] as Double).toLong()
 
                 CoroutineScope(Dispatchers.Main).launch {
                     onUserOnline?.invoke(userId)
@@ -172,7 +178,7 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val userId = (data["userId"] as Double).toInt()
+                val userId = (data["userId"] as Double).toLong()
                 val lastSeenAt = data["lastSeenAt"] as? String
 
                 CoroutineScope(Dispatchers.Main).launch {
@@ -188,7 +194,7 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val chatId = (data["chatId"] as Double).toInt()
+                val chatId = (data["chatId"] as Double).toLong()
                 val chatName = data["chatName"] as String
 
                 CoroutineScope(Dispatchers.Main).launch {
@@ -204,7 +210,7 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val chatId = (data["chatId"] as Double).toInt()
+                val chatId = (data["chatId"] as Double).toLong()
                 val chatName = data["chatName"] as String
 
                 CoroutineScope(Dispatchers.Main).launch {
@@ -220,8 +226,8 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
             try {
                 val data = gson.fromJson<Map<String, Any>>(dataJson,
                     object : TypeToken<Map<String, Any>>() {}.type)
-                val chatId = (data["chatId"] as Double).toInt()
-                val userId = (data["userId"] as Double).toInt()
+                val chatId = (data["chatId"] as Double).toLong()
+                val userId = (data["userId"] as Double).toLong()
 
                 CoroutineScope(Dispatchers.Main).launch {
                     onParticipantLeft?.invoke(chatId, userId)
@@ -239,10 +245,10 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
         }, String::class.java)
     }
 
-    fun sendPrivateMessage(recipientUserId: Int, messageContent: String) {
+    fun sendPrivateMessage(recipientUserId: Long, messageContent: String) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("SendPrivateMessage", recipientUserId, messageContent)
+                hubConnection?.send("SendPrivateMessage", recipientUserId.toInt(), messageContent)
                 Log.d("ChatManager", "Private message sent to user $recipientUserId")
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send private message", e)
@@ -253,10 +259,10 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
         }
     }
 
-    fun sendGroupMessage(chatId: Int, messageContent: String) {
+    fun sendGroupMessage(chatId: Long, messageContent: String) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("SendGroupMessage", chatId, messageContent)
+                hubConnection?.send("SendGroupMessage", chatId.toInt(), messageContent)
                 Log.d("ChatManager", "Group message sent to chat $chatId")
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send group message", e)
@@ -267,10 +273,11 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
         }
     }
 
-    fun createGroupChat(groupName: String, participantUserIds: List<Int>) {
+    fun createGroupChat(groupName: String, participantUserIds: List<Long>) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("CreateGroupChat", groupName, participantUserIds)
+                val ids = participantUserIds.map { it.toInt() }
+                hubConnection?.send("CreateGroupChat", groupName, ids)
                 Log.d("ChatManager", "Group chat created: $groupName")
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to create group", e)
@@ -281,98 +288,69 @@ class ChatManager(private val baseUrl: String, private val authToken: String) {
         }
     }
 
-    fun addParticipantsToGroup(chatId: Int, userIds: List<Int>) {
+    fun notifyTyping(chatId: Long) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("AddParticipantsToGroup", chatId, userIds)
-                Log.d("ChatManager", "Participants added to chat $chatId")
-            } catch (e: Exception) {
-                Log.e("ChatManager", "Failed to add participants", e)
-                withContext(Dispatchers.Main) {
-                    onError?.invoke("Failed to add participants: ${e.message}")
-                }
-            }
-        }
-    }
-
-    fun leaveGroup(chatId: Int) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                hubConnection?.send("LeaveGroup", chatId)
-                Log.d("ChatManager", "Left chat $chatId")
-            } catch (e: Exception) {
-                Log.e("ChatManager", "Failed to leave group", e)
-                withContext(Dispatchers.Main) {
-                    onError?.invoke("Failed to leave group: ${e.message}")
-                }
-            }
-        }
-    }
-
-    fun notifyTyping(chatId: Int) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                hubConnection?.send("UserTyping", chatId)
+                hubConnection?.send("UserTyping", chatId.toInt())
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send typing notification", e)
             }
         }
     }
 
-    fun notifyStoppedTyping(chatId: Int) {
+    fun notifyStoppedTyping(chatId: Long) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("UserStoppedTyping", chatId)
+                hubConnection?.send("UserStoppedTyping", chatId.toInt())
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send stopped typing notification", e)
             }
         }
     }
 
-    fun markMessageAsRead(messageId: Int) {
+    fun markMessageAsRead(messageId: Long) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("MarkMessageAsRead", messageId)
+                hubConnection?.send("MarkMessageAsRead", messageId.toInt())
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to mark message as read", e)
             }
         }
     }
 
-
     fun setOnMessageReceived(callback: (ChatMessage) -> Unit) {
         onMessageReceived = callback
     }
 
-    fun setOnUserTyping(callback: (chatId: Int, userId: Int, userName: String) -> Unit) {
+    fun setOnUserTyping(callback: (chatId: Long, userId: Long, userName: String) -> Unit) {
         onUserTyping = callback
     }
 
-    fun setOnUserStoppedTyping(callback: (chatId: Int, userId: Int) -> Unit) {
+    fun setOnUserStoppedTyping(callback: (chatId: Long, userId: Long) -> Unit) {
         onUserStoppedTyping = callback
     }
 
-    fun setOnMessageRead(callback: (messageId: Int, userId: Int, readAt: String) -> Unit) {
+    fun setOnMessageRead(callback: (messageId: Long, userId: Long, readAt: String) -> Unit) {
         onMessageRead = callback
     }
 
-    fun setOnUserOnline(callback: (userId: Int) -> Unit) {
+    fun setOnUserOnline(callback: (userId: Long) -> Unit) {
         onUserOnline = callback
     }
 
-    fun setOnUserOffline(callback: (userId: Int, lastSeenAt: String?) -> Unit) {
+    fun setOnUserOffline(callback: (userId: Long, lastSeenAt: String?) -> Unit) {
         onUserOffline = callback
     }
 
-    fun setOnGroupCreated(callback: (chatId: Int, chatName: String) -> Unit) {
+    fun setOnGroupCreated(callback: (chatId: Long, chatName: String) -> Unit) {
         onGroupCreated = callback
     }
 
-    fun setOnAddedToGroup(callback: (chatId: Int, chatName: String) -> Unit) {
+    fun setOnAddedToGroup(callback: (chatId: Long, chatName: String) -> Unit) {
         onAddedToGroup = callback
     }
 
-    fun setOnParticipantLeft(callback: (chatId: Int, userId: Int) -> Unit) {
+    fun setOnParticipantLeft(callback: (chatId: Long, userId: Long) -> Unit) {
         onParticipantLeft = callback
     }
 

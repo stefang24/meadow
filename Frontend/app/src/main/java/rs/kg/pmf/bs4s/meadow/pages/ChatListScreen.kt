@@ -1,0 +1,264 @@
+package rs.kg.pmf.bs4s.meadow.pages
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import coil.compose.AsyncImage
+import rs.kg.pmf.bs4s.meadow.manager.ChatManager
+import java.text.SimpleDateFormat
+import java.util.*
+
+data class ChatItem(
+    val chatId: Long,
+    val chatType: String,
+    val name: String,
+    val imageUrl: String?,
+    val lastMessage: String?,
+    val lastMessageTime: String?,
+    val unreadCount: Int = 0,
+    val isOnline: Boolean = false
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatListScreen(
+    navController: NavController,
+    chatManager: ChatManager
+) {
+    var chats by remember { mutableStateOf<List<ChatItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        // chats = apiService.getUserChats()
+        isLoading = false
+    }
+
+    LaunchedEffect(chatManager) {
+        chatManager.setOnMessageReceived { message ->
+            chats = chats.map { chat ->
+                if (chat.chatId == message.chatId) {
+                    chat.copy(
+                        lastMessage = message.content,
+                        lastMessageTime = message.sentAt,
+                        unreadCount = chat.unreadCount + 1
+                    )
+                } else {
+                    chat
+                }
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Chats") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = Color.White
+                )
+            )
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            when {
+                isLoading -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+                chats.isEmpty() -> {
+                    EmptyChatsView(modifier = Modifier.align(Alignment.Center))
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(chats) { chat ->
+                            ChatListItem(
+                                chat = chat,
+                                onClick = {
+                                    navController.navigate("chat/${chat.chatId}")
+                                }
+                            )
+                            Divider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ChatListItem(
+    chat: ChatItem,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Avatar with online indicator
+        Box {
+            AsyncImage(
+                model = chat.imageUrl ?: "https://via.placeholder.com/150",
+                contentDescription = "Chat Avatar",
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+
+            if (chat.isOnline && chat.chatType == "Private") {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(Color(0xFF4CAF50))
+                        .padding(2.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        // Chat info
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = chat.name,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Text(
+                    text = formatTime(chat.lastMessageTime),
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = chat.lastMessage ?: "No messages yet",
+                    fontSize = 14.sp,
+                    color = Color.Gray,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (chat.unreadCount > 0) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (chat.unreadCount > 99) "99+" else chat.unreadCount.toString(),
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyChatsView(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "No chats yet",
+            fontSize = 18.sp,
+            color = Color.Gray
+        )
+    }
+}
+
+private fun formatTime(timestamp: String?): String {
+    if (timestamp == null) return ""
+
+    try {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+        val date = sdf.parse(timestamp) ?: return ""
+
+        val now = Calendar.getInstance()
+        val messageTime = Calendar.getInstance().apply {
+            time = date
+        }
+
+        return when {
+            // Today - show time
+            now.get(Calendar.DAY_OF_YEAR) == messageTime.get(Calendar.DAY_OF_YEAR) &&
+                    now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+            }
+            // Yesterday
+            now.get(Calendar.DAY_OF_YEAR) - 1 == messageTime.get(Calendar.DAY_OF_YEAR) &&
+                    now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
+                "Yesterday"
+            }
+            // This week
+            now.get(Calendar.WEEK_OF_YEAR) == messageTime.get(Calendar.WEEK_OF_YEAR) &&
+                    now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
+                SimpleDateFormat("EEE", Locale.getDefault()).format(date)
+            }
+            // Older
+            else -> {
+                SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(date)
+            }
+        }
+    } catch (e: Exception) {
+        return ""
+    }
+}
