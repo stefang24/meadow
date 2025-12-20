@@ -23,14 +23,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.ui.text.input.VisualTransformation
+
 @Composable
 fun Login(
     navController: NavController,
     viewModel: LoginViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var passwordVisible by remember { mutableStateOf(false) }
 
-    
+
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
             navController.navigate(Routes.Home) {
@@ -78,7 +84,7 @@ fun Login(
                 value = uiState.email,
                 onValueChange = { viewModel.onEmailChange(it) },
                 label = { Text("Akademski email") },
-                placeholder = { Text("akademskimejl@primer.ac.rs") },
+                placeholder = { Text("akademskimemail@primer.ac.rs") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
@@ -98,9 +104,18 @@ fun Login(
                 label = { Text("Lozinka") },
                 placeholder = { Text("••••••••") },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = if (passwordVisible) "Sakrij lozinku" else "Prikaži lozinku",
+                            tint = PurplePrimary
+                        )
+                    }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = PurplePrimary,
                     unfocusedBorderColor = Black,
@@ -109,9 +124,23 @@ fun Login(
                 )
             )
 
+
             Spacer(modifier = Modifier.height(8.dp))
 
-            
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Text(
+                    text = "Zaboravili ste lozinku?",
+                    color = Color.Red,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .clickable { navController.navigate(Routes.ForgotPassword) }
+                        .padding(top = 2.dp)
+                )
+            }
+
             if (uiState.errorMessage != null) {
                 Text(
                     text = uiState.errorMessage!!,

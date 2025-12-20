@@ -8,9 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
-import rs.kg.pmf.bs4s.meadow.Services.ApiServiceSingleton
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
-import rs.kg.pmf.bs4s.meadow.pages.Login
 
 data class LoginUiState(
     val email: String = "",
@@ -20,11 +21,9 @@ data class LoginUiState(
     val isLoggedIn: Boolean = false
 )
 
-class LoginViewModel(
-    private val prefsManager: SharedPreferencesManager
-) : ViewModel() {
-
-    private val userService = rs.kg.pmf.bs4s.meadow.userService
+class LoginViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = SharedPreferencesManager(app.applicationContext)
+    private val userService = RetrofitClient.serviceWithoutAuth
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState
@@ -62,16 +61,38 @@ class LoginViewModel(
                 )
 
                 if (response.isSuccessful) {
-                    prefsManager.saveJwtToken(response.body()!!.jwt)
-                    prefsManager.saveUserId(response.body()!!.id)
-                    Log.d("", response.body()!!.jwt)
+                    val body = response.body()
+
+                    val jwt = body?.jwtToken
+                    val refresh = body?.refreshToken
+
+                    if (jwt.isNullOrBlank()) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            errorMessage = "Login uspeo, ali token nije stigao."
+                        )
+                        return@launch
+                    }
+
+                    prefs.saveJwtToken(jwt)
+
+                    if (!refresh.isNullOrBlank()) {
+                        prefs.saveRefreshToken(refresh)
+                    } else {
+                        prefs.clearRefreshToken()
+                    }
+
+
+                    Log.d("LoginSuccess", "JWT: $jwt")
 
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        isLoggedIn = true
+                        isLoggedIn = true,
+                        errorMessage = null
                     )
+                }
 
-                } else if (response.code() == 401) {
+                else if (response.code() == 401) {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         errorMessage = "Pogrešan email ili lozinka."

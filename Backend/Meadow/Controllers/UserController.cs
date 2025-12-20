@@ -16,13 +16,13 @@ namespace Meadow.Controllers
         {
             _userService = userService;
         }
-
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetAllUsers()
         {
             return Ok(await _userService.GetAllUsersAsync());
         }
-
+        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetUserById(long id)
         {
@@ -30,13 +30,13 @@ namespace Meadow.Controllers
             if (user == null) return NotFound();
             return Ok(user);
         }
-
+        [Authorize]
         [HttpPost("update-profile")]
         public async Task<IActionResult> UpdateProfile([FromBody] UserProfileDto dto)
         {
             return Ok(await _userService.UpdateProfileAsync(dto));
         }
-
+        [Authorize]
         [HttpPost("upload-image/{userId}")]
         public async Task<IActionResult> UploadProfileImage(long userId, IFormFile file)
         {
@@ -47,7 +47,7 @@ namespace Meadow.Controllers
 
             return Ok(await _userService.UploadProfilePictureAsync(userId, file));
         }
-
+        [Authorize]
         [HttpPut("change-password")]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
         {
@@ -58,13 +58,13 @@ namespace Meadow.Controllers
 
             return Ok(await _userService.ChangePasswordAsync(dto));
         }
-
+        [Authorize]
         [HttpGet("all-interests")]
         public async Task<IActionResult> GetAllInterests()
         {
             return Ok(await _userService.GetAllInterestsAsync());
         }
-
+        [Authorize]
         [HttpPut("update-interests")]
         public async Task<IActionResult> UpdateInterests([FromBody] UpdateInterestDto dto)
         {
@@ -185,12 +185,17 @@ namespace Meadow.Controllers
             {
                 var result = await _userService.LoginAsync(request);
 
-                if (result == null)
+                if (!result.Success)
                 {
-                    return Unauthorized("Pogrešan email ili lozinka.");
+                    return Unauthorized(new { message = result.Message });
                 }
 
-                return Ok(result);
+                return Ok(new
+                {
+                    message = result.Message,
+                    jwtToken = result.JwtToken,
+                    refreshToken = result.RefreshToken
+                });
             }
             catch (Exception ex)
             {

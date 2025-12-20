@@ -16,7 +16,7 @@ import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
-import rs.kg.pmf.bs4s.meadow.models.LoginResponse
+import rs.kg.pmf.bs4s.meadow.models.LoginResponseDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
@@ -43,7 +43,7 @@ interface UserService {
     @POST("api/user/login")
     suspend fun login(
         @Body request: LoginRequestDto
-    ): Response<LoginResponse>
+    ): Response<LoginResponseDto>
 
     @GET("api/user/test")
     suspend fun testJwt(): retrofit2.Response<Unit>
