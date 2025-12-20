@@ -10,8 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+
 class RegistrationViewModel(
-    private val userService: UserService, private val prefsManager: SharedPreferencesManager // dependency injection
+     private val prefsManager: SharedPreferencesManager
 ) : ViewModel() {
 
     var email by mutableStateOf("")
@@ -25,6 +27,7 @@ class RegistrationViewModel(
 
     private val _success = mutableStateOf<UserRegistrationResponse?>(null)
     val success: State<UserRegistrationResponse?> = _success
+    private val userService = RetrofitClient.serviceWithoutAuth
 
     fun registerUser() {
         viewModelScope.launch {

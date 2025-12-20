@@ -1,4 +1,5 @@
 package rs.kg.pmf.bs4s.meadow.Views
+import android.util.Log
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
@@ -8,14 +9,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
+import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 data class University(val id: Int, val name: String)
 data class Faculty(val id: Int, val name: String)
 data class Program(val id: Int, val name: String)
 
-class AcademicDetailsViewModel(private val academicService: AcademicService) : ViewModel() {
+class AcademicDetailsViewModel(private val academicService: AcademicService, private val sharedPreferencesManager: SharedPreferencesManager) : ViewModel() {
 
-
+    public val test= RetrofitClient.service
     private val _loading = mutableStateOf(false)
     val loading: State<Boolean> = _loading
 
@@ -68,6 +71,20 @@ class AcademicDetailsViewModel(private val academicService: AcademicService) : V
             }
             finally {
                 _loading.value = false
+            }
+        }
+    }
+    fun obrisijwt(){
+        sharedPreferencesManager.clearAll();
+    }
+
+    fun testJwtCall() {
+        viewModelScope.launch {
+            try {
+                val response = test.testJwt()
+                Log.d("TEST_JWT", "✅ JWT OK")
+            } catch (e: Exception) {
+                Log.e("TEST_JWT", "❌ JWT FAIL", e)
             }
         }
     }
