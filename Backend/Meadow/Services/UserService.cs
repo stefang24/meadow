@@ -9,6 +9,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
+
 
 namespace Meadow.Services
 {
@@ -33,9 +35,12 @@ namespace Meadow.Services
             return await _repository.GetAllUsersAsync();
         }
 
+
         public async Task<UserProfileDto?> GetUserByIdAsync(long id)
         {
             var user =  await _repository.GetUserByIdAsync(id);
+            if (user == null) return null;
+
             var userDto = new UserProfileDto
             {
                 Id = user.Id,
@@ -103,21 +108,18 @@ namespace Meadow.Services
         public async Task<string> ChangePasswordAsync(ChangePasswordDto dto)
         {
             var user = await _repository.GetOnlyUserByIdAsync(dto.UserId);
+            if (user == null) return "Korisnik ne postoji.";
 
-            if (user.Password != dto.CurrentPassword)
-            {
-                return "Trenutna šifra je neispravna.";
-            }
+            bool currentOk = BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.Password);
+            if (!currentOk) return "Trenutna šifra je neispravna.";
 
             if (dto.CurrentPassword == dto.NewPassword)
-            {
                 return "Nova šifra mora biti različita od stare.";
-            }
 
-            user.Password = dto.NewPassword;
+            user.Password = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
 
             await _repository.SaveChangesAsync();
-            return "Uspesno promenjena šifra";
+            return "Uspešno promenjena šifra.";
         }
 
         public async Task<List<Interest>> GetAllInterestsAsync()
@@ -155,7 +157,7 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                var verifyUrl = $"http://192.168.0.26:5051/api/user/verify?token={encodedToken}";
+                var verifyUrl = $"http://192.168.0.150:5051/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,
@@ -267,19 +269,32 @@ namespace Meadow.Services
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
         }
-        public async Task<UserResponseDto?> LoginAsync(LoginRequestDto request)
+        public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)>
+        LoginAsync(LoginRequestDto request)
         {
-            var existingUser = await _repository.GetByEmailAndPasswordAsync(
-                request.Email,
-                request.Password
-            );
+            var user = await _repository.GetUserByEmailAsync(request.Email);
 
-            if (existingUser == null)
-            {
-                return null;
-            }
+            if (user == null)
+                return (false, "Pogrešan email ili lozinka.", null, null);
 
-            return _mapper.Map<UserResponseDto>(existingUser);
+            if (!user.Verified)
+                return (false, "Korisnik nije verifikovan.", null, null);
+
+            bool passwordOk = BCrypt.Net.BCrypt.Verify(request.Password, user.Password);
+            if (!passwordOk)
+                return (false, "Pogrešan email ili lozinka.", null, null);
+
+            var jwtToken = GenerateJwtToken(user, _jwtSettings);
+            var refreshToken = GenerateRefreshToken();
+
+            user.RefreshToken = refreshToken;
+            user.RefreshTokenCreated = DateTime.UtcNow;
+            user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
+
+            await _repository.UpdateUserAsync(user);
+
+            return (true, "OK", jwtToken, refreshToken);
         }
+
     }
 }
