@@ -1,7 +1,7 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -12,8 +12,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -26,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,13 +59,8 @@ fun AcademicDetailsScreen(
     val loading by viewModel.loading
     val error by viewModel.error
 
-    var selectedImageUri by remember { mutableStateOf<android.net.Uri?>(null) }
-
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        selectedImageUri = uri
-    }
+    // POVEZANO SA VIEWMODEL-om
+    val selectedImageUri by viewModel.selectedImageUri
 
     val cities = listOf("Beograd", "Novi Sad", "Kragujevac", "Niš", "Subotica")
     val studyLevels = listOf("Osnovne", "Master", "Doktorske")
@@ -135,6 +134,46 @@ fun AcademicDetailsScreen(
             }
         }
 
+        OutlinedTextField(
+            value = viewModel.firstName.value,
+            onValueChange = { viewModel.firstName.value = it },
+            label = { Text("Ime *") },
+            placeholder = { Text("Unesite vaše ime") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = PurplePrimary,
+                unfocusedBorderColor = Color(0xFFE0E0E0)
+            ),
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Next
+            ),
+            singleLine = true
+        )
+
+        OutlinedTextField(
+            value = viewModel.lastName.value,
+            onValueChange = { viewModel.lastName.value = it },
+            label = { Text("Prezime *") },
+            placeholder = { Text("Unesite vaše prezime") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = PurplePrimary,
+                unfocusedBorderColor = Color(0xFFE0E0E0)
+            ),
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Next
+            ),
+            singleLine = true
+        )
+
         SearchableDropdown(
             label = "Univerzitet *",
             placeholder = "Pretražite univerzitete...",
@@ -155,18 +194,13 @@ fun AcademicDetailsScreen(
         )
 
         SimpleDropdown(
-            label = "Program *",
+            label = "Studijski program *",
             placeholder = selectedFac?.let { "Odaberite program" } ?: "Prvo odaberite fakultet",
             items = programs,
             selectedItem = selectedProg,
             isLoading = loadingProg,
             itemLabel = { it.name },
             onItemSelected = viewModel::selectProgram
-        )
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 16.dp),
-            color = Color(0xFFE0E0E0)
         )
 
         SimpleDropdown(
@@ -180,7 +214,7 @@ fun AcademicDetailsScreen(
 
         SimpleDropdown(
             label = "Nivo studija *",
-            placeholder = "Odaberite nivo studija",
+            placeholder = "Odaberite nivo",
             items = studyLevels,
             selectedItem = viewModel.selectedLevel.value,
             itemLabel = { it },
@@ -205,95 +239,14 @@ fun AcademicDetailsScreen(
             onItemSelected = { viewModel.selectedGender.value = it }
         )
 
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 16.dp),
-            color = Color(0xFFE0E0E0)
+        Spacer(Modifier.height(24.dp))
+
+        // IMAGE PICKER SECTION - POVEZANO SA VIEWMODEL-om
+        ImagePickerSection(
+            selectedImageUri = selectedImageUri,
+            onImageSelected = { uri -> viewModel.selectImage(uri) },
+            modifier = Modifier.padding(bottom = 16.dp)
         )
-
-        Text(
-            text = "Profilna fotografija",
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
-            color = Color(0xFF1F1F1F),
-            modifier = Modifier
-                .padding(bottom = 8.dp)
-                .fillMaxWidth()
-        )
-
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp)
-                .clickable {
-                    imagePickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = Color(0xFFF5F5F5)
-            ),
-            border = CardDefaults.outlinedCardBorder()
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                if (selectedImageUri != null) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Image(
-                            painter = rememberAsyncImagePainter(selectedImageUri),
-                            contentDescription = "Odabrana fotografija",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Crop
-                        )
-
-                        IconButton(
-                            onClick = { selectedImageUri = null },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Ukloni fotografiju",
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(RoundedCornerShape(50))
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CameraAlt,
-                            contentDescription = "Upload fotografije",
-                            tint = Color.Gray,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            "Klikni za otpremanje",
-                            color = Color.Gray,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            "JPG, PNG ili JPEG (Max 5MB)",
-                            color = Color.LightGray,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                }
-            }
-        }
 
         Text(
             text = "💡 Fotografija se koristi za verifikaciju profila i poboljšanje korisničkog iskustva",
@@ -305,7 +258,14 @@ fun AcademicDetailsScreen(
         )
 
         Button(
-            onClick = { viewModel.submitAcademicDetails() },
+            onClick = {
+                viewModel.submitAcademicDetails(
+                    onSuccess = {
+                        // TODO: Navigate to next screen
+                        // navController.navigate("home")
+                    }
+                )
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -354,6 +314,7 @@ fun AcademicDetailsScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        // Debug buttons (optional - remove in production)
         if (false) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -375,5 +336,102 @@ fun AcademicDetailsScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+fun ImagePickerSection(
+    selectedImageUri: Uri?,
+    onImageSelected: (Uri?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        onImageSelected(uri)
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Profilna slika *",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        Card(
+            modifier = Modifier
+                .size(200.dp)
+                .clickable { imagePickerLauncher.launch("image/*") },
+            shape = RoundedCornerShape(16.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (selectedImageUri != null) Color.Transparent else Color(0xFFF5F5F5)
+            )
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selectedImageUri != null) {
+                    Image(
+                        painter = rememberAsyncImagePainter(selectedImageUri),
+                        contentDescription = "Odabrana slika",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    // Close button overlay
+                    IconButton(
+                        onClick = { onImageSelected(null) },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Ukloni sliku",
+                                tint = Color.Red,
+                                modifier = Modifier.padding(6.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddAPhoto,
+                            contentDescription = "Dodaj fotografiju",
+                            modifier = Modifier.size(56.dp),
+                            tint = PurplePrimary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Dodaj fotografiju",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = PurplePrimary,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            "JPG, PNG ili JPEG (Max 10MB)",
+                            color = Color.Gray,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
