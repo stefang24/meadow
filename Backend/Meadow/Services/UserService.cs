@@ -19,8 +19,9 @@ namespace Meadow.Services
         private readonly IEmailService _emailService;
         private readonly JwtSettings _jwtSettings;
         private readonly IWebHostEnvironment _webHostEnvironment;
-        public UserService(UserRepository repository,IWebHostEnvironment webHostEnvironment ,IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings)
-        {   
+
+        public UserService(UserRepository repository, IWebHostEnvironment webHostEnvironment, IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings)
+        {
             _webHostEnvironment = webHostEnvironment;
             _repository = repository;
             _mapper = mapper;
@@ -35,7 +36,7 @@ namespace Meadow.Services
 
         public async Task<UserProfileDto?> GetUserByIdAsync(long id)
         {
-            var user =  await _repository.GetUserByIdAsync(id);
+            var user = await _repository.GetUserByIdAsync(id);
             var userDto = new UserProfileDto
             {
                 Id = user.Id,
@@ -54,6 +55,7 @@ namespace Meadow.Services
             };
             return userDto;
         }
+
         public async Task<String> UpdateProfileAsync(UserProfileDto dto)
         {
             return await _repository.UpdateProfileAsync(dto);
@@ -212,7 +214,6 @@ namespace Meadow.Services
             return (true, "OK", jwtToken, refreshToken);
         }
 
-
         public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)> RefreshTokensAsync(string refreshToken)
         {
             if (string.IsNullOrWhiteSpace(refreshToken))
@@ -267,6 +268,7 @@ namespace Meadow.Services
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
         }
+
         public async Task<UserResponseDto?> LoginAsync(LoginRequestDto request)
         {
             var existingUser = await _repository.GetByEmailAndPasswordAsync(
@@ -280,6 +282,96 @@ namespace Meadow.Services
             }
 
             return _mapper.Map<UserResponseDto>(existingUser);
+        }
+
+        public async Task<(bool Success, string Message, string? ProfileImageUrl)> SubmitAcademicDetailsAsync(
+            long userId,
+            string firstName,
+            string lastName,
+            string city,
+            string gender,
+            string studyLevel,
+            long universityId,
+            long facultyId,
+            long programId,
+            IFormFile? image)
+        {
+            try
+            {
+                var user = await _repository.GetOnlyUserByIdAsync(userId);
+                if (user == null)
+                {
+                    return (false, "Korisnik nije pronađen.", null);
+                }
+
+                var facultyStudyProgramId = await _repository.GetOrCreateFacultyStudyProgramAsync(
+                    universityId,
+                    facultyId,
+                    programId
+                );
+
+                if (facultyStudyProgramId == null)
+                {
+                    return (false, "Neispravna kombinacija univerziteta/fakulteta/programa.", null);
+                }
+
+                string? profileImagePath = null;
+                if (image != null && image.Length > 0)
+                {
+                    var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
+                    if (!Directory.Exists(uploadsFolder))
+                    {
+                        Directory.CreateDirectory(uploadsFolder);
+                    }
+
+                    var fileExtension = Path.GetExtension(image.FileName);
+                    var uniqueFileName = $"user_{userId}_{Guid.NewGuid()}{fileExtension}";
+                    var filePath = Path.Combine(uploadsFolder, uniqueFileName);
+
+                    if (!string.IsNullOrEmpty(user.Picture))
+                    {
+                        var oldFilePath = Path.Combine(_webHostEnvironment.WebRootPath, user.Picture.TrimStart('/'));
+                        if (File.Exists(oldFilePath))
+                        {
+                            try
+                            {
+                                File.Delete(oldFilePath);
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine($"Greška pri brisanju stare slike: {ex.Message}");
+                            }
+                        }
+                    }
+
+                    using (var stream = new FileStream(filePath, FileMode.Create))
+                    {
+                        await image.CopyToAsync(stream);
+                    }
+
+                    profileImagePath = $"/images/profiles/{uniqueFileName}";
+                }
+
+                user.FirstName = firstName;
+                user.LastName = lastName;
+                user.City = city;
+                user.Gender = gender;
+                user.StudyLevel = studyLevel;
+                user.FacultyStudyProgramId = facultyStudyProgramId;
+
+                if (profileImagePath != null)
+                {
+                    user.Picture = profileImagePath;
+                }
+
+                await _repository.SaveChangesAsync();
+
+                return (true, "Uspešno sačuvano.", profileImagePath);
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Greška pri čuvanju: {ex.Message}", null);
+            }
         }
     }
 }

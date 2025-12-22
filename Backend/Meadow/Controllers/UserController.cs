@@ -70,7 +70,7 @@ namespace Meadow.Controllers
         {
             return Ok(await _userService.UpdateInterestsAsync(dto));
         }
-        
+
         [HttpPost("insertuser")]
         public async Task<IActionResult> InsertNewUser([FromBody] UserInsertRequestDto user)
         {
@@ -130,6 +130,7 @@ namespace Meadow.Controllers
                 refreshToken = result.RefreshToken
             });
         }
+
         [HttpPost("refreshjwt")]
         public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto request)
         {
@@ -144,6 +145,7 @@ namespace Meadow.Controllers
                 refreshToken = result.RefreshToken
             });
         }
+
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
@@ -153,7 +155,6 @@ namespace Meadow.Controllers
 
                 if (result == null)
                 {
-                    
                     return Unauthorized("Pogrešan email ili lozinka.");
                 }
 
@@ -163,7 +164,8 @@ namespace Meadow.Controllers
             {
                 return StatusCode(500, $"Server error: {ex.Message}");
             }
-        }   
+        }
+
         [Authorize]
         [HttpGet("test")]
         public IActionResult TestJwt()
@@ -172,6 +174,86 @@ namespace Meadow.Controllers
             {
                 message = "JWT je validan (ili je uspešno refresovan).",
             });
+        }
+
+        [Authorize]
+        [HttpPost("academic-details")]
+        public async Task<IActionResult> SubmitAcademicDetails(
+            [FromForm] string firstName,
+            [FromForm] string lastName,
+            [FromForm] string city,
+            [FromForm] string gender,
+            [FromForm] string studyLevel,
+            [FromForm] long universityId,
+            [FromForm] long facultyId,
+            [FromForm] long programId,
+            [FromForm] IFormFile? image)
+        {
+            try
+            {
+                var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                                  ?? User.FindFirst("sub");
+
+                if (userIdClaim == null || !long.TryParse(userIdClaim.Value, out var userId))
+                {
+                    return Unauthorized(new { message = "Nije moguće identifikovati korisnika." });
+                }
+
+                if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
+                {
+                    return BadRequest(new { message = "Ime i prezime su obavezni." });
+                }
+
+                if (string.IsNullOrWhiteSpace(city) || string.IsNullOrWhiteSpace(gender) || string.IsNullOrWhiteSpace(studyLevel))
+                {
+                    return BadRequest(new { message = "Grad, pol i nivo studija su obavezni." });
+                }
+
+                if (image == null || image.Length == 0)
+                {
+                    return BadRequest(new { message = "Profilna slika je obavezna." });
+                }
+
+                if (image.Length > 10 * 1024 * 1024)
+                {
+                    return BadRequest(new { message = "Slika ne sme biti veća od 10MB." });
+                }
+
+                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+                var fileExtension = Path.GetExtension(image.FileName).ToLowerInvariant();
+                if (!allowedExtensions.Contains(fileExtension))
+                {
+                    return BadRequest(new { message = "Dozvoljen je samo JPG, PNG, GIF ili WEBP format." });
+                }
+
+                var result = await _userService.SubmitAcademicDetailsAsync(
+                    userId,
+                    firstName,
+                    lastName,
+                    city,
+                    gender,
+                    studyLevel,
+                    universityId,
+                    facultyId,
+                    programId,
+                    image
+                );
+
+                if (!result.Success)
+                {
+                    return BadRequest(new { message = result.Message });
+                }
+
+                return Ok(new
+                {
+                    message = "Akademski podaci uspešno sačuvani.",
+                    profileImageUrl = result.ProfileImageUrl
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = $"Server greška: {ex.Message}" });
+            }
         }
     }
 }
