@@ -1,6 +1,7 @@
 package rs.kg.pmf.bs4s.meadow
 
 import ApiService
+import MainScreen
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
+import rs.kg.pmf.bs4s.meadow.pages.ForgotPassword
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
@@ -199,6 +201,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                 }
+                }
+                composable(Routes.Home) {
+                    MainScreen()
                 }
             }
         }
