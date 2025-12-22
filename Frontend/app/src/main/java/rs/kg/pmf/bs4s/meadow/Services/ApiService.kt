@@ -58,9 +58,6 @@ interface ApiService {
     @Body dto: ChangePasswordDto
     ): String
 
-    @POST("api/user/login")
-    suspend fun login(@Body dto: LoginRequestDto): Response<LoginResponseDto>
-
 
     @GET("api/user/all-interests")
     suspend fun getAllInterests(

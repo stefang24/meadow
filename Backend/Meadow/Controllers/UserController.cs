@@ -178,5 +178,18 @@ namespace Meadow.Controllers
                 message = "JWT je validan (ili je uspešno refresovan).",
             });
         }
+        [HttpGet("generate-hash/{password}")]
+        public IActionResult GenerateHash(string password)
+        {
+            var hash = BCrypt.Net.BCrypt.HashPassword(password);
+            var verify = BCrypt.Net.BCrypt.Verify(password, hash);
+
+            return Ok(new
+            {
+                password = password,
+                hash = hash,
+                verifyWorks = verify
+            });
+        }
     }
 }

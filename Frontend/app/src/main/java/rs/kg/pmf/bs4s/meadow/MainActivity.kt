@@ -1,6 +1,7 @@
 package rs.kg.pmf.bs4s.meadow
 
 import ApiService
+import MainScreen
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
+import rs.kg.pmf.bs4s.meadow.pages.ForgotPassword
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
@@ -39,7 +41,7 @@ import rs.kg.pmf.bs4s.meadow.pages.*
 import androidx.compose.ui.Modifier
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
-const val BASE_URL = "http://192.168.0.26:5051/"
+const val BASE_URL = "http://192.168.0.8:5051/"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -112,6 +114,8 @@ class MainActivity : ComponentActivity() {
                     Login(navController)
                 }
 
+                composable(Routes.ForgotPassword) { ForgotPassword(navController) }
+
                 composable(Routes.Profil) {
                     ProfileScreen(navController, onInterestsClick = {
                         navController.navigate(Routes.Interests)
@@ -144,6 +148,9 @@ class MainActivity : ComponentActivity() {
 
                 composable(Routes.AcademicDetails) {
                     AcademicDetailsScreen(navController, academicViewModel)
+                }
+                composable(Routes.Home) {
+                    MainScreen()
                 }
             }
         }
