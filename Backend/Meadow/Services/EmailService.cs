@@ -31,7 +31,7 @@ namespace Meadow.Services
             var smtpPort = int.Parse(_configuration["Smtp:Port"] ?? "587");
             var smtpUser = _configuration["Smtp:Username"];
             var smtpPass = _configuration["Smtp:Password"];
-            var senderEmail = _configuration["Smtp  :SenderEmail"] ?? "no-reply@yourdomain.com";
+            var senderEmail = _configuration["Smtp:SenderEmail"] ?? "no-reply@yourdomain.com";
 
 
             using (var client = new SmtpClient(smtpHost, smtpPort))
@@ -49,5 +49,42 @@ namespace Meadow.Services
                 await client.SendMailAsync(mailMessage);
             }
         }
+        public async Task SendPasswordResetEmail(string recipientEmail, string resetUrl)
+        {
+            var emailBody = $@"
+        <html>
+            <body>
+                <h2>Zdravo!</h2>
+                <p>Primili smo zahtev za promenu lozinke. Kliknite na link ispod da postavite novu lozinku:</p>
+                <p><a href='{resetUrl}' style='display: inline-block; padding: 10px 20px; background-color: #6f42c1; color: white; text-decoration: none; border-radius: 5px;'>
+                    RESETUJ LOZINKU
+                </a></p>
+                <p>Ako niste tražili promenu lozinke, ignorišite ovaj e-mail.</p>
+                <p>Link za reset: {resetUrl}</p>
+            </body>
+        </html>";
+
+            var smtpHost = _configuration["Smtp:Host"];
+            var smtpPort = int.Parse(_configuration["Smtp:Port"] ?? "587");
+            var smtpUser = _configuration["Smtp:Username"];
+            var smtpPass = _configuration["Smtp:Password"];
+            var senderEmail = _configuration["Smtp:SenderEmail"] ?? "no-reply@yourdomain.com";
+
+            using (var client = new SmtpClient(smtpHost, smtpPort))
+            {
+                client.Credentials = new System.Net.NetworkCredential(smtpUser, smtpPass);
+                client.EnableSsl = true;
+
+                var mailMessage = new MailMessage(senderEmail, recipientEmail)
+                {
+                    Subject = "Reset lozinke",
+                    Body = emailBody,
+                    IsBodyHtml = true
+                };
+
+                await client.SendMailAsync(mailMessage);
+            }
+        }
+
     }
 }

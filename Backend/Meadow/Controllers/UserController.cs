@@ -178,18 +178,37 @@ namespace Meadow.Controllers
                 message = "JWT je validan (ili je uspešno refresovan).",
             });
         }
-        [HttpGet("generate-hash/{password}")]
-        public IActionResult GenerateHash(string password)
-        {
-            var hash = BCrypt.Net.BCrypt.HashPassword(password);
-            var verify = BCrypt.Net.BCrypt.Verify(password, hash);
+        //[HttpGet("generate-hash/{password}")]
+        //public IActionResult GenerateHash(string password)
+        //{
+        //    var hash = BCrypt.Net.BCrypt.HashPassword(password);
+        //    var verify = BCrypt.Net.BCrypt.Verify(password, hash);
 
-            return Ok(new
-            {
-                password = password,
-                hash = hash,
-                verifyWorks = verify
-            });
+        //    return Ok(new
+        //    {
+        //        password = password,
+        //        hash = hash,
+        //        verifyWorks = verify
+        //    });
+        //}
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDto dto)
+        {
+            var result = await _userService.ForgotPasswordAsync(dto.Email);
+            return Ok(new { message = result.Message });
         }
+
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto dto)
+        {
+            var decodedToken = Uri.UnescapeDataString(dto.Token);
+            var result = await _userService.ResetPasswordAsync(decodedToken, dto.NewPassword);
+
+            if (!result.Success)
+                return BadRequest(new { message = result.Message });
+
+            return Ok(new { message = result.Message });
+        }
+
     }
 }

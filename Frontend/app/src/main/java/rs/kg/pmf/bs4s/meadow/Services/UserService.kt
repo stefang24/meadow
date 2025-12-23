@@ -15,6 +15,9 @@ import rs.kg.pmf.bs4s.meadow.models.LoginResponseDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
+import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.models.ForgotPasswordRequestDto
+import rs.kg.pmf.bs4s.meadow.userService
 
 interface UserService {
     @GET("api/user/{userId}")
@@ -42,4 +45,9 @@ interface UserService {
 
     @GET("api/user/test")
     suspend fun testJwt(): retrofit2.Response<Unit>
+
+    @POST("api/user/forgot-password")
+    suspend fun forgotPassword(
+        @Body request: ForgotPasswordRequestDto
+    ): Response<Unit>
 }

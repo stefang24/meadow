@@ -19,5 +19,8 @@ public class User
     public DateTime? VerificationTokenExpires { get; set; }
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpires { get; set; }
-    public DateTime? RefreshTokenCreated { get; set; } 
+    public DateTime? RefreshTokenCreated { get; set; }
+    public string? PasswordResetToken { get; set; }
+    public DateTime? PasswordResetTokenExpires { get; set; }
+
 }

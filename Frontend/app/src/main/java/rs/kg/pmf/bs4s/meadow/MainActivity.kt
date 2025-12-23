@@ -41,7 +41,7 @@ import rs.kg.pmf.bs4s.meadow.pages.*
 import androidx.compose.ui.Modifier
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
-const val BASE_URL = "http://192.168.0.8:5051/"
+const val BASE_URL = "http://192.168.0.150:5051/"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
