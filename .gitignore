@@ -6,3 +6,11 @@
 **/obj/
 **/.vs/
 .vscode/
+
+# Database credentials
+database-scripts/.env
+.env
+
+# Keep the example
+!database-scripts/.env.example
+!.env.example
