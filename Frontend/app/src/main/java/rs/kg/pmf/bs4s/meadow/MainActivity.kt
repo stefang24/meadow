@@ -27,7 +27,7 @@ import rs.kg.pmf.bs4s.meadow.Services.LookupApi
 import rs.kg.pmf.bs4s.meadow.Services.SearchService
 import rs.kg.pmf.bs4s.meadow.Services.UserSearchApi
 import rs.kg.pmf.bs4s.meadow.config.Routes
-import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModelFactory
+//import rs.kg.pmf.bs4s.meadow.Views.ProfileViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
@@ -43,7 +43,9 @@ import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.pages.*
 import androidx.compose.ui.Modifier
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import MainScreen
 
+//const val BASE_URL = "http://10.0.2.2:5000/" Za Docker kada se koristi Emulator
 const val BASE_URL = "http://192.168.0.26:5051/"
 
 val retrofit: Retrofit = Retrofit.Builder()
