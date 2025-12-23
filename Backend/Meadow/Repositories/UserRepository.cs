@@ -196,6 +196,9 @@ namespace Meadow.Repositories
             var users = await paginatedQuery.ToListAsync();
 
             return new Tuple<List<User>, int>(users, totalCount);
+        public async Task<User?> GetUserByPasswordResetTokenAsync(string token)
+        {
+            return await _context.Users.FirstOrDefaultAsync(u => u.PasswordResetToken == token);
         }
     }
 }

@@ -17,7 +17,9 @@ import rs.kg.pmf.bs4s.meadow.models.UserProfileDto
 import rs.kg.pmf.bs4s.meadow.models.UserRegistration
 import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
-import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
+import rs.kg.pmf.bs4s.meadow.models.LoginResponseDto
+import retrofit2.Response
+
 
 interface ApiService {
     @GET("api/user/{userId}")
@@ -55,11 +57,6 @@ interface ApiService {
     suspend fun changePassword(
     @Body dto: ChangePasswordDto
     ): String
-
-    @POST("api/user/login")
-    suspend fun login(
-        @Body dto: LoginRequestDto
-    ): retrofit2.Response<TokenResponseDto>
 
 
     @GET("api/user/all-interests")

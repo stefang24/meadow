@@ -11,9 +11,13 @@ import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
+import rs.kg.pmf.bs4s.meadow.models.LoginResponseDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
+import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.models.ForgotPasswordRequestDto
+import rs.kg.pmf.bs4s.meadow.userService
 
 interface UserService {
     @GET("api/user/{userId}")
@@ -37,8 +41,13 @@ interface UserService {
     @POST("api/user/login")
     suspend fun login(
         @Body request: LoginRequestDto
-    ): Response<UserResponseDto>
+    ): Response<LoginResponseDto>
 
     @GET("api/user/test")
     suspend fun testJwt(): retrofit2.Response<Unit>
+
+    @POST("api/user/forgot-password")
+    suspend fun forgotPassword(
+        @Body request: ForgotPasswordRequestDto
+    ): Response<Unit>
 }

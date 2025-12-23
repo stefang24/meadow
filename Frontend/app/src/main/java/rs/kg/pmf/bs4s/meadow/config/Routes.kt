@@ -10,4 +10,6 @@ object Routes {
     var Search = "SearchScreen"
 
     var AcademicDetails="AcademicDetails"
+
+    const val ForgotPassword = "forgot_password"
 }
