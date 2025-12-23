@@ -159,7 +159,7 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                var verifyUrl = $"http://192.168.0.8:5051/api/user/verify?token={encodedToken}";
+                var verifyUrl = $"http://192.168.0.150:5051/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,
@@ -241,6 +241,52 @@ namespace Meadow.Services
 
             return (true, "OK", newJwt, newRefresh);
         }
+        public async Task<(bool Success, string Message)> ForgotPasswordAsync(string email)
+        {
+            const string okMsg = "Ako nalog postoji, email sa uputstvom je poslat.";
+
+            if (string.IsNullOrWhiteSpace(email))
+                return (true, okMsg);
+
+            var user = await _repository.GetUserByEmailAsync(email);
+            if (user == null)
+                return (true, okMsg);
+
+            user.PasswordResetToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+            user.PasswordResetTokenExpires = DateTime.UtcNow.AddHours(1);
+
+            await _repository.UpdateUserAsync(user);
+
+            var encodedToken = Uri.EscapeDataString(user.PasswordResetToken);
+
+            var resetUrl = $"http://192.168.0.150:5051/reset-password?token={encodedToken}";
+
+
+            await _emailService.SendPasswordResetEmail(user.Email, resetUrl);
+
+            return (true, okMsg);
+        }
+
+        public async Task<(bool Success, string Message)> ResetPasswordAsync(string token, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(newPassword))
+                return (false, "Neispravan zahtev.");
+
+            var user = await _repository.GetUserByPasswordResetTokenAsync(token);
+            if (user == null)
+                return (false, "Token je neispravan.");
+
+            if (user.PasswordResetTokenExpires == null || user.PasswordResetTokenExpires < DateTime.UtcNow)
+                return (false, "Token je istekao.");
+
+            user.Password = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            user.PasswordResetToken = null;
+            user.PasswordResetTokenExpires = null;
+
+            await _repository.UpdateUserAsync(user);
+
+            return (true, "Šifra je uspešno promenjena.");
+        }
 
         private string GenerateJwtToken(User user, JwtSettings jwtSettings)
         {
@@ -302,6 +348,8 @@ namespace Meadow.Services
 
             return (true, "OK", jwtToken, refreshToken);
         }
+     
+
 
         public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto) 
         {

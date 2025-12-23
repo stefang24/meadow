@@ -25,4 +25,7 @@ public class User
     public ICollection<ChatParticipant> ChatParticipants { get; set; }
     public ICollection<Message> Messages { get; set; }
     public ICollection<UserConnection> Connections { get; set; }
+    public string? PasswordResetToken { get; set; }
+    public DateTime? PasswordResetTokenExpires { get; set; }
+
 }
