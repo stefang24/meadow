@@ -1,9 +1,11 @@
-﻿using Meadow.Context;
+﻿using Meadow.Common.Helpers.JsonHelper;
+using Meadow.Context;
 using Meadow.Models.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Concurrent;
+using System.Text.Json;
 
 namespace Meadow.Hubs
 {
@@ -113,7 +115,7 @@ namespace Meadow.Hubs
 
             await base.OnDisconnectedAsync(exception);
         }
-        public async Task SendPrivateMessage(int recipientUserId, string messageContent)
+        public async Task SendPrivateMessage(long recipientUserId, string messageContent)
         {
             var senderId = GetUserId();
 
@@ -150,12 +152,14 @@ namespace Meadow.Hubs
                 messageType = message.MessageType
             };
 
-            await SendToUserAllDevices(senderId, "ReceiveMessage", messageDto);
+            var jsonMessage = JsonHelper.Serialize(messageDto);
 
-            await SendToUserAllDevices(recipientUserId, "ReceiveMessage", messageDto);
+            await SendToUserAllDevices(senderId, "ReceiveMessage", jsonMessage);
+
+            await SendToUserAllDevices(recipientUserId, "ReceiveMessage", jsonMessage);
         }
 
-        public async Task SendGroupMessage(int chatId, string messageContent)
+        public async Task SendGroupMessage(long chatId, string messageContent)
         {
             var senderId = GetUserId();
 
@@ -258,11 +262,11 @@ namespace Meadow.Hubs
             {
                 await AddUserToGroup(userId, chat.ChatId);
 
-                await SendToUserAllDevices(userId, "GroupCreated", new { chatId = chat.ChatId, chatName = groupName });
+                await SendToUserAllDevices(userId, "GroupCreated", JsonHelper.Serialize(new { chatId = chat.ChatId, chatName = groupName }));
             }
         }
 
-        public async Task AddParticipantsToGroup(int chatId, List<int> userIds)
+        public async Task AddParticipantsToGroup(long chatId, List<long> userIds)
         {
             var requesterId = GetUserId();
 
@@ -304,13 +308,13 @@ namespace Meadow.Hubs
                 await AddUserToGroup(userId, chatId);
 
                 var chat = await _context.Chats.FindAsync(chatId);
-                await SendToUserAllDevices(userId, "AddedToGroup", new { chatId, chatName = chat.ChatName });
+                await SendToUserAllDevices(userId, "AddedToGroup", JsonHelper.Serialize(new { chatId, chatName = chat.ChatName }));
             }
 
-            await Clients.Group($"Chat_{chatId}").SendAsync("ParticipantsAdded", new { chatId, userIds });
+            await Clients.Group($"Chat_{chatId}").SendAsync("ParticipantsAdded", JsonHelper.Serialize(new { chatId, userIds }));
         }
 
-        public async Task LeaveGroup(int chatId)
+        public async Task LeaveGroup(long chatId)
         {
             var userId = GetUserId();
 
@@ -324,31 +328,31 @@ namespace Meadow.Hubs
 
                 await RemoveUserFromGroup(userId, chatId);
 
-                await Clients.Group($"Chat_{chatId}").SendAsync("ParticipantLeft", new { chatId, userId });
+                await Clients.Group($"Chat_{chatId}").SendAsync("ParticipantLeft", JsonHelper.Serialize(new { chatId, userId }));
             }
         }
 
-        public async Task UserTyping(int chatId)
+        public async Task UserTyping(long chatId)
         {
             var userId = GetUserId();
             var user = await _context.Users.FindAsync(userId);
 
-            await Clients.OthersInGroup($"Chat_{chatId}").SendAsync("UserTyping", new
+            await Clients.OthersInGroup($"Chat_{chatId}").SendAsync("UserTyping", JsonHelper.Serialize(new
             {
                 chatId,
                 userId,
                 userName = user?.FirstName  + " " + user?.LastName
-            });
+            }));
         }
 
-        public async Task UserStoppedTyping(int chatId)
+        public async Task UserStoppedTyping(long chatId)
         {
             var userId = GetUserId();
 
-            await Clients.OthersInGroup($"Chat_{chatId}").SendAsync("UserStoppedTyping", new { chatId, userId });
+            await Clients.OthersInGroup($"Chat_{chatId}").SendAsync("UserStoppedTyping", JsonHelper.Serialize(new { chatId, userId }));
         }
 
-        public async Task MarkMessageAsRead(int messageId)
+        public async Task MarkMessageAsRead(long messageId)
         {
             var userId = GetUserId();
 
@@ -369,13 +373,13 @@ namespace Meadow.Hubs
                 var message = await _context.Messages.FindAsync(messageId);
                 if (message != null)
                 {
-                    await SendToUserAllDevices(message.SenderId, "MessageRead", new
+                    await SendToUserAllDevices(message.SenderId, "MessageRead", JsonHelper.Serialize( new
                     {
                         messageId,
                         chatId = message.ChatId,
                         userId,
                         readAt = receipt.ReadAt
-                    });
+                    }));
 
                     var participant = await _context.ChatParticipants
                         .FirstOrDefaultAsync(cp => cp.ChatId == message.ChatId && cp.UserId == userId);
@@ -419,7 +423,7 @@ namespace Meadow.Hubs
             }
         }
 
-        private async Task RemoveUserFromGroup(long userId, int chatId)
+        private async Task RemoveUserFromGroup(long userId, long chatId)
         {
             if (_userConnections.TryGetValue(userId, out var connections))
             {
@@ -491,7 +495,7 @@ namespace Meadow.Hubs
 
             foreach (var contactUserId in contactUserIds)
             {
-                await SendToUserAllDevices(contactUserId, "UserOnline", new { userId });
+                await SendToUserAllDevices(contactUserId, "UserOnline", JsonHelper.Serialize( new { userId }));
             }
         }
 
@@ -511,11 +515,11 @@ namespace Meadow.Hubs
 
             foreach (var contactUserId in contactUserIds)
             {
-                await SendToUserAllDevices(contactUserId, "UserOffline", new
+                await SendToUserAllDevices(contactUserId, "UserOffline", JsonHelper.Serialize(new
                 {
                     userId,
                     lastSeenAt = user?.LastSeenAt
-                });
+                }));
             }
         }
 

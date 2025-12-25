@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +19,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.Services.ChatItemResponse
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import rs.kg.pmf.bs4s.meadow.repository.ChatRepository
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -43,12 +44,26 @@ fun ChatListScreen(
     navController: NavController,
     chatManager: ChatManager
 ) {
-    var chats by remember { mutableStateOf<List<ChatItem>>(emptyList()) }
+    var chats by remember { mutableStateOf<List<ChatItemResponse>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+
+    val repository = remember {
+        ChatRepository(RetrofitClient.chatService)
+    }
 
     LaunchedEffect(Unit) {
-        // chats = apiService.getUserChats()
-        isLoading = false
+        isLoading = true
+
+        val result = repository.getUserChats()
+        result.onSuccess { fetchedChats ->
+            chats = fetchedChats
+            isLoading = false
+        }.onFailure { error ->
+            errorMessage = error.message ?: "Neuspešno učitavanje četova :("
+            isLoading = false
+        }
     }
 
     LaunchedEffect(chatManager) {
@@ -63,6 +78,16 @@ fun ChatListScreen(
                 } else {
                     chat
                 }
+            }.sortedByDescending { it.lastMessageTime }
+        }
+
+        chatManager.setOnMessageRead { messageId, userId, readAt ->
+            chats = chats.map { chat ->
+                if (chat.unreadCount > 0) {
+                    chat.copy(unreadCount = maxOf(0, chat.unreadCount - 1))
+                } else {
+                    chat
+                }
             }
         }
     }
@@ -70,7 +95,7 @@ fun ChatListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Chats") },
+                title = { Text("Četovi") },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = Color.White
@@ -100,7 +125,14 @@ fun ChatListScreen(
                             ChatListItem(
                                 chat = chat,
                                 onClick = {
-                                    navController.navigate("chat/${chat.chatId}")
+                                    chats = chats.map {
+                                        if (it.chatId == chat.chatId) {
+                                            it.copy(unreadCount = 0)
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                    navController.navigate("chat/${chat.chatId}?chatName=${chat.chatName ?: "Chat"}&chatType=${chat.chatType}&recipientUserId=${chat.recipientUserId}&chatImage=${chat.chatImageUrl}")
                                 }
                             )
                             Divider()
@@ -114,7 +146,7 @@ fun ChatListScreen(
 
 @Composable
 fun ChatListItem(
-    chat: ChatItem,
+    chat: ChatItemResponse,
     onClick: () -> Unit
 ) {
     Row(
@@ -127,7 +159,7 @@ fun ChatListItem(
         // Avatar with online indicator
         Box {
             AsyncImage(
-                model = chat.imageUrl ?: "https://via.placeholder.com/150",
+                model = BASE_IMAGE_URL +  chat.chatImageUrl,
                 contentDescription = "Chat Avatar",
                 modifier = Modifier
                     .size(56.dp)
@@ -158,7 +190,7 @@ fun ChatListItem(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = chat.name,
+                    text = chat.chatName!!,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     maxLines = 1,
@@ -181,7 +213,7 @@ fun ChatListItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = chat.lastMessage ?: "No messages yet",
+                    text = chat.lastMessage ?: "Nema poruka",
                     fontSize = 14.sp,
                     color = Color.Gray,
                     maxLines = 2,
@@ -218,7 +250,7 @@ fun EmptyChatsView(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "No chats yet",
+            text = "Nema četova",
             fontSize = 18.sp,
             color = Color.Gray
         )
@@ -246,7 +278,7 @@ private fun formatTime(timestamp: String?): String {
             // Yesterday
             now.get(Calendar.DAY_OF_YEAR) - 1 == messageTime.get(Calendar.DAY_OF_YEAR) &&
                     now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
-                "Yesterday"
+                "Juče"
             }
             // This week
             now.get(Calendar.WEEK_OF_YEAR) == messageTime.get(Calendar.WEEK_OF_YEAR) &&

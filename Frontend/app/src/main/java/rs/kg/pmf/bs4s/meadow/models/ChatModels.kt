@@ -44,23 +44,3 @@ data class UserItem(
     val fullName: String
         get() = "$firstName $lastName"
 }
-
-
-data class ChatsResponse(
-    val chats: List<ChatItem>
-)
-
-data class MessagesResponse(
-    val messages: List<MessageItem>,
-    val totalCount: Int
-)
-
-data class ChatDetailsResponse(
-    val chatId: Long,
-    val chatType: String,
-    val chatName: String?,
-    val chatImageUrl: String?,
-    val participants: List<UserItem>,
-    val createdAt: String,
-    val lastMessageAt: String?
-)

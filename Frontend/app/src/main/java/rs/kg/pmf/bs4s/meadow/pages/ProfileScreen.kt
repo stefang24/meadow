@@ -54,10 +54,11 @@ import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import kotlin.math.log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
+import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 
 
-const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

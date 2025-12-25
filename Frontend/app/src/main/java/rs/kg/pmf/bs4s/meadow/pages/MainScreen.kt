@@ -105,7 +105,7 @@ fun MainScreen() {
             }
 
             composable(
-                route = "chat/{chatId}?chatName={chatName}&chatType={chatType}&recipientUserId={recipientUserId}",
+                route = "chat/{chatId}?chatName={chatName}&chatType={chatType}&recipientUserId={recipientUserId}&chatImage={chatImage}",
                 arguments = listOf(
                     navArgument("chatId") { type = NavType.LongType },
                     navArgument("chatName") {
@@ -119,6 +119,10 @@ fun MainScreen() {
                     navArgument("recipientUserId") {
                         type = NavType.LongType
                         defaultValue = 0L
+                    },
+                    navArgument("chatImage") {
+                        type = NavType.StringType
+                        defaultValue = ""
                     }
                 )
             ) { backStackEntry ->
@@ -126,7 +130,7 @@ fun MainScreen() {
                 val chatName = backStackEntry.arguments?.getString("chatName") ?: ""
                 val chatType = backStackEntry.arguments?.getString("chatType") ?: "Private"
                 val recipientUserId = backStackEntry.arguments?.getLong("recipientUserId") ?: 0L
-
+                val chatImage = backStackEntry.arguments?.getString("chatImage") ?: ""
                 val currentUserId = prefsManager.getUserId()
 
                 ChatScreen(
@@ -136,7 +140,8 @@ fun MainScreen() {
                     chatType = chatType,
                     recipientUserId = recipientUserId,
                     chatManager = chatManager,
-                    currentUserId = currentUserId
+                    currentUserId = currentUserId,
+                    chatImage = chatImage
                 )
             }
         }

@@ -24,10 +24,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
 import rs.kg.pmf.bs4s.meadow.manager.ChatMessage
+import rs.kg.pmf.bs4s.meadow.repository.ChatRepository
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -53,23 +57,62 @@ fun ChatScreen(
     chatType: String,
     recipientUserId: Long,
     chatManager: ChatManager,
-    currentUserId: Long
+    currentUserId: Long,
+    chatImage: String
 ) {
     var messages by remember { mutableStateOf<List<MessageItem>>(emptyList()) }
     var messageText by remember { mutableStateOf("") }
     var isTyping by remember { mutableStateOf(false) }
-    var typingUsers by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var typingUsers by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // Load messages
+    // Create repository
+    val repository = remember {
+        ChatRepository(RetrofitClient.chatService)
+    }
+
+    // Load messages from API
     LaunchedEffect(chatId) {
-        // TODO: Load messages from your API
-        // messages = apiService.getChatMessages(chatId)
-        isLoading = false
+        isLoading = true
+        errorMessage = null
+
+        val result = repository.getChatMessages(chatId)
+        result.onSuccess { response ->
+            // Convert API response to MessageItem
+            messages = response.messages.map { msg ->
+                MessageItem(
+                    messageId = msg.messageId,
+                    chatId = msg.chatId,
+                    senderId = msg.senderId,
+                    senderName = msg.senderName,
+                    senderImage = msg.senderImage,
+                    content = msg.content,
+                    sentAt = msg.sentAt,
+                    messageType = msg.messageType,
+                    isRead = msg.isRead,
+                    isSentByMe = msg.isSentByMe
+                )
+            }
+            isLoading = false
+
+            // Scroll to bottom after loading
+            if (messages.isNotEmpty()) {
+                listState.scrollToItem(messages.size - 1)
+            }
+
+            messages.filter { !it.isSentByMe && !it.isRead }.forEach { message ->
+                chatManager.markMessageAsRead(message.messageId)
+            }
+
+        }.onFailure { error ->
+            errorMessage = error.message ?: "Neuspešno učitavanje poruka"
+            isLoading = false
+        }
     }
 
     // Setup SignalR listeners
@@ -90,11 +133,14 @@ fun ChatScreen(
                 )
                 messages = messages + newMessage
 
-                // Mark as read
-                chatManager.markMessageAsRead(message.messageId)
+                // Mark as read if not sent by me
+                if (message.senderId != currentUserId) {
+                    chatManager.markMessageAsRead(message.messageId)
+                }
 
                 // Scroll to bottom
                 coroutineScope.launch {
+                    delay(100) // Small delay to ensure message is rendered
                     listState.animateScrollToItem(messages.size - 1)
                 }
             }
@@ -103,13 +149,13 @@ fun ChatScreen(
         // Typing indicators
         chatManager.setOnUserTyping { typingChatId, userId, userName ->
             if (typingChatId == chatId && userId != currentUserId) {
-                typingUsers = typingUsers + userName
+                typingUsers = typingUsers + (userId to userName)
             }
         }
 
         chatManager.setOnUserStoppedTyping { typingChatId, userId ->
             if (typingChatId == chatId) {
-                typingUsers = typingUsers.filter { it != userId.toString() }.toSet()
+                typingUsers = typingUsers - userId
             }
         }
 
@@ -123,18 +169,30 @@ fun ChatScreen(
         }
     }
 
-    // Handle typing indicator
+    var typingJob by remember { mutableStateOf<Job?>(null) }
+
     LaunchedEffect(messageText) {
-        if (messageText.isNotEmpty() && !isTyping) {
-            isTyping = true
-            chatManager.notifyTyping(chatId)
-        }
+        if (messageText.isNotEmpty()) {
+            if (!isTyping) {
+                isTyping = true
+                chatManager.notifyTyping(chatId)
+            }
 
-        delay(2000)
+            typingJob?.cancel()
 
-        if (isTyping) {
-            isTyping = false
-            chatManager.notifyStoppedTyping(chatId)
+            typingJob = coroutineScope.launch {
+                delay(2000)
+                if (isTyping) {
+                    isTyping = false
+                    chatManager.notifyStoppedTyping(chatId)
+                }
+            }
+        } else {
+            typingJob?.cancel()
+            if (isTyping) {
+                isTyping = false
+                chatManager.notifyStoppedTyping(chatId)
+            }
         }
     }
 
@@ -144,7 +202,7 @@ fun ChatScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(
-                            model = "https://via.placeholder.com/150",
+                            model = BASE_IMAGE_URL + chatImage,
                             contentDescription = "Chat Avatar",
                             modifier = Modifier
                                 .size(40.dp)
@@ -160,7 +218,7 @@ fun ChatScreen(
                             )
                             if (typingUsers.isNotEmpty()) {
                                 Text(
-                                    text = "${typingUsers.first()} is typing...",
+                                    text = "${typingUsers.values.first()} piše...",
                                     fontSize = 12.sp,
                                     color = Color.Gray
                                 )
@@ -195,25 +253,70 @@ fun ChatScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                } else if (messages.isEmpty()) {
-                    Text(
-                        text = "No messages yet\nSend the first message!",
-                        modifier = Modifier.align(Alignment.Center),
-                        color = Color.Gray
-                    )
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(8.dp)
-                    ) {
-                        items(messages) { message ->
-                            MessageBubble(message = message)
+                when {
+                    isLoading -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    errorMessage != null -> {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = errorMessage ?: "Nepoznata greška",
+                                color = Color.Red
+                            )
                             Spacer(modifier = Modifier.height(8.dp))
+                            Button(onClick = {
+                                coroutineScope.launch {
+                                    isLoading = true
+                                    errorMessage = null
+                                    val result = repository.getChatMessages(chatId)
+                                    result.onSuccess { response ->
+                                        messages = response.messages.map { msg ->
+                                            MessageItem(
+                                                messageId = msg.messageId,
+                                                chatId = msg.chatId,
+                                                senderId = msg.senderId,
+                                                senderName = msg.senderName,
+                                                senderImage = msg.senderImage,
+                                                content = msg.content,
+                                                sentAt = msg.sentAt,
+                                                messageType = msg.messageType,
+                                                isRead = msg.isRead,
+                                                isSentByMe = msg.isSentByMe
+                                            )
+                                        }
+                                        isLoading = false
+                                    }.onFailure { error ->
+                                        errorMessage = error.message
+                                        isLoading = false
+                                    }
+                                }
+                            }) {
+                                Text("Pokušaj ponovo")
+                            }
+                        }
+                    }
+                    messages.isEmpty() -> {
+                        Text(
+                            text = "Nema poruka\nPošalji poruku prvi!",
+                            modifier = Modifier.align(Alignment.Center),
+                            color = Color.Gray
+                        )
+                    }
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(8.dp)
+                        ) {
+                            items(messages) { message ->
+                                MessageBubble(message = message)
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
                         }
                     }
                 }
@@ -234,7 +337,7 @@ fun ChatScreen(
                         value = messageText,
                         onValueChange = { messageText = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Type a message...") },
+                        placeholder = { Text("Ukucaj poruku...") },
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color(0xFFF5F5F5),
                             unfocusedContainerColor = Color(0xFFF5F5F5),
@@ -249,15 +352,17 @@ fun ChatScreen(
                     IconButton(
                         onClick = {
                             if (messageText.isNotBlank()) {
-                                // Send message
+                                val sentMessage = messageText
+
+                                // Send via SignalR
                                 if (chatType == "Private") {
-                                    chatManager.sendPrivateMessage(recipientUserId, messageText)
+                                    chatManager.sendPrivateMessage(recipientUserId, sentMessage)
                                 } else {
-                                    chatManager.sendGroupMessage(chatId, messageText)
+                                    chatManager.sendGroupMessage(chatId, sentMessage)
                                 }
+
                                 messageText = ""
 
-                                // Stop typing
                                 if (isTyping) {
                                     chatManager.notifyStoppedTyping(chatId)
                                     isTyping = false
@@ -383,7 +488,7 @@ private fun formatMessageTime(timestamp: String): String {
             }
             now.get(Calendar.DAY_OF_YEAR) - 1 == messageTime.get(Calendar.DAY_OF_YEAR) &&
                     now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
-                "Yesterday " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+                "Juče " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
             }
             else -> {
                 SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(date)

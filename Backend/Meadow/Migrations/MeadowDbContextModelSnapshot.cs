@@ -140,24 +140,21 @@ namespace Meadow.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ChatId"));
 
                     b.Property<string>("ChatImageUrl")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("ChatName")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("ChatType")
-                        .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("CreatedAt")
+                    b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<long>("CreatedBy")
+                    b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint");
 
-                    b.Property<bool>("IsActive")
+                    b.Property<bool?>("IsActive")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime?>("LastMessageAt")
@@ -182,10 +179,10 @@ namespace Meadow.Migrations
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("IsMuted")
+                    b.Property<bool?>("IsMuted")
                         .HasColumnType("boolean");
 
-                    b.Property<DateTime>("JoinedAt")
+                    b.Property<DateTime?>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long?>("LastReadMessageId")
@@ -295,13 +292,12 @@ namespace Meadow.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("FileUrl")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("IsEdited")
+                    b.Property<bool?>("IsEdited")
                         .HasColumnType("boolean");
 
                     b.Property<string>("MessageContent")
@@ -309,7 +305,6 @@ namespace Meadow.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("MessageType")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<long?>("ReplyToMessageId")
@@ -318,7 +313,7 @@ namespace Meadow.Migrations
                     b.Property<long>("SenderId")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime>("SentAt")
+                    b.Property<DateTime?>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("MessageId");
@@ -343,7 +338,7 @@ namespace Meadow.Migrations
                     b.Property<long>("MessageId")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime>("ReadAt")
+                    b.Property<DateTime?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("UserId")
@@ -469,18 +464,16 @@ namespace Meadow.Migrations
                     b.Property<string>("ConnectionId")
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("ConnectedAt")
+                    b.Property<DateTime?>("ConnectedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DeviceId")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("DeviceType")
-                        .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("LastActivityAt")
+                    b.Property<DateTime?>("LastActivityAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("UserId")

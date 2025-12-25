@@ -23,24 +23,6 @@ data class ChatMessage(
     val messageType: String
 )
 
-data class Chat(
-    val chatId: Long,
-    val chatType: String,
-    val chatName: String?,
-    val chatImageUrl: String?,
-    val lastMessageAt: String?,
-    val unreadCount: Int = 0
-)
-
-data class ChatParticipant(
-    val userId: Long,
-    val username: String,
-    val displayName: String?,
-    val profilePictureUrl: String?,
-    val isOnline: Boolean,
-    val lastSeenAt: String?
-)
-
 class ChatManager(
     private val baseUrl: String,
     private val authTokenProvider: () -> String
@@ -248,7 +230,7 @@ class ChatManager(
     fun sendPrivateMessage(recipientUserId: Long, messageContent: String) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("SendPrivateMessage", recipientUserId.toInt(), messageContent)
+                hubConnection?.send("SendPrivateMessage", recipientUserId, messageContent)
                 Log.d("ChatManager", "Private message sent to user $recipientUserId")
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send private message", e)
@@ -262,7 +244,7 @@ class ChatManager(
     fun sendGroupMessage(chatId: Long, messageContent: String) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("SendGroupMessage", chatId.toInt(), messageContent)
+                hubConnection?.send("SendGroupMessage", chatId, messageContent)
                 Log.d("ChatManager", "Group message sent to chat $chatId")
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send group message", e)
@@ -276,7 +258,7 @@ class ChatManager(
     fun createGroupChat(groupName: String, participantUserIds: List<Long>) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val ids = participantUserIds.map { it.toInt() }
+                val ids = participantUserIds.map { it }
                 hubConnection?.send("CreateGroupChat", groupName, ids)
                 Log.d("ChatManager", "Group chat created: $groupName")
             } catch (e: Exception) {
@@ -291,7 +273,7 @@ class ChatManager(
     fun notifyTyping(chatId: Long) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("UserTyping", chatId.toInt())
+                hubConnection?.send("UserTyping", chatId)
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send typing notification", e)
             }
@@ -301,7 +283,7 @@ class ChatManager(
     fun notifyStoppedTyping(chatId: Long) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("UserStoppedTyping", chatId.toInt())
+                hubConnection?.send("UserStoppedTyping", chatId)
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to send stopped typing notification", e)
             }
@@ -311,7 +293,7 @@ class ChatManager(
     fun markMessageAsRead(messageId: Long) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                hubConnection?.send("MarkMessageAsRead", messageId.toInt())
+                hubConnection?.send("MarkMessageAsRead", messageId)
             } catch (e: Exception) {
                 Log.e("ChatManager", "Failed to mark message as read", e)
             }
