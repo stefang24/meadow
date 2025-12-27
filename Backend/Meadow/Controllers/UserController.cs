@@ -178,16 +178,8 @@ namespace Meadow.Controllers
 
         [Authorize]
         [HttpPost("academic-details")]
-        public async Task<IActionResult> SubmitAcademicDetails(
-            [FromForm] string firstName,
-            [FromForm] string lastName,
-            [FromForm] string city,
-            [FromForm] string gender,
-            [FromForm] string studyLevel,
-            [FromForm] long universityId,
-            [FromForm] long facultyId,
-            [FromForm] long programId,
-            [FromForm] IFormFile? image)
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> SubmitAcademicDetails([FromForm] UserAcademicDetailsRequestDto request)
         {
             try
             {
@@ -199,28 +191,28 @@ namespace Meadow.Controllers
                     return Unauthorized(new { message = "Nije moguće identifikovati korisnika." });
                 }
 
-                if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
+                if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName))
                 {
                     return BadRequest(new { message = "Ime i prezime su obavezni." });
                 }
 
-                if (string.IsNullOrWhiteSpace(city) || string.IsNullOrWhiteSpace(gender) || string.IsNullOrWhiteSpace(studyLevel))
+                if (string.IsNullOrWhiteSpace(request.City) || string.IsNullOrWhiteSpace(request.Gender) || string.IsNullOrWhiteSpace(request.StudyLevel))
                 {
                     return BadRequest(new { message = "Grad, pol i nivo studija su obavezni." });
                 }
 
-                if (image == null || image.Length == 0)
+                if (request.Image == null || request.Image.Length == 0)
                 {
                     return BadRequest(new { message = "Profilna slika je obavezna." });
                 }
 
-                if (image.Length > 10 * 1024 * 1024)
+                if (request.Image.Length > 10 * 1024 * 1024)
                 {
                     return BadRequest(new { message = "Slika ne sme biti veća od 10MB." });
                 }
 
                 var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
-                var fileExtension = Path.GetExtension(image.FileName).ToLowerInvariant();
+                var fileExtension = Path.GetExtension(request.Image.FileName).ToLowerInvariant();
                 if (!allowedExtensions.Contains(fileExtension))
                 {
                     return BadRequest(new { message = "Dozvoljen je samo JPG, PNG, GIF ili WEBP format." });
@@ -228,15 +220,15 @@ namespace Meadow.Controllers
 
                 var result = await _userService.SubmitAcademicDetailsAsync(
                     userId,
-                    firstName,
-                    lastName,
-                    city,
-                    gender,
-                    studyLevel,
-                    universityId,
-                    facultyId,
-                    programId,
-                    image
+                    request.FirstName,
+                    request.LastName,
+                    request.City,
+                    request.Gender,
+                    request.StudyLevel,
+                    request.UniversityId,
+                    request.FacultyId,
+                    request.ProgramId,
+                    request.Image
                 );
 
                 if (!result.Success)

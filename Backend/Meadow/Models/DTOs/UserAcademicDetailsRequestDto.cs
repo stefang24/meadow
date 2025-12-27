@@ -1,5 +1,4 @@
-﻿
-using Meadow.Models.Entities;
+﻿using Meadow.Models.Entities;
 using System.Numerics;
 
 namespace Meadow.Models.DTOs
@@ -14,8 +13,9 @@ namespace Meadow.Models.DTOs
         public string StudyLevel { get; set; }
 
         public long UniversityId { get; set; }
-        public long FacultyId{ get; set; }
+        public long FacultyId { get; set; }
         public long ProgramId { get; set; }
 
+        public IFormFile? Image { get; set; }
     }
 }
