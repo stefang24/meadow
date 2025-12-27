@@ -207,7 +207,7 @@ namespace Meadow.Hubs
                 messageType = message.MessageType
             };
 
-            await Clients.Group($"Chat_{chatId}").SendAsync("ReceiveMessage", messageDto);
+            await Clients.Group($"Chat_{chatId}").SendAsync("ReceiveMessage", JsonHelper.Serialize(messageDto));
         }
 
         public async Task CreateGroupChat(string groupName, List<long> participantUserIds)
