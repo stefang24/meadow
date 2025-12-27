@@ -37,6 +37,7 @@ import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
 import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.ui.components.SearchableDropdown
 import rs.kg.pmf.bs4s.meadow.ui.components.SimpleDropdown
 
@@ -261,8 +262,9 @@ fun AcademicDetailsScreen(
             onClick = {
                 viewModel.submitAcademicDetails(
                     onSuccess = {
-                        // TODO: Navigate to next screen
-                        // navController.navigate("home")
+                        navController.navigate(Routes.Home) {
+                            popUpTo(Routes.Login) { inclusive = true }
+                        }
                     }
                 )
             },
@@ -314,7 +316,6 @@ fun AcademicDetailsScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // Debug buttons (optional - remove in production)
         if (false) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -1,6 +1,7 @@
 package rs.kg.pmf.bs4s.meadow
 
 import ApiService
+import HomeScreen
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -144,6 +145,9 @@ class MainActivity : ComponentActivity() {
 
                 composable(Routes.AcademicDetails) {
                     AcademicDetailsScreen(navController, academicViewModel)
+                }
+                composable(Routes.Home) {
+                    HomeScreen()
                 }
             }
         }
