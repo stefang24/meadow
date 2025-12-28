@@ -9,4 +9,6 @@ object Routes {
     var Verification="Verification"
 
     var AcademicDetails="AcademicDetails"
+
+    var Map="MapScreen"
 }

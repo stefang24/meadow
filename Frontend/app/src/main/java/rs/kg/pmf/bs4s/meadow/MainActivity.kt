@@ -144,7 +144,9 @@ class MainActivity : ComponentActivity() {
                             navController.navigate(Routes.Interests)
                         })
                     }
-
+                    composable(Routes.Map){
+                        MapScreen(navController)
+                    }
                     composable(Routes.Verification) {
                         val token = tokenToExchangeState.value
 

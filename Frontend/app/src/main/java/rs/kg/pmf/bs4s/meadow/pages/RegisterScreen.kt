@@ -204,9 +204,9 @@ fun RegistrationScreen(
             }
         )
         Button(onClick = {
-            navController.navigate(Routes.AcademicDetails)
+            navController.navigate(Routes.Map)
         }) {
-            Text("idi na Home")
+            Text("idi na mapu")
         }
     }
 }

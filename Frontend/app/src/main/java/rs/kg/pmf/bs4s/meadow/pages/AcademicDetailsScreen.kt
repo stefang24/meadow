@@ -68,9 +68,23 @@ fun AcademicDetailsScreen(
     val selectedImageUri by viewModel.selectedImageUri
 
     val cities = listOf("Beograd", "Novi Sad", "Kragujevac", "Niš", "Subotica")
-    val studyLevels = listOf("Osnovne", "Master", "Doktorske")
-    val studyYears = listOf("1", "2", "3", "4")
-    val genders = listOf("Muški", "Ženski")
+    val studyLevels = listOf("OAS1–OAS6", "MAS1–MAS2", "DAS1–DAS3")
+    val genders = listOf("Muški", "Ženski", "Ne želim da navedem")
+
+    val studyYears = remember(viewModel.selectedLevel.value) {
+        when (viewModel.selectedLevel.value) {
+            "OAS1–OAS6" -> listOf("1", "2", "3", "4", "5", "6")
+            "MAS1–MAS2" -> listOf("1", "2")
+            "DAS1–DAS3" -> listOf("1", "2", "3")
+            else -> emptyList()
+        }
+    }
+
+    LaunchedEffect(viewModel.selectedLevel.value) {
+        if (viewModel.selectedYear.value != null && !studyYears.contains(viewModel.selectedYear.value)) {
+            viewModel.selectedYear.value = null
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -228,7 +242,7 @@ fun AcademicDetailsScreen(
 
         SimpleDropdown(
             label = "Godina studija *",
-            placeholder = "Odaberite godinu",
+            placeholder = viewModel.selectedLevel.value?.let { "Odaberite godinu" } ?: "Prvo odaberite nivo",
             items = studyYears,
             selectedItem = viewModel.selectedYear.value,
             itemLabel = { it },
