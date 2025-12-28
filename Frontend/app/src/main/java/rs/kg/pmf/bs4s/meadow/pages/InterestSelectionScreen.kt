@@ -23,6 +23,7 @@ import rs.kg.pmf.bs4s.meadow.ui.theme.Yellow
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InterestSelectionScreen(
+    id : Long,
     onBack: () -> Unit
 ) {
     val factory = remember {
@@ -30,6 +31,7 @@ fun InterestSelectionScreen(
     }
     val viewModel: InterestsViewModel = viewModel(factory = factory)
 
+    viewModel.getAllInterests(id)
     val allInterests by viewModel.allInterests.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
@@ -49,7 +51,7 @@ fun InterestSelectionScreen(
                 .fillMaxWidth()
                 .padding(16.dp)) {
                 Button(
-                    onClick = { viewModel.saveInterests()
+                    onClick = { viewModel.saveInterests(id)
                               onBack()},
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Yellow,

@@ -6,6 +6,7 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.BASE_URL
+import rs.kg.pmf.bs4s.meadow.Services.ChatApiService
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
@@ -17,6 +18,7 @@ object RetrofitClient {
     private lateinit var prefs: SharedPreferencesManager
     private lateinit var userServiceImpl: UserService
     private lateinit var authUserServiceImpl: UserService
+    private lateinit var chatApiService : ChatApiService
 
     @Synchronized
     fun init(context: Context) {
@@ -53,6 +55,8 @@ object RetrofitClient {
 
         userServiceImpl = mainRetrofit.create(UserService::class.java)
         Log.d(TAG, "RetrofitClient inicijalizovan sa UserService-om")
+
+        chatApiService = mainRetrofit.create(ChatApiService::class.java)
     }
 
     /**
@@ -61,6 +65,10 @@ object RetrofitClient {
      */
     val service: UserService
         get() = if (::userServiceImpl.isInitialized) userServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    val chatService: ChatApiService
+        get() = if (::chatApiService.isInitialized) chatApiService
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
     /**

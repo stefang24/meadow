@@ -22,7 +22,7 @@ import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 interface ApiService {
     @GET("api/user/{userId}")
     suspend fun getUserById(
-        @Path("userId") userId: Int
+        @Path("userId") userId: Long
     ): UserProfileDto
 
     @POST("api/user/update-profile")

@@ -1,6 +1,7 @@
 package rs.kg.pmf.bs4s.meadow
 
 import ApiService
+import MainScreen
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -36,17 +37,27 @@ import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
 import rs.kg.pmf.bs4s.meadow.pages.Verification
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
-import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.pages.*
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import MainScreen
 
 //const val BASE_URL = "http://10.0.2.2:5000/" Za Docker kada se koristi Emulator
-const val BASE_URL = "http://192.168.0.26:5051/"
+
+import rs.kg.pmf.bs4s.meadow.Services.UserService
+import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
+import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+
+
+//const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10035/"
+//const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10035"
+
+const val BASE_URL = "http://10.0.2.2:5051/"
+const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -117,18 +128,18 @@ class MainActivity : ComponentActivity() {
             }
 
             NavHost(navController = navController, startDestination = startDestination) {
+                composable(Routes.Home) {
+                    MainScreen(searchViewModelFactory = searchViewModelFactory)
+                }
+
                 composable(Routes.Registration) {
                     RegistrationScreen(navController, registrationViewModel)
                 }
 
                 composable(Routes.Login) {
-                    Login(navController)
-                }
-
-                composable(Routes.Profil) {
-                    ProfileScreen(navController, onInterestsClick = {
-                        navController.navigate(Routes.Interests)
-                    })
+                    val loginFactory = LoginViewModelFactory(prefsManager)
+                    val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
+                    Login(navController = navController, viewModel = loginViewModel)
                 }
                 composable(Routes.Home){
                     MainScreen(searchViewModelFactory = searchViewModelFactory)

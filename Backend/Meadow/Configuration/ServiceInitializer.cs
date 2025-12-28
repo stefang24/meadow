@@ -27,6 +27,8 @@ namespace Meadow.Configuration
             services.AddScoped<IMLService, MLService>();
 
             services.AddTransient<IEmailService, EmailService>();
+
+            services.AddSignalR();
             return services;
         }
     }

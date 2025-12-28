@@ -57,16 +57,15 @@ class ApiViewModel(
 
     init {
         this.apiService = rs.kg.pmf.bs4s.meadow.apiService;
-        fetchUserProfile()
         getAllDetails()
     }
 
-    fun fetchUserProfile() {
+    fun fetchUserProfile(id: Long) {
         viewModelScope.launch {
             _isLoading.value = true
 
             try {
-                val user = apiService.getUserById(userId = TEST_USER_ID)
+                val user = apiService.getUserById(userId = id)
                 _userProfile.value = user
             } catch (e: Exception) {
                 Log.e("ProfileError", "Mrežna/API greška pri dohvatanju usera: ${e.message}", e)
@@ -85,7 +84,7 @@ class ApiViewModel(
 
             }
             finally {
-                fetchUserProfile()
+                fetchUserProfile(userProfileDto.id)
             }
         }
     }
@@ -122,7 +121,7 @@ class ApiViewModel(
                     val updatedUserDto = userProfile.value?.copy(picture = newPath)
                     if (updatedUserDto != null) {
                         apiService.updateProfile(updatedUserDto)
-                        fetchUserProfile()
+                        fetchUserProfile(updatedUserDto.id)
                     }
                 }
 
