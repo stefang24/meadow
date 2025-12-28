@@ -23,4 +23,5 @@ object Routes {
         return "chat/$chatId?chatName=$chatName&chatType=$chatType&recipientUserId=$recipientUserId"
     }
     const val ForgotPassword = "forgot_password"
+    const val ResetPassword = "reset_password"
 }

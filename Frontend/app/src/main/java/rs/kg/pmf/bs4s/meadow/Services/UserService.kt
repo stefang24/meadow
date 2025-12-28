@@ -22,6 +22,7 @@ import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.models.ForgotPasswordRequestDto
+import rs.kg.pmf.bs4s.meadow.models.ResetPasswordRequestDto
 import rs.kg.pmf.bs4s.meadow.userService
 
 interface UserService {
@@ -68,4 +69,7 @@ interface UserService {
     suspend fun forgotPassword(
         @Body request: ForgotPasswordRequestDto
     ): Response<Unit>
+
+    @POST("api/user/reset-password") // Proveri da li je ovo tvoja putanja na Backend-u
+    suspend fun resetPassword(@Body body: ResetPasswordRequestDto): retrofit2.Response<Unit>
 }
