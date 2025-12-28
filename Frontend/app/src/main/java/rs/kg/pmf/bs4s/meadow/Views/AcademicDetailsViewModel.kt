@@ -74,7 +74,6 @@ class AcademicDetailsViewModel(
     val selectedYear = mutableStateOf<String?>(null)
     val selectedGender = mutableStateOf<String?>(null)
 
-    // Image handling
     val selectedImageUri = mutableStateOf<Uri?>(null)
 
     init {
@@ -83,7 +82,6 @@ class AcademicDetailsViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        // Očisti privremene fajlove pri uništenju ViewModela
         ImageUtils.clearTempFiles(context)
     }
 
@@ -202,7 +200,6 @@ class AcademicDetailsViewModel(
 
     fun selectImage(uri: Uri?) {
         if (uri != null) {
-            // Validacija slike
             if (!ImageUtils.isValidImage(context, uri, maxSizeMB = 10)) {
                 _error.value = "Slika je prevelika. Maksimalna veličina je 10MB."
                 return
@@ -219,7 +216,6 @@ class AcademicDetailsViewModel(
             _uploadProgress.value = 0f
 
             try {
-                // Validation
                 when {
                     firstName.value.isBlank() -> {
                         _error.value = "Molimo unesite ime."
@@ -263,9 +259,6 @@ class AcademicDetailsViewModel(
                     }
                 }
 
-                // ============================================
-                // 📊 LOGGING - PRIKAZ PODATAKA PRE SLANJA
-                // ============================================
                 Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
                 Log.d("DTO_SUBMIT", "📤 PODACI KOJI SE ŠALJU NA BACKEND:")
                 Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
@@ -287,7 +280,6 @@ class AcademicDetailsViewModel(
                 Log.d("DTO_SUBMIT", "  └─ Study Year: ${selectedYear.value}")
                 Log.d("DTO_SUBMIT", "")
 
-                // Provera slike pre kompresije
                 selectedImageUri.value?.let { uri ->
                     try {
                         val inputStream = context.contentResolver.openInputStream(uri)
@@ -308,7 +300,6 @@ class AcademicDetailsViewModel(
                 }
                 Log.d("DTO_SUBMIT", "")
 
-                // JSON format prikaz (kako bi izgledao DTO)
                 Log.d("DTO_SUBMIT", "📋 DTO FORMAT (JSON):")
                 Log.d("DTO_SUBMIT", "{")
                 Log.d("DTO_SUBMIT", "  \"firstName\": \"${firstName.value}\",")
@@ -325,7 +316,6 @@ class AcademicDetailsViewModel(
 
                 _uploadProgress.value = 0.2f
 
-                // Create multipart request
                 val firstNameBody = firstName.value.toRequestBody("text/plain".toMediaTypeOrNull())
                 val lastNameBody = lastName.value.toRequestBody("text/plain".toMediaTypeOrNull())
                 val cityBody = selectedCity.value!!.toRequestBody("text/plain".toMediaTypeOrNull())
@@ -337,7 +327,6 @@ class AcademicDetailsViewModel(
 
                 _uploadProgress.value = 0.4f
 
-                // Handle image with compression
                 val imagePart: MultipartBody.Part? = selectedImageUri.value?.let { uri ->
                     Log.d("DTO_SUBMIT", "🔄 Kompresovanje slike...")
                     val file = ImageUtils.uriToFileWithCompression(context, uri, compress = true)
@@ -366,7 +355,6 @@ class AcademicDetailsViewModel(
 
                 _uploadProgress.value = 0.6f
 
-                // Make API call
                 Log.d("DTO_SUBMIT", "")
                 Log.d("DTO_SUBMIT", "🚀 Slanje podataka na server...")
                 Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
@@ -386,19 +374,28 @@ class AcademicDetailsViewModel(
                 _uploadProgress.value = 1.0f
 
                 if (response.isSuccessful) {
-                    _error.value = null
-                    Log.d("DTO_SUBMIT", "")
-                    Log.d("DTO_SUBMIT", "✅ USPEŠNO POSLATO NA BACKEND!")
-                    Log.d("DTO_SUBMIT", "  ├─ Status Code: ${response.code()}")
-                    Log.d("DTO_SUBMIT", "  └─ Response: ${response.message()}")
-                    Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
+                    val responseBody = response.body()
 
-                    // Očisti privremene fajlove
-                    ImageUtils.clearTempFiles(context)
+                    if (responseBody != null) {
+                        sharedPreferencesManager.saveJwtToken(responseBody.jwtToken)
+                        sharedPreferencesManager.saveRefreshToken(responseBody.refreshToken)
 
-                    // Pozovi success callback
-                    onSuccess()
+                        _error.value = null
+                        Log.d("DTO_SUBMIT", "")
+                        Log.d("DTO_SUBMIT", "✅ USPEŠNO POSLATO NA BACKEND!")
+                        Log.d("DTO_SUBMIT", "  ├─ Status Code: ${response.code()}")
+                        Log.d("DTO_SUBMIT", "  ├─ Profile Image: ${responseBody.profileImageUrl}")
+                        Log.d("DTO_SUBMIT", "  ├─ JWT Token: ✅ Sačuvan")
+                        Log.d("DTO_SUBMIT", "  └─ Refresh Token: ✅ Sačuvan")
+                        Log.d("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
 
+                        ImageUtils.clearTempFiles(context)
+
+                        onSuccess()
+                    } else {
+                        _error.value = "Greška: Backend nije vratio podatke."
+                        Log.e("DTO_SUBMIT", "❌ Response body je null!")
+                    }
                 } else {
                     val errorBody = response.errorBody()?.string()
                     _error.value = "Greška: ${response.code()} - ${response.message()}"
@@ -408,7 +405,7 @@ class AcademicDetailsViewModel(
                     Log.e("DTO_SUBMIT", "  ├─ Status Code: ${response.code()}")
                     Log.e("DTO_SUBMIT", "  ├─ Message: ${response.message()}")
                     Log.e("DTO_SUBMIT", "  └─ Error Body: $errorBody")
-                    Log.e("DTO_SUBMIT", "═══════════════════════════════════════════════")
+                    Log.e("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
                 }
 
             } catch (e: Exception) {
@@ -418,7 +415,7 @@ class AcademicDetailsViewModel(
                 Log.e("DTO_SUBMIT", "  ├─ Type: ${e.javaClass.simpleName}")
                 Log.e("DTO_SUBMIT", "  ├─ Message: ${e.message}")
                 Log.e("DTO_SUBMIT", "  └─ Stack trace:", e)
-                Log.e("DTO_SUBMIT", "═══════════════════════════════════════════════")
+                Log.e("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
             } finally {
                 _loading.value = false
                 _uploadProgress.value = 0f
@@ -456,7 +453,6 @@ class AcademicDetailsViewModel(
         _error.value = null
         _uploadProgress.value = 0f
 
-        // Očisti privremene fajlove
         ImageUtils.clearTempFiles(context)
     }
 }

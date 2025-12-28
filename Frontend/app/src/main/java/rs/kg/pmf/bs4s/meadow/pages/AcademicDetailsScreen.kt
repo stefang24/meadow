@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,11 +19,11 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +39,12 @@ import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.ui.components.SearchableDropdown
 import rs.kg.pmf.bs4s.meadow.ui.components.SimpleDropdown
+import androidx.core.content.FileProvider
+import android.content.Context
+import java.io.File
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 
 @Composable
 fun AcademicDetailsScreen(
@@ -60,13 +65,12 @@ fun AcademicDetailsScreen(
     val loading by viewModel.loading
     val error by viewModel.error
 
-    // POVEZANO SA VIEWMODEL-om
     val selectedImageUri by viewModel.selectedImageUri
 
     val cities = listOf("Beograd", "Novi Sad", "Kragujevac", "Niš", "Subotica")
     val studyLevels = listOf("Osnovne", "Master", "Doktorske")
     val studyYears = listOf("1", "2", "3", "4")
-    val genders = listOf("Muški", "Ženski", "Drugo")
+    val genders = listOf("Muški", "Ženski")
 
     Column(
         modifier = Modifier
@@ -242,7 +246,6 @@ fun AcademicDetailsScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // IMAGE PICKER SECTION - POVEZANO SA VIEWMODEL-om
         ImagePickerSection(
             selectedImageUri = selectedImageUri,
             onImageSelected = { uri -> viewModel.selectImage(uri) },
@@ -314,28 +317,6 @@ fun AcademicDetailsScreen(
             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
         )
 
-        Spacer(Modifier.height(16.dp))
-
-        if (false) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { viewModel.obrisijwt() },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Obriši JWT", fontSize = 12.sp)
-                }
-                OutlinedButton(
-                    onClick = { viewModel.testJwtCall() },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Test JWT", fontSize = 12.sp)
-                }
-            }
-        }
-
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -346,10 +327,122 @@ fun ImagePickerSection(
     onImageSelected: (Uri?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val imagePickerLauncher = rememberLauncherForActivityResult(
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showImageSourceDialog by remember { mutableStateOf(false) }
+    var showPermissionDeniedDialog by remember { mutableStateOf(false) }
+
+    val cameraImageUri = remember { mutableStateOf<Uri?>(null) }
+
+    fun createImageFile(context: Context): Uri {
+        val timeStamp = System.currentTimeMillis()
+        val imageFile = File(context.cacheDir, "camera_${timeStamp}.jpg")
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            imageFile
+        )
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         onImageSelected(uri)
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success) {
+            onImageSelected(cameraImageUri.value)
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            val uri = createImageFile(context)
+            cameraImageUri.value = uri
+            cameraLauncher.launch(uri)
+        } else {
+            showPermissionDeniedDialog = true
+        }
+    }
+
+    fun launchCamera() {
+        val permission = Manifest.permission.CAMERA
+        when {
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED -> {
+                val uri = createImageFile(context)
+                cameraImageUri.value = uri
+                cameraLauncher.launch(uri)
+            }
+            else -> {
+                cameraPermissionLauncher.launch(permission)
+            }
+        }
+    }
+
+    if (showImageSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showImageSourceDialog = false },
+            title = { Text("Izaberite izvor slike") },
+            text = { Text("Odakle želite da dodate fotografiju?") },
+            confirmButton = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    TextButton(
+                        onClick = {
+                            showImageSourceDialog = false
+                            launchCamera()
+                        }
+                    ) {
+                        Icon(
+                            Icons.Default.CameraAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Kamera")
+                    }
+
+                    TextButton(
+                        onClick = {
+                            showImageSourceDialog = false
+                            galleryLauncher.launch("image/*")
+                        }
+                    ) {
+                        Icon(
+                            Icons.Default.PhotoLibrary,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Galerija")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImageSourceDialog = false }) {
+                    Text("Otkaži")
+                }
+            }
+        )
+    }
+
+    if (showPermissionDeniedDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionDeniedDialog = false },
+            title = { Text("Dozvola odbijena") },
+            text = { Text("Aplikacija nema dozvolu za pristup kameri. Molimo omogućite dozvolu u podešavanjima.") },
+            confirmButton = {
+                TextButton(onClick = { showPermissionDeniedDialog = false }) {
+                    Text("U redu")
+                }
+            }
+        )
     }
 
     Column(
@@ -366,7 +459,7 @@ fun ImagePickerSection(
         Card(
             modifier = Modifier
                 .size(200.dp)
-                .clickable { imagePickerLauncher.launch("image/*") },
+                .clickable { showImageSourceDialog = true },
             shape = RoundedCornerShape(16.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
             colors = CardDefaults.cardColors(
@@ -384,7 +477,6 @@ fun ImagePickerSection(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
-                    // Close button overlay
                     IconButton(
                         onClick = { onImageSelected(null) },
                         modifier = Modifier
@@ -424,7 +516,7 @@ fun ImagePickerSection(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            "JPG, PNG ili JPEG (Max 10MB)",
+                            "Kamera ili Galerija",
                             color = Color.Gray,
                             fontSize = 12.sp,
                             textAlign = TextAlign.Center,

@@ -245,13 +245,19 @@ namespace Meadow.Services
             var tokenHandler = new JwtSecurityTokenHandler();
             var key = Encoding.UTF8.GetBytes(jwtSettings.Secret);
 
+            bool profileCompleted = !string.IsNullOrEmpty(user.FirstName);
+
             var tokenDescriptor = new SecurityTokenDescriptor
             {
                 Subject = new ClaimsIdentity(new Claim[]
                 {
-                    new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-                    new Claim(JwtRegisteredClaimNames.Email, user.Email),
-                    new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Email, user.Email),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim("verified", user.Verified.ToString().ToLower()),
+            new Claim("profileCompleted", profileCompleted.ToString().ToLower()),
+            new Claim("firstName", user.FirstName ?? ""),
+            new Claim("lastName", user.LastName ?? "")
                 }),
                 Expires = DateTime.UtcNow.AddMinutes(jwtSettings.ExpiryMinutes),
                 Issuer = jwtSettings.Issuer,
@@ -371,6 +377,36 @@ namespace Meadow.Services
             catch (Exception ex)
             {
                 return (false, $"Greška pri čuvanju: {ex.Message}", null);
+            }
+        }
+        public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)> GenerateTokensAfterProfileUpdateAsync(long userId)
+        {
+            try
+            {
+                var user = await _repository.GetOnlyUserByIdAsync(userId);
+
+                if (user == null)
+                    return (false, "Korisnik nije pronađen.", null, null);
+
+                if (!user.Verified)
+                    return (false, "Korisnik nije verifikovan.", null, null);
+
+                
+                var jwtToken = GenerateJwtToken(user, _jwtSettings);
+                var refreshToken = GenerateRefreshToken();
+
+                
+                user.RefreshToken = refreshToken;
+                user.RefreshTokenCreated = DateTime.UtcNow;
+                user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
+
+                await _repository.UpdateUserAsync(user);
+
+                return (true, "OK", jwtToken, refreshToken);
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Greška pri generisanju tokena: {ex.Message}", null, null);
             }
         }
     }

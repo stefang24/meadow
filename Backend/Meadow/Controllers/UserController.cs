@@ -236,10 +236,19 @@ namespace Meadow.Controllers
                     return BadRequest(new { message = result.Message });
                 }
 
+                var newTokens = await _userService.GenerateTokensAfterProfileUpdateAsync(userId);
+
+                if (!newTokens.Success)
+                {
+                    return StatusCode(500, new { message = "Podaci sačuvani, ali greška pri generisanju tokena." });
+                }
+
                 return Ok(new
                 {
                     message = "Akademski podaci uspešno sačuvani.",
-                    profileImageUrl = result.ProfileImageUrl
+                    profileImageUrl = result.ProfileImageUrl,
+                    jwtToken = newTokens.JwtToken,
+                    refreshToken = newTokens.RefreshToken
                 });
             }
             catch (Exception ex)

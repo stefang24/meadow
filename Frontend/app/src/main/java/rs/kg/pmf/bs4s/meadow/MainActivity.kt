@@ -10,10 +10,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
@@ -37,8 +43,10 @@ import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.pages.*
-import androidx.compose.ui.Modifier
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
+import android.util.Base64
+import org.json.JSONObject
 
 const val BASE_URL = "http://192.168.0.26:5051/"
 
@@ -53,6 +61,7 @@ val academicService: AcademicService = retrofit.create(AcademicService::class.ja
 val apiService: ApiService = retrofit.create(ApiService::class.java)
 private const val TAG = "VERIFY_FLOW"
 val ApiViewModelFactory = ApiViewModelFactory(apiService)
+
 class MainActivity : ComponentActivity() {
 
     private var tokenToExchangeState = mutableStateOf<String?>(null)
@@ -77,7 +86,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(AcademicDetailsViewModel::class.java)) {
                     @Suppress("UNCHECKED_CAST")
-                    return AcademicDetailsViewModel(prefsManager,this@MainActivity) as T
+                    return AcademicDetailsViewModel(prefsManager, this@MainActivity) as T
                 }
                 throw IllegalArgumentException()
             }
@@ -98,56 +107,76 @@ class MainActivity : ComponentActivity() {
             val navController = rememberNavController()
             val tokenToExchange by tokenToExchangeState
 
-            val startDestination = when {
-                tokenToExchange != null -> Routes.Verification
-                prefsManager.getJwtToken() != null -> Routes.AcademicDetails
-                else -> Routes.Login
+            var startDestination by remember { mutableStateOf<String?>(null) }
+            var isCheckingAuth by remember { mutableStateOf(true) }
+
+            LaunchedEffect(Unit) {
+                startDestination = determineStartDestination(
+                    tokenToExchange = tokenToExchange,
+                    prefsManager = prefsManager
+                )
+                isCheckingAuth = false
             }
 
-            NavHost(navController = navController, startDestination = startDestination) {
-                composable(Routes.Registration) {
-                    RegistrationScreen(navController, registrationViewModel)
-                }
-
-                composable(Routes.Login) {
-                    Login(navController)
-                }
-
-                composable(Routes.Profil) {
-                    ProfileScreen(navController, onInterestsClick = {
-                        navController.navigate(Routes.Interests)
-                    })
-                }
-                composable(Routes.Verification) {
-                    val token = tokenToExchangeState.value
-
-                    if (!token.isNullOrEmpty()) {
-                        VerificationExchangeScreen(
-                            token = token,
-                            onExchangeSuccess = {
-                                tokenToExchangeState.value = null
-                                navController.navigate(Routes.AcademicDetails) {
-                                    popUpTo(Routes.Login) { inclusive = true }
-                                }
-                            },
-                            onExchangeFailed = {
-                                tokenToExchangeState.value = null
-                                navController.navigate(Routes.Login) {
-                                    popUpTo(Routes.Login) { inclusive = true }
-                                }
-                            },
-                            prefsManager = prefsManager
-                        )
-                    } else {
-                        Verification(navController)
+            if (isCheckingAuth || startDestination == null) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("Učitavanje...")
                     }
                 }
+            } else {
+                NavHost(navController = navController, startDestination = startDestination!!) {
+                    composable(Routes.Registration) {
+                        RegistrationScreen(navController, registrationViewModel)
+                    }
 
-                composable(Routes.AcademicDetails) {
-                    AcademicDetailsScreen(navController, academicViewModel)
-                }
-                composable(Routes.Home) {
-                    HomeScreen()
+                    composable(Routes.Login) {
+                        Login(navController)
+                    }
+
+                    composable(Routes.Profil) {
+                        ProfileScreen(navController, onInterestsClick = {
+                            navController.navigate(Routes.Interests)
+                        })
+                    }
+
+                    composable(Routes.Verification) {
+                        val token = tokenToExchangeState.value
+
+                        if (!token.isNullOrEmpty()) {
+                            VerificationExchangeScreen(
+                                token = token,
+                                onExchangeSuccess = {
+                                    tokenToExchangeState.value = null
+                                    navController.navigate(Routes.AcademicDetails) {
+                                        popUpTo(Routes.Login) { inclusive = true }
+                                    }
+                                },
+                                onExchangeFailed = {
+                                    tokenToExchangeState.value = null
+                                    navController.navigate(Routes.Login) {
+                                        popUpTo(Routes.Login) { inclusive = true }
+                                    }
+                                },
+                                prefsManager = prefsManager
+                            )
+                        } else {
+                            Verification(navController)
+                        }
+                    }
+
+                    composable(Routes.AcademicDetails) {
+                        AcademicDetailsScreen(navController, academicViewModel)
+                    }
+
+                    composable(Routes.Home) {
+                        HomeScreen()
+                    }
                 }
             }
         }
@@ -182,6 +211,116 @@ class MainActivity : ComponentActivity() {
         return null
     }
 
+    private suspend fun determineStartDestination(
+        tokenToExchange: String?,
+        prefsManager: SharedPreferencesManager
+    ): String {
+        if (tokenToExchange != null) {
+            Log.d(TAG, "📧 Deeplink token detektovan, idi na Verification")
+            return Routes.Verification
+        }
+
+        val jwtToken = prefsManager.getJwtToken()
+        if (jwtToken == null) {
+            Log.d(TAG, "❌ Nema JWT tokena, idi na Login")
+            return Routes.Login
+        }
+
+        val isValid = validateJwtToken()
+        if (!isValid) {
+            Log.d(TAG, "⚠️ JWT token nije validan, pokušaj refresh")
+            val refreshToken = prefsManager.getRefreshToken()
+            if (refreshToken.isNullOrEmpty()) {
+                Log.d(TAG, "❌ Nema refresh tokena, izloguj korisnika")
+                prefsManager.clearAll()
+                return Routes.Login
+            }
+
+            val refreshSuccess = attemptTokenRefresh(refreshToken, prefsManager)
+            if (!refreshSuccess) {
+                Log.d(TAG, "❌ Refresh nije uspeo, izloguj korisnika")
+                prefsManager.clearAll()
+                return Routes.Login
+            }
+            Log.d(TAG, "✅ Token uspešno refresh-ovan")
+        }
+
+        val jwtPayload = parseJwtPayload(prefsManager.getJwtToken())
+        val profileCompleted = jwtPayload?.optBoolean("profileCompleted", false) ?: false
+
+        return if (profileCompleted) {
+            Log.d(TAG, "✅ Profil popunjen, idi na Home")
+            Routes.Home
+        } else {
+            Log.d(TAG, "⚠️ Profil nije popunjen, idi na AcademicDetails")
+            Routes.AcademicDetails
+        }
+    }
+
+    private suspend fun validateJwtToken(): Boolean {
+        return try {
+            withContext(Dispatchers.IO) {
+                val response = RetrofitClient.service.testJwt()
+                response.isSuccessful
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Greška pri validaciji JWT tokena", e)
+            false
+        }
+    }
+
+    private fun parseJwtPayload(jwtToken: String?): JSONObject? {
+        if (jwtToken == null) return null
+
+        return try {
+            val parts = jwtToken.split(".")
+            if (parts.size != 3) {
+                Log.e(TAG, "❌ JWT token nema 3 dela")
+                return null
+            }
+
+            val payload = parts[1]
+            val decodedBytes = Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP)
+            val decodedString = String(decodedBytes, Charsets.UTF_8)
+
+            val jsonObject = JSONObject(decodedString)
+            Log.d(TAG, "🔍 JWT Payload: $decodedString")
+
+            jsonObject
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Greška pri dekodiranju JWT tokena", e)
+            null
+        }
+    }
+
+    private suspend fun attemptTokenRefresh(
+        refreshToken: String,
+        prefsManager: SharedPreferencesManager
+    ): Boolean {
+        return try {
+            withContext(Dispatchers.IO) {
+                val request = RefreshJwtRequestDto(refreshToken)
+                val response = RetrofitClient.serviceWithoutAuth.refreshJwtToken(request)
+
+                if (response.isSuccessful && response.body() != null) {
+                    val newJwt = response.body()!!.jwtToken
+                    val newRefresh = response.body()!!.refreshToken
+
+                    prefsManager.saveJwtToken(newJwt)
+                    prefsManager.saveRefreshToken(newRefresh)
+                    Log.d(TAG, "✅ Tokeni uspešno refresh-ovani")
+                    true
+                } else {
+                    Log.e(TAG, "❌ Refresh API poziv nije uspeo: ${response.code()}")
+                    false
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Greška pri refresh-ovanju tokena", e)
+            false
+        }
+    }
+
     @Composable
     private fun VerificationExchangeScreen(
         token: String,
@@ -190,13 +329,17 @@ class MainActivity : ComponentActivity() {
         prefsManager: SharedPreferencesManager
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Verifikacija u toku...")
+            }
         }
 
         LaunchedEffect(token) {
             try {
                 Log.d(TAG, "➡️ Exchange započet")
-                Log.d(TAG, "📨 Verification token: $token")
+                Log.d(TAG, "🔨 Verification token: $token")
 
                 val body = VerifyRequestDto(token)
 
@@ -226,7 +369,5 @@ class MainActivity : ComponentActivity() {
                 onExchangeFailed()
             }
         }
-
     }
 }
-
