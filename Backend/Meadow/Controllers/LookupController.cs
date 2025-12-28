@@ -1,16 +1,21 @@
 ﻿using Meadow.Models.DTOs;
 using Meadow.Services;
 using Microsoft.AspNetCore.Mvc;
+using Meadow.Context;
+using Microsoft.EntityFrameworkCore;
+using Polly;
 
 [Route("api/lookup")]
 [ApiController]
 public class LookupController : ControllerBase
 {
     private readonly ILookupService _lookupService;
+    private readonly MeadowDbContext _context;
 
-    public LookupController(ILookupService lookupService)
+    public LookupController(ILookupService lookupService, MeadowDbContext context)
     {
         _lookupService = lookupService;
+        _context = context;
     }
 
     /// <summary>
@@ -136,4 +141,27 @@ public class LookupController : ControllerBase
             return StatusCode(500, "Došlo je do greške prilikom dohvatanja polova.");
         }
     }
+        
+
+    [HttpGet("activity-types")]
+    public async Task<IActionResult> GetActivityTypes()
+    {
+        try
+        {
+            var data = await _context.ActivityTypes
+                .Select(a => new LookupDto
+                {
+                    Id = a.Id,
+                    Name = a.Name
+                })
+                .ToListAsync();
+
+            return Ok(data);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, "Greška pri dohvatanju tipova aktivnosti.");
+        }
+    }
+
 }
