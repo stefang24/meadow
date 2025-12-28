@@ -1,3 +1,4 @@
+using Meadow.Enums;
 using Meadow.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,12 @@ public partial class MeadowDbContext : DbContext
     public DbSet<Faculty> Faculties { get; set; }
     public DbSet<StudyProgram> StudyPrograms { get; set; }
     public DbSet<Interest> Interests { get; set; }
+    public DbSet<Meeting> Meetings { get; set; }
+    public DbSet<ActivityType> ActivityTypes { get; set; }
+    public DbSet<MeetingType> MeetingTypes { get; set; }
+    public DbSet<GenderLookup> Genders { get; set; }
+    public DbSet<MeetingInterest> MeetingInterests { get; set; }
+
     public virtual DbSet<AllowedEmailDomain> AllowedEmailDomains { get; set; }// ovde sam stavio virtual zbog lazy loadinga :)
 
 
@@ -56,6 +63,10 @@ public partial class MeadowDbContext : DbContext
             .HasOne(u => u.FacultyStudyProgram)
             .WithMany(fsp => fsp.EnrolledUsers)
             .HasForeignKey(u => u.FacultyStudyProgramId);
+        
+        modelBuilder.Entity<MeetingInterest>()
+            .HasKey(mi => new { mi.MeetingId, mi.InterestId });
+
 
         modelBuilder.Entity<AllowedEmailDomain>().HasData(
             new AllowedEmailDomain { Id = 1, Domain = "bg.ac.rs" },
@@ -77,5 +88,6 @@ public partial class MeadowDbContext : DbContext
             new AllowedEmailDomain { Id = 17, Domain = "mbuniverzitet.edu.rs" },
             new AllowedEmailDomain { Id = 18, Domain = "uninp.edu.rs" }
         );
+
     }
 }
