@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.Services.ChatItemResponse
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
@@ -90,6 +91,54 @@ fun ChatListScreen(
                 }
             }
         }
+
+        chatManager.setOnUserOnline { userId ->
+            chats = chats.map { chat ->
+                if (chat.chatType == "Private" && chat.recipientUserId == userId) {
+                    chat.copy(isOnline = true)
+                } else {
+                    chat
+                }
+            }
+        }
+
+        chatManager.setOnUserOffline { userId, lastSeenAt ->
+            chats = chats.map { chat ->
+                if (chat.chatType == "Private" && chat.recipientUserId == userId) {
+                    chat.copy(isOnline = false)
+                } else {
+                    chat
+                }
+            }
+        }
+
+
+        // Listen for new private chats
+        chatManager.setOnPrivateChatCreated { chatId, createdBy, createdByName, createdByImage, createdAt ->
+            // Refresh chat list to show new chat
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                val result = repository.getUserChats()
+                result.onSuccess { fetchedChats ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        chats = fetchedChats
+                    }
+                }
+            }
+        }
+
+        // Listen for new group chats
+        chatManager.setOnGroupCreated { chatId, chatName, chatImageUrl, createdBy, createdAt ->
+            // Refresh chat list to show new group
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                val result = repository.getUserChats()
+                result.onSuccess { fetchedChats ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        chats = fetchedChats
+                    }
+                }
+            }
+        }
+
     }
 
     Scaffold(

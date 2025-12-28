@@ -1,8 +1,12 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+﻿using Meadow.Common.Helpers.JsonHelper;
 using Meadow.Context;
+using Meadow.Hubs;
+using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace Meadow.Controllers
@@ -14,11 +18,13 @@ namespace Meadow.Controllers
     {
         private readonly MeadowDbContext _context;
         private readonly ILogger<ChatController> _logger;
+        private readonly IHubContext<ChatHub> _hubContext;
 
-        public ChatController(MeadowDbContext context, ILogger<ChatController> logger)
+        public ChatController(MeadowDbContext context, ILogger<ChatController> logger, IHubContext<ChatHub> hubContext)
         {
             _context = context;
             _logger = logger;
+            _hubContext = hubContext;
         }
 
         private long GetUserId()
@@ -253,6 +259,32 @@ namespace Meadow.Controllers
 
                 await _context.SaveChangesAsync();
 
+                var creator = await _context.Users.FindAsync(userId);
+                if (creator != null)
+                {
+                    await _hubContext.Clients.User(request.RecipientUserId.ToString())
+                        .SendAsync("PrivateChatCreated", JsonHelper.Serialize(new
+                        {
+                            chatId = chat.ChatId,
+                            chatType = "Private",
+                            createdBy = userId,
+                            createdByName = creator.FirstName + " " + creator.LastName,
+                            createdByImage = creator.Picture,
+                            createdAt = chat.CreatedAt
+                        }));
+
+                    await _hubContext.Clients.User(userId.ToString())
+                        .SendAsync("PrivateChatCreated", JsonHelper.Serialize(new
+                        {
+                            chatId = chat.ChatId,
+                            chatType = "Private",
+                            createdBy = userId,
+                            createdByName = creator.FirstName + " " + creator.LastName,
+                            createdByImage = creator.Picture,
+                            createdAt = chat.CreatedAt
+                        }));
+                }
+
                 return Ok(new { chatId = chat.ChatId, existed = false });
             }
             catch (Exception ex)
@@ -261,6 +293,85 @@ namespace Meadow.Controllers
                 return StatusCode(500, "Error creating chat");
             }
         }
+
+        [HttpPost("create-group")]
+        public async Task<IActionResult> CreateGroupChat([FromBody] CreateGroupChatRequest request)
+        {
+            var userId = GetUserId();
+            if (userId == 0) return Unauthorized();
+
+            try
+            {
+                // Validate request
+                if (string.IsNullOrWhiteSpace(request.GroupName))
+                {
+                    return BadRequest("Group name is required");
+                }
+
+                if (request.ParticipantUserIds == null || request.ParticipantUserIds.Count < 2)
+                {
+                    return BadRequest("At least 2 participants are required");
+                }
+
+                // Make sure creator is in the participants list
+                var allParticipants = request.ParticipantUserIds.ToHashSet();
+                allParticipants.Add(userId);
+
+                // Create new group chat
+                var chat = new Chat
+                {
+                    ChatType = "Group",
+                    ChatName = request.GroupName,
+                    ChatImageUrl = "/images/group.jpg",
+                    CreatedBy = (int)userId,
+                    CreatedAt = DateTime.UtcNow,
+                    LastMessageAt = DateTime.UtcNow,
+                    IsActive = true
+                };
+
+                _context.Chats.Add(chat);
+                await _context.SaveChangesAsync();
+
+                // Add all participants (creator is admin)
+                var participants = allParticipants.Select(participantId => new ChatParticipant
+                {
+                    ChatId = chat.ChatId,
+                    UserId = participantId,
+                    JoinedAt = DateTime.UtcNow,
+                    IsAdmin = participantId == userId // Creator is admin
+                }).ToList();
+
+                _context.ChatParticipants.AddRange(participants);
+                await _context.SaveChangesAsync();
+
+                // Notify all participants via SignalR
+                foreach (var participantId in allParticipants)
+                {
+                    await _hubContext.Clients.User(participantId.ToString())
+                        .SendAsync("GroupCreated", JsonHelper.Serialize(new
+                        {
+                            chatId = chat.ChatId,
+                            chatName = chat.ChatName,
+                            chatImageUrl = chat.ChatImageUrl,
+                            createdBy = userId,
+                            createdAt = chat.CreatedAt
+                        }));
+                }
+
+                return Ok(new
+                {
+                    chatId = chat.ChatId,
+                    chatName = chat.ChatName,
+                    participantCount = allParticipants.Count
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error creating group chat");
+                return StatusCode(500, "Error creating group chat");
+            }
+        }
+
 
         [HttpGet("search-users")]
         public async Task<IActionResult> SearchUsers([FromQuery] string query)

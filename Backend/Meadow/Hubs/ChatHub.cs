@@ -98,14 +98,6 @@ namespace Meadow.Hubs
                     {
                         _userConnections.TryRemove(userId, out _);
 
-                        var user = await _context.Users.FindAsync(userId);
-                        if (user != null)
-                        {
-                            user.IsOnline = false;
-                            user.LastSeenAt = DateTime.UtcNow;
-                            await _context.SaveChangesAsync();
-                        }
-
                         await NotifyContactsUserOffline(userId);
                     }
                 }
@@ -483,44 +475,54 @@ namespace Meadow.Hubs
 
         private async Task NotifyContactsUserOnline(long userId)
         {
-            var contactUserIds = await _context.ChatParticipants
-                .Where(cp => cp.ChatId == _context.ChatParticipants
-                    .Where(cp2 => cp2.UserId == userId && cp2.LeftAt == null)
-                    .Select(cp2 => cp2.ChatId)
-                    .FirstOrDefault())
-                .Where(cp => cp.UserId != userId && cp.LeftAt == null)
-                .Select(cp => cp.UserId)
+            var contactIds = await _context.ChatParticipants
+                .Where(cp => cp.Chat.ChatType == "Private" &&
+                             cp.Chat.Participants.Any(p => p.UserId == userId && p.LeftAt == null))
+                .SelectMany(cp => cp.Chat.Participants
+                    .Where(p => p.UserId != userId && p.LeftAt == null)
+                    .Select(p => p.UserId))
                 .Distinct()
                 .ToListAsync();
 
-            foreach (var contactUserId in contactUserIds)
+            var onlineData = JsonHelper.Serialize(new { userId });
+
+            foreach (var contactId in contactIds)
             {
-                await SendToUserAllDevices(contactUserId, "UserOnline", JsonHelper.Serialize( new { userId }));
+                await SendToUserAllDevices(contactId, "UserOnline", onlineData);
             }
         }
 
         private async Task NotifyContactsUserOffline(long userId)
         {
-            var contactUserIds = await _context.ChatParticipants
-                .Where(cp => cp.ChatId == _context.ChatParticipants
-                    .Where(cp2 => cp2.UserId == userId && cp2.LeftAt == null)
-                    .Select(cp2 => cp2.ChatId)
-                    .FirstOrDefault())
-                .Where(cp => cp.UserId != userId && cp.LeftAt == null)
-                .Select(cp => cp.UserId)
+            var contactIds = await _context.ChatParticipants
+                .Where(cp => cp.Chat.ChatType == "Private" &&
+                             cp.Chat.Participants.Any(p => p.UserId == userId && p.LeftAt == null))
+                .SelectMany(cp => cp.Chat.Participants
+                    .Where(p => p.UserId != userId && p.LeftAt == null)
+                    .Select(p => p.UserId))
                 .Distinct()
                 .ToListAsync();
 
             var user = await _context.Users.FindAsync(userId);
-
-            foreach (var contactUserId in contactUserIds)
+            if (user != null)
             {
-                await SendToUserAllDevices(contactUserId, "UserOffline", JsonHelper.Serialize(new
-                {
-                    userId,
-                    lastSeenAt = user?.LastSeenAt
-                }));
+                user.IsOnline = false;
+                user.LastSeenAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
             }
+
+            var offlineData = JsonHelper.Serialize(new
+            {
+                userId,
+                lastSeenAt = user?.LastSeenAt
+            });
+
+            foreach (var contactId in contactIds)
+            {
+                await SendToUserAllDevices(contactId, "UserOffline", offlineData);
+            }
+
+            Console.WriteLine($"User {userId} is now offline. Notified {contactIds.Count} contacts.");
         }
 
         private long GetUserId()

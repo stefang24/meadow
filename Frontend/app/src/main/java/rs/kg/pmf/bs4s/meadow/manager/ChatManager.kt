@@ -37,11 +37,13 @@ class ChatManager(
     private var onMessageRead: ((messageId: Long, userId: Long, readAt: String) -> Unit)? = null
     private var onUserOnline: ((userId: Long) -> Unit)? = null
     private var onUserOffline: ((userId: Long, lastSeenAt: String?) -> Unit)? = null
-    private var onGroupCreated: ((chatId: Long, chatName: String) -> Unit)? = null
+    private var onGroupCreated: ((chatId: Long, chatName: String, chatImageUrl: String?, createdBy: Long, createdAt: String) -> Unit)? = null
     private var onAddedToGroup: ((chatId: Long, chatName: String) -> Unit)? = null
     private var onParticipantLeft: ((chatId: Long, userId: Long) -> Unit)? = null
     private var onError: ((String) -> Unit)? = null
     private var onConnectedCallback: (() -> Unit)? = null
+
+    private var onPrivateChatCreated: ((chatId: Long, createdBy: Long, createdByName: String, createdByImage: String?, createdAt: String) -> Unit)? = null
 
     fun connect(
         deviceType: String = "Android",
@@ -178,12 +180,34 @@ class ChatManager(
                     object : TypeToken<Map<String, Any>>() {}.type)
                 val chatId = (data["chatId"] as Double).toLong()
                 val chatName = data["chatName"] as String
+                val chatImageUrl = data["chatImageUrl"] as? String
+                val createdBy = (data["createdBy"] as Double).toLong()
+                val createdAt = data["createdAt"] as String
 
                 CoroutineScope(Dispatchers.Main).launch {
-                    onGroupCreated?.invoke(chatId, chatName)
+                    onGroupCreated?.invoke(chatId, chatName, chatImageUrl, createdBy, createdAt)
                 }
             } catch (e: Exception) {
                 Log.e("ChatManager", "Error parsing group created event", e)
+            }
+        }, String::class.java)
+
+        // ===== NEW: Private chat created =====
+        hubConnection?.on("PrivateChatCreated", { dataJson: String ->
+            try {
+                val data = gson.fromJson<Map<String, Any>>(dataJson,
+                    object : TypeToken<Map<String, Any>>() {}.type)
+                val chatId = (data["chatId"] as Double).toLong()
+                val createdBy = (data["createdBy"] as Double).toLong()
+                val createdByName = data["createdByName"] as String
+                val createdByImage = data["createdByImage"] as? String
+                val createdAt = data["createdAt"] as String
+
+                CoroutineScope(Dispatchers.Main).launch {
+                    onPrivateChatCreated?.invoke(chatId, createdBy, createdByName, createdByImage, createdAt)
+                }
+            } catch (e: Exception) {
+                Log.e("ChatManager", "Error parsing private chat created event", e)
             }
         }, String::class.java)
 
@@ -324,8 +348,13 @@ class ChatManager(
         onUserOffline = callback
     }
 
-    fun setOnGroupCreated(callback: (chatId: Long, chatName: String) -> Unit) {
+    fun setOnGroupCreated(callback: (chatId: Long, chatName: String, chatImageUrl: String?, createdBy: Long, createdAt: String) -> Unit) {
         onGroupCreated = callback
+    }
+
+    // ===== NEW: Private chat created callback =====
+    fun setOnPrivateChatCreated(callback: (chatId: Long, createdBy: Long, createdByName: String, createdByImage: String?, createdAt: String) -> Unit) {
+        onPrivateChatCreated = callback
     }
 
     fun setOnAddedToGroup(callback: (chatId: Long, chatName: String) -> Unit) {
