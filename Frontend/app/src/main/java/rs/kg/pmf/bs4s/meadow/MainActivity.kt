@@ -2,6 +2,7 @@ package rs.kg.pmf.bs4s.meadow
 
 import ApiService
 import MainScreen
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
 import rs.kg.pmf.bs4s.meadow.pages.ForgotPassword
+import rs.kg.pmf.bs4s.meadow.pages.ResetPasswordScreen
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import rs.kg.pmf.bs4s.meadow.pages.ProfileScreen
@@ -63,84 +65,82 @@ val searchService: SearchService = SearchService(userSearchApi, lookupApi)
 
 val searchViewModelFactory = SearchViewModelFactory(searchService)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)
-
 val apiService: ApiService = retrofit.create(ApiService::class.java)
-private const val TAG = "VERIFY_FLOW"
-val ApiViewModelFactory = ApiViewModelFactory(apiService)
+
+private const val TAG = "MEADOW_LOG"
+
 class MainActivity : ComponentActivity() {
 
+    // Drzimo stanja za tokene
     private var tokenToExchangeState = mutableStateOf<String?>(null)
+    private var resetTokenState = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-
         super.onCreate(savedInstanceState)
         RetrofitClient.init(this)
         val prefsManager = SharedPreferencesManager(this)
 
+        // Factory za ViewModele
         val registrationFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                if (modelClass.isAssignableFrom(RegistrationViewModel::class.java)) {
-                    @Suppress("UNCHECKED_CAST")
-                    return RegistrationViewModel(prefsManager) as T
-                }
-                throw IllegalArgumentException()
+                return RegistrationViewModel(prefsManager) as T
             }
         }
-
         val academicFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                if (modelClass.isAssignableFrom(AcademicDetailsViewModel::class.java)) {
-                    @Suppress("UNCHECKED_CAST")
-                    return AcademicDetailsViewModel(academicService,prefsManager) as T
-                }
-                throw IllegalArgumentException()
+                return AcademicDetailsViewModel(academicService, prefsManager) as T
             }
         }
 
-        val registrationViewModel =
-            ViewModelProvider(this, registrationFactory).get(RegistrationViewModel::class.java)
-
-        val academicViewModel =
-            ViewModelProvider(this, academicFactory).get(AcademicDetailsViewModel::class.java)
+        val registrationViewModel = ViewModelProvider(this, registrationFactory).get(RegistrationViewModel::class.java)
+        val academicViewModel = ViewModelProvider(this, academicFactory).get(AcademicDetailsViewModel::class.java)
 
         enableEdgeToEdge()
 
-        val initialToken = extractTokenFromIntent(intent)
-        tokenToExchangeState.value = initialToken
+        // PROVERA DEEP LINKA PRI POKRETANJU
+        handleDeepLink(intent)
 
         setContent {
             val navController = rememberNavController()
-            val tokenToExchange by tokenToExchangeState
 
+            // Određujemo odakle aplikacija krece
             val startDestination = when {
-                tokenToExchange != null -> Routes.Verification
+                tokenToExchangeState.value != null -> Routes.Verification
+                resetTokenState.value != null -> Routes.ResetPassword
                 prefsManager.getJwtToken() != null -> Routes.AcademicDetails
                 else -> Routes.Login
             }
 
             NavHost(navController = navController, startDestination = startDestination) {
-                composable(Routes.Registration) {
-                    RegistrationScreen(navController, registrationViewModel)
-                }
-
-                composable(Routes.Login) {
-                    Login(navController)
-                }
-
+                composable(Routes.Registration) { RegistrationScreen(navController, registrationViewModel) }
+                composable(Routes.Login) { Login(navController) }
                 composable(Routes.ForgotPassword) { ForgotPassword(navController) }
 
-                composable(Routes.Profil) {
-                    ProfileScreen(navController, onInterestsClick = {
-                        navController.navigate(Routes.Interests)
-                    })
+                // NOVO: Ekran za Reset Lozinke
+                composable(Routes.ResetPassword) {
+                    val token = resetTokenState.value
+                    if (token != null) {
+                        ResetPasswordScreen(
+                            token = token,
+                            navController = navController,
+                            onSuccess = {
+                                resetTokenState.value = null
+                                navController.navigate(Routes.Login)
+                            }
+                        )
+                    }
                 }
                 composable(Routes.Home){
                     MainScreen(searchViewModelFactory = searchViewModelFactory)
                 }
                 
+
+                composable(Routes.Profil) {
+                    ProfileScreen(navController, onInterestsClick = { navController.navigate(Routes.Interests) })
+                }
+
                 composable(Routes.Verification) {
                     val token = tokenToExchangeState.value
-
                     if (!token.isNullOrEmpty()) {
                         VerificationExchangeScreen(
                             token = token,
@@ -152,9 +152,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onExchangeFailed = {
                                 tokenToExchangeState.value = null
-                                navController.navigate(Routes.Login) {
-                                    popUpTo(Routes.Login) { inclusive = true }
-                                }
+                                navController.navigate(Routes.Login)
                             },
                             prefsManager = prefsManager
                         )
@@ -163,12 +161,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                composable(Routes.AcademicDetails) {
-                    AcademicDetailsScreen(navController, academicViewModel)
-                }
-                composable(Routes.Home) {
-                    MainScreen()
-                }
+                composable(Routes.AcademicDetails) { AcademicDetailsScreen(navController, academicViewModel) }
+                composable(Routes.Home) { MainScreen() }
             }
         }
     }
@@ -176,30 +170,25 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val token = extractTokenFromIntent(intent)
-        tokenToExchangeState.value = token
+        handleDeepLink(intent)
     }
 
-    private fun extractTokenFromIntent(intent: Intent?): String? {
+    private fun handleDeepLink(intent: Intent?) {
         val data: Uri? = intent?.data
-        if (data == null) {
-            return intent?.getStringExtra("token")
+        if (data == null) return
+
+        val token = data.getQueryParameter("token")
+        val path = data.path ?: ""
+
+        Log.d(TAG, "Putanja: $path, Token: $token")
+
+        if (!token.isNullOrEmpty()) {
+            if (path.contains("reset-password")) {
+                resetTokenState.value = token
+            } else if (path.contains("verify") || path.contains("api/user/verify")) {
+                tokenToExchangeState.value = token
+            }
         }
-
-        val queryToken = data.getQueryParameter("token")
-        if (!queryToken.isNullOrEmpty()) return queryToken
-
-        val fragment = data.fragment
-        if (!fragment.isNullOrEmpty()) {
-            val fragParams = fragment.split("&").mapNotNull {
-                val parts = it.split("=")
-                if (parts.size == 2) parts[0] to parts[1] else null
-            }.toMap()
-            val fragToken = fragParams["token"] ?: fragParams["jwt"] ?: fragParams["access_token"]
-            if (!fragToken.isNullOrEmpty()) return fragToken
-        }
-
-        return null
     }
 
     @Composable
@@ -215,38 +204,22 @@ class MainActivity : ComponentActivity() {
 
         LaunchedEffect(token) {
             try {
-                Log.d(TAG, "➡️ Exchange započet")
-                Log.d(TAG, "📨 Verification token: $token")
-
                 val body = VerifyRequestDto(token)
-
                 val result: TokenResponseDto = withContext(Dispatchers.IO) {
                     userService.exchangeVerificationToken(body)
                 }
 
-                Log.d(TAG, "✅ Exchange response primljen")
-                Log.d(TAG, "🔐 JWT token: ${result.jwtToken}")
-                Log.d(TAG, "♻️ Refresh token: ${result.refreshToken}")
-
                 if (!result.jwtToken.isNullOrEmpty() && !result.refreshToken.isNullOrEmpty()) {
                     prefsManager.saveJwtToken(result.jwtToken)
                     prefsManager.saveRefreshToken(result.refreshToken)
-
-                    Log.d(TAG, "💾 Tokeni sačuvani u SharedPreferences")
+                    onExchangeSuccess()
                 } else {
-                    Log.e(TAG, "❌ Tokeni su NULL ili prazni")
                     onExchangeFailed()
-                    return@LaunchedEffect
                 }
-
-                onExchangeSuccess()
-
             } catch (e: Exception) {
-                Log.e(TAG, "🔥 Greška tokom exchange-a", e)
+                Log.e(TAG, "Greška u exchange-u", e)
                 onExchangeFailed()
             }
         }
-
     }
 }
-

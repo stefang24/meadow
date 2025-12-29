@@ -12,4 +12,5 @@ object Routes {
     var AcademicDetails="AcademicDetails"
 
     const val ForgotPassword = "forgot_password"
+    const val ResetPassword = "reset_password"
 }
