@@ -8,6 +8,7 @@
 .vscode/
 
 # Database credentials
+python-ml-service/.env
 database-scripts/.env
 .env
 
