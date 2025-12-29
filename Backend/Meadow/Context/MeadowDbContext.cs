@@ -1,4 +1,3 @@
-using Meadow.Enums;
 using Meadow.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +11,8 @@ public partial class MeadowDbContext : DbContext
 
     }
 
-    public DbSet<User> Users { get; set; }
+    public DbSet<User> Users { get; set; } = default!;
+
     public DbSet<University> Universities { get; set; }
     public DbSet<Faculty> Faculties { get; set; }
     public DbSet<StudyProgram> StudyPrograms { get; set; }
@@ -23,10 +23,9 @@ public partial class MeadowDbContext : DbContext
     public DbSet<MessageReadReceipt> MessageReadReceipts { get; set; }
     public DbSet<UserConnection> UserConnections { get; set; }
     public DbSet<Meeting> Meetings { get; set; }
-    public DbSet<ActivityType> ActivityTypes { get; set; }
-    public DbSet<MeetingType> MeetingTypes { get; set; }
-    public DbSet<GenderLookup> Genders { get; set; }
     public DbSet<MeetingInterest> MeetingInterests { get; set; }
+
+    public DbSet<ActivityType> ActivityTypes { get; set; } = default!;
 
     public virtual DbSet<AllowedEmailDomain> AllowedEmailDomains { get; set; }// ovde sam stavio virtual zbog lazy loadinga :)
 
@@ -64,14 +63,14 @@ public partial class MeadowDbContext : DbContext
             .WithMany(sp => sp.FacultyStudyPrograms)
             .HasForeignKey(fsp => fsp.StudyProgramId);
 
+        modelBuilder.Entity<MeetingInterest>()
+            .HasKey(mi => new { mi.MeetingId, mi.InterestId });
+
+
         modelBuilder.Entity<User>()
             .HasOne(u => u.FacultyStudyProgram)
             .WithMany(fsp => fsp.EnrolledUsers)
             .HasForeignKey(u => u.FacultyStudyProgramId);
-        
-        modelBuilder.Entity<MeetingInterest>()
-            .HasKey(mi => new { mi.MeetingId, mi.InterestId });
-
 
         modelBuilder.Entity<ChatParticipant>()
             .HasIndex(cp => new { cp.ChatId, cp.UserId })
