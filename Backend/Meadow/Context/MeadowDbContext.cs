@@ -106,26 +106,5 @@ public partial class MeadowDbContext : DbContext
                     .WithMany(u => u.Connections)
                     .HasForeignKey(e => e.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
-
-        modelBuilder.Entity<AllowedEmailDomain>().HasData(
-            new AllowedEmailDomain { Id = 1, Domain = "bg.ac.rs" },
-            new AllowedEmailDomain { Id = 2, Domain = "arts.bg.ac.rs" },
-            new AllowedEmailDomain { Id = 3, Domain = "uns.ac.rs" },
-            new AllowedEmailDomain { Id = 4, Domain = "ni.ac.rs" },
-            new AllowedEmailDomain { Id = 5, Domain = "kg.ac.rs" },
-            new AllowedEmailDomain { Id = 6, Domain = "np.ac.rs" },
-            new AllowedEmailDomain { Id = 7, Domain = "pr.ac.rs" },
-            new AllowedEmailDomain { Id = 8, Domain = "kpu.edu.rs" },
-            new AllowedEmailDomain { Id = 9, Domain = "singidunum.ac.rs" },
-            new AllowedEmailDomain { Id = 10, Domain = "metropolitan.ac.rs" },
-            new AllowedEmailDomain { Id = 11, Domain = "educons.edu.rs" },
-            new AllowedEmailDomain { Id = 12, Domain = "alfa.edu.rs" },
-            new AllowedEmailDomain { Id = 13, Domain = "union.edu.rs" },
-            new AllowedEmailDomain { Id = 14, Domain = "unionnikolatesla.edu.rs" },
-            new AllowedEmailDomain { Id = 15, Domain = "unt.edu.rs" },
-            new AllowedEmailDomain { Id = 16, Domain = "privrednaakademija.edu.rs" },
-            new AllowedEmailDomain { Id = 17, Domain = "mbuniverzitet.edu.rs" },
-            new AllowedEmailDomain { Id = 18, Domain = "uninp.edu.rs" }
-        );
     }
 }

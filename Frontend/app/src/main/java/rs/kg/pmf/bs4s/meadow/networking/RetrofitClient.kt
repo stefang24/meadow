@@ -10,7 +10,7 @@ import rs.kg.pmf.bs4s.meadow.Services.ChatApiService
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
-
+import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 object RetrofitClient {
 
     private const val TAG = "RetrofitClient"
@@ -18,6 +18,7 @@ object RetrofitClient {
     private lateinit var prefs: SharedPreferencesManager
     private lateinit var userServiceImpl: UserService
     private lateinit var authUserServiceImpl: UserService
+    private lateinit var academicServiceImpl: AcademicService
     private lateinit var chatApiService : ChatApiService
 
     @Synchronized
@@ -36,6 +37,7 @@ object RetrofitClient {
             .build()
 
         authUserServiceImpl = authRetrofit.create(UserService::class.java)
+        academicServiceImpl = authRetrofit.create(AcademicService::class.java)
 
         // --- 2. OkHttpClient ZA SVE OSTALO (Sa tokenima i refresh-om) ---
         val okHttpClient = OkHttpClient.Builder()
@@ -77,4 +79,8 @@ object RetrofitClient {
     val serviceWithoutAuth: UserService
         get() = if (::authUserServiceImpl.isInitialized) authUserServiceImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan.")
+
+    val academicService: AcademicService
+        get() = if (::academicServiceImpl.isInitialized) academicServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 }

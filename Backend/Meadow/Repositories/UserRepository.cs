@@ -8,7 +8,7 @@ namespace Meadow.Repositories
     public class UserRepository
     {
         private readonly MeadowDbContext _context;
-        
+
         public UserRepository(MeadowDbContext context)
         {
             _context = context;
@@ -46,10 +46,11 @@ namespace Meadow.Repositories
 
             return "Profil je ažuriran";
         }
+
         public async Task<User?> GetOnlyUserByIdAsync(long userId)
         {
             return await _context.Users.FindAsync(userId);
-        } 
+        }
 
         public async Task SaveChangesAsync()
         {
@@ -85,13 +86,12 @@ namespace Meadow.Repositories
         {
             return await _context.Users.FirstOrDefaultAsync(x => x.Email == email);
         }
+
         public async Task<User?> GetByEmailAndPasswordAsync(string email, string password)
         {
             return await _context.Users
                 .FirstOrDefaultAsync(u => u.Email == email && u.Password == password);
-            //hashiranje 
         }
-
 
         public async Task<User?> InsertUserAsync(User user)
         {
@@ -115,11 +115,51 @@ namespace Meadow.Repositories
             _context.Users.Update(user);
             await _context.SaveChangesAsync();
         }
+
         public async Task<User?> GetUserByRefreshTokenAsync(string refreshToken)
         {
             return await _context.Users.FirstOrDefaultAsync(u => u.RefreshToken == refreshToken);
         }
 
+        public async Task<long?> GetOrCreateFacultyStudyProgramAsync(long universityId, long facultyId, long programId)
+        {
+            try
+            {
+                var existingProgram = await _context.FacultyStudyPrograms
+                    .FirstOrDefaultAsync(fsp =>
+                        fsp.FacultyId == facultyId &&
+                        fsp.StudyProgramId == programId);
+
+                if (existingProgram != null)
+                {
+                    return existingProgram.Id;
+                }
+
+                var facultyExists = await _context.Faculties.AnyAsync(f => f.Id == facultyId);
+                var programExists = await _context.StudyPrograms.AnyAsync(sp => sp.Id == programId);
+
+                if (!facultyExists || !programExists)
+                {
+                    return null;
+                }
+
+                var newProgram = new FacultyStudyProgram
+                {
+                    FacultyId = facultyId,
+                    StudyProgramId = programId
+                };
+
+                await _context.FacultyStudyPrograms.AddAsync(newProgram);
+                await _context.SaveChangesAsync();
+
+                return newProgram.Id;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška pri kreiranju FacultyStudyProgram: {ex.Message}");
+                return null;
+            }
+        }
         /// <summary>
         /// Filtrira korisnike dinamički na osnovu kriterijuma.
         /// Vraća Tuple: Item1 = Listu paginiranih korisnika, Item2 = Ukupan broj rezultata.

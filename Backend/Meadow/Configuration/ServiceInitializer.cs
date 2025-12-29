@@ -25,6 +25,7 @@ namespace Meadow.Configuration
             services.AddScoped<StudyProgramService>();
             services.AddScoped<StudyProgramRepository>();
             services.AddScoped<IMLService, MLService>();
+            services.AddScoped<EmailDomainService>();
 
             services.AddTransient<IEmailService, EmailService>();
 

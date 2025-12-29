@@ -11,6 +11,7 @@ object Routes {
 
     var AcademicDetails="AcademicDetails"
 
+    var Map="MapScreen"
     var ChatList = "chat_list"
 
     fun chat(
