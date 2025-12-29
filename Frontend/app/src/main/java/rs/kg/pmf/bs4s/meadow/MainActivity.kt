@@ -194,6 +194,10 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.AcademicDetails) {
                         AcademicDetailsScreen(navController, academicViewModel)
                     }
+                    composable(Routes.Map){
+                        MapScreen(navController)
+                    }
+
                 }
                 }
             }
