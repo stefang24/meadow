@@ -274,8 +274,7 @@ namespace Meadow.Services
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
         }
-
-        public async Task<UserResponseDto?> LoginAsync(LoginRequestDto request)
+        public async Task<LoginResponse> LoginAsync(LoginRequestDto request)
         {
             var existingUser = await _repository.GetByEmailAndPasswordAsync(
                 request.Email,
@@ -287,7 +286,23 @@ namespace Meadow.Services
                 return null;
             }
 
-            return _mapper.Map<UserResponseDto>(existingUser);
+            return new LoginResponse { Id = existingUser.Id , Jwt = GenerateJwtToken(existingUser, _jwtSettings) };
+        }
+
+        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto) 
+        {
+            var (users, totalCount) = await _repository.SearchUsersAsync(searchDto);
+            var userDtos = _mapper.Map<List<UserSearchResponseDto>>(users);
+
+            var response = new PaginationResponse<UserSearchResponseDto>
+            (
+                items: userDtos,
+                count: totalCount,
+                pageNumber: searchDto.PageNumber,
+                pageSize: searchDto.PageSize
+            );
+
+            return response;
         }
 
         public async Task<(bool Success, string Message, string? ProfileImageUrl)> SubmitAcademicDetailsAsync(

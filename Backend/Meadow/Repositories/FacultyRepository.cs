@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Repositories
 {
-    public class FacultyRepository
+    public class FacultyRepository : IFacultyRepository
     {
         private readonly MeadowDbContext _context;
 
@@ -12,10 +12,12 @@ namespace Meadow.Repositories
         {
             _context = context;
         }
-        public async Task<List<Faculty>> GetAllFacultiesAsync()
+
+        public async Task<List<Faculty>> GetAllAsync()
         {
             return await _context.Faculties.ToListAsync();
         }
+
         public async Task<List<FacultyStudyProgram>> GetFacultyStudyProgramsAsync()
         {
             return await _context.FacultyStudyPrograms

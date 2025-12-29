@@ -7,8 +7,19 @@ object Routes {
     var Home = "MainScreen"
     var Interests = "InterestSelectionScreen"
     var Verification="Verification"
+    var Search = "SearchScreen"
 
     var AcademicDetails="AcademicDetails"
 
     var Map="MapScreen"
+    var ChatList = "chat_list"
+
+    fun chat(
+        chatId: Long,
+        chatName: String = "",
+        chatType: String = "Private",
+        recipientUserId: Long = 1
+    ): String {
+        return "chat/$chatId?chatName=$chatName&chatType=$chatType&recipientUserId=$recipientUserId"
+    }
 }

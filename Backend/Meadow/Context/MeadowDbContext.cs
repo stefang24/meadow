@@ -16,6 +16,12 @@ public partial class MeadowDbContext : DbContext
     public DbSet<Faculty> Faculties { get; set; }
     public DbSet<StudyProgram> StudyPrograms { get; set; }
     public DbSet<Interest> Interests { get; set; }
+    public DbSet<Chat> Chats { get; set; }
+    public DbSet<ChatParticipant> ChatParticipants { get; set; }
+    public DbSet<Message> Messages { get; set; }
+    public DbSet<MessageReadReceipt> MessageReadReceipts { get; set; }
+    public DbSet<UserConnection> UserConnections { get; set; }
+
     public virtual DbSet<AllowedEmailDomain> AllowedEmailDomains { get; set; }// ovde sam stavio virtual zbog lazy loadinga :)
 
 
@@ -57,5 +63,48 @@ public partial class MeadowDbContext : DbContext
             .WithMany(fsp => fsp.EnrolledUsers)
             .HasForeignKey(u => u.FacultyStudyProgramId);
 
+        modelBuilder.Entity<ChatParticipant>()
+            .HasIndex(cp => new { cp.ChatId, cp.UserId })
+            .IsUnique();
+
+        modelBuilder.Entity<MessageReadReceipt>().HasOne(e => e.Message)
+                    .WithMany(m => m.ReadReceipts)
+                    .HasForeignKey(e => e.MessageId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MessageReadReceipt>().HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Message>().HasOne(e => e.Chat)
+                    .WithMany(c => c.Messages)
+                    .HasForeignKey(e => e.ChatId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Message>().HasOne(e => e.Sender)
+            .WithMany(u => u.Messages)
+            .HasForeignKey(e => e.SenderId)
+            .OnDelete(DeleteBehavior.Restrict); 
+
+        modelBuilder.Entity<Message>().HasOne(e => e.ReplyToMessage)
+            .WithMany()
+            .HasForeignKey(e => e.ReplyToMessageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChatParticipant>().HasOne(e => e.Chat)
+                    .WithMany(c => c.Participants)
+                    .HasForeignKey(e => e.ChatId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChatParticipant>().HasOne(e => e.User)
+            .WithMany(u => u.ChatParticipants)
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UserConnection>().HasOne(e => e.User)
+                    .WithMany(u => u.Connections)
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
     }
 }

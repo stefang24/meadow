@@ -13,17 +13,23 @@ namespace Meadow.Configuration
             services.AddMapster();
 
             services.AddScoped<UserRepository>();
+            services.AddScoped<IUniversityRepository, UniversityRepository>();
+            services.AddScoped<IFacultyRepository, FacultyRepository>();
+            services.AddScoped<IInterestRepository, InterestRepository>();
+
+
             services.AddScoped<UserService>();
+            services.AddScoped<ILookupService, LookupService>();
             services.AddScoped<FacultyService>();
             services.AddScoped<UniversityService>();
             services.AddScoped<StudyProgramService>();
-            services.AddScoped<FacultyRepository>();
-            services.AddScoped<UniversityRepository>();
             services.AddScoped<StudyProgramRepository>();
             services.AddScoped<IMLService, MLService>();
             services.AddScoped<EmailDomainService>();
 
             services.AddTransient<IEmailService, EmailService>();
+
+            services.AddSignalR();
             return services;
         }
     }

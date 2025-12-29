@@ -160,5 +160,82 @@ namespace Meadow.Repositories
                 return null;
             }
         }
+        /// <summary>
+        /// Filtrira korisnike dinamički na osnovu kriterijuma.
+        /// Vraća Tuple: Item1 = Listu paginiranih korisnika, Item2 = Ukupan broj rezultata.
+        /// </summary>
+        public async Task<Tuple<List<User>, int>> SearchUsersAsync(UserSearchRequestDto searchDto)
+        {
+            IQueryable<User> query = _context.Users
+                .Include(u => u.UserInterests)
+                    .ThenInclude(ui => ui.Interest)
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.Faculty)
+                        .ThenInclude(f => f.University)
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.StudyProgram);
+
+            if (searchDto.Cities != null && searchDto.Cities.Any())
+            {
+                query = query.Where(u => searchDto.Cities.Contains(u.City));
+            }
+
+            if (searchDto.Genders != null && searchDto.Genders.Any())
+            {
+                query = query.Where(u => searchDto.Genders.Contains(u.Gender));
+            }
+
+            if (searchDto.StudyLevels != null && searchDto.StudyLevels.Any())
+            {
+                query = query.Where(u => searchDto.StudyLevels.Contains(u.StudyLevel));
+            }
+
+            bool hasUniversityFilter = searchDto.UniversityIds != null && searchDto.UniversityIds.Any();
+            bool hasFacultyFilter = searchDto.FacultyNames != null && searchDto.FacultyNames.Any();
+
+            if (hasUniversityFilter && hasFacultyFilter)
+            {
+                // Both filters: Faculty name AND University must match
+                query = query.Where(u => u.FacultyStudyProgram != null
+                                      && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name)
+                                      && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
+            }
+            else if (hasFacultyFilter)
+            {
+                // Only Faculty filter
+                query = query.Where(u => u.FacultyStudyProgram != null
+                                      && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name));
+            }
+            else if (hasUniversityFilter)
+            {
+                // Only University filter
+                query = query.Where(u => u.FacultyStudyProgram != null
+                                      && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
+            }
+
+            if (searchDto.InterestNames != null && searchDto.InterestNames.Any())
+            {
+                query = query.Where(u => u.UserInterests
+                    .Any(ui => searchDto.InterestNames.Select(n => n.ToLower()).Contains(ui.Interest.Name.ToLower())));
+            }
+
+            if (searchDto.ActivityTypes != null && searchDto.ActivityTypes.Any())
+            {
+                query = query.Where(u => u.UserInterests
+                    .Any(ui => searchDto.ActivityTypes.Contains(ui.Interest.Category)));
+            }
+
+            int totalCount = await query.CountAsync();
+
+            query = query.OrderBy(u => u.FirstName);
+
+            var paginatedQuery = query
+                .Skip((searchDto.PageNumber - 1) * searchDto.PageSize)
+                .Take(searchDto.PageSize);
+
+            var users = await paginatedQuery.ToListAsync();
+
+            return new Tuple<List<User>, int>(users, totalCount);
+        }
     }
 }
