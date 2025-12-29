@@ -44,10 +44,11 @@ import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
+import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
+
 import rs.kg.pmf.bs4s.meadow.pages.*
 import androidx.compose.ui.Modifier
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
-import MainScreen
 
 //const val BASE_URL = "http://10.0.2.2:5000/" Za Docker kada se koristi Emulator
 const val BASE_URL = "http://192.168.0.26:5051/"
@@ -66,6 +67,8 @@ val searchService: SearchService = SearchService(userSearchApi, lookupApi)
 val searchViewModelFactory = SearchViewModelFactory(searchService)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)
 val apiService: ApiService = retrofit.create(ApiService::class.java)
+
+val meetingsApi: MeetingsApi = retrofit.create(MeetingsApi::class.java)
 
 private const val TAG = "MEADOW_LOG"
 
@@ -130,10 +133,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
-                composable(Routes.Home){
-                    MainScreen(searchViewModelFactory = searchViewModelFactory)
-                }
-                
+
 
                 composable(Routes.Profil) {
                     ProfileScreen(navController, onInterestsClick = { navController.navigate(Routes.Interests) })
@@ -162,7 +162,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 composable(Routes.AcademicDetails) { AcademicDetailsScreen(navController, academicViewModel) }
-                composable(Routes.Home) { MainScreen() }
             }
         }
     }

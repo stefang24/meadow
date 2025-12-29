@@ -27,4 +27,11 @@ interface LookupApi {
         @Query("pageNumber") pageNumber: Int,
         @Query("pageSize") pageSize: Int
     ): PaginationResponse<InterestLookupDto>
+
+    @GET("api/lookup/activity-types")
+    suspend fun getActivityTypes(): List<LookupDto>
+
+    @GET("api/lookup/interests")
+    suspend fun getInterestsSimple(): List<LookupDto>
+
 }
