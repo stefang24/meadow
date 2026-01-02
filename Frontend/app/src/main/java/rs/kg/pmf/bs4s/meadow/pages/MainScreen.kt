@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
@@ -30,6 +31,9 @@ import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
 import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.BASE_URL
+import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
+import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+import rs.kg.pmf.bs4s.meadow.pages.Login
 
 const val TAG = "NavigationDebug"
 

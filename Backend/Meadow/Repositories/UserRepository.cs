@@ -87,10 +87,10 @@ namespace Meadow.Repositories
             return await _context.Users.FirstOrDefaultAsync(x => x.Email == email);
         }
 
-        public async Task<User?> GetByEmailAndPasswordAsync(string email, string password)
+        public async Task<User?> GetByEmailAsync(string email)
         {
             return await _context.Users
-                .FirstOrDefaultAsync(u => u.Email == email && u.Password == password);
+                .FirstOrDefaultAsync(u => u.Email == email);
         }
 
         public async Task<User?> InsertUserAsync(User user)

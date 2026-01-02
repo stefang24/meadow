@@ -55,6 +55,7 @@ import kotlin.math.log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 
 
@@ -114,8 +115,6 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
     ) { uri: Uri? ->
         selectedImageUri = uri
     }
-
-
 
     val filteredFaculties = allFaculties.filter { faculty ->
         faculty.universityId == selectedUniversity?.id
@@ -217,7 +216,7 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
                             Button(
                                 onClick = { viewModel.updateProfileImage(context, selectedImageUri) },
                                 modifier = Modifier
-                                    .height(30.dp),
+                                    .height(40.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Yellow,
                                     contentColor = Black
@@ -280,6 +279,18 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
                             ), border = BorderStroke(2.dp, Black)
                         ) {
                             Text("Izmeni šifru")
+                        }
+
+                        Button(
+                            onClick = { prefsManager.clearAll() },
+                            modifier = Modifier
+                                .height(40.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Yellow,
+                                contentColor = Black
+                            ), border = BorderStroke(2.dp, Black)
+                        ) {
+                            Text("Logout")
                         }
                     }
                 }

@@ -276,9 +276,8 @@ namespace Meadow.Services
         }
         public async Task<LoginResponse> LoginAsync(LoginRequestDto request)
         {
-            var existingUser = await _repository.GetByEmailAndPasswordAsync(
-                request.Email,
-                request.Password
+            var existingUser = await _repository.GetByEmailAsync(
+                request.Email
             );
 
             if (existingUser == null)
@@ -286,7 +285,12 @@ namespace Meadow.Services
                 return null;
             }
 
-            return new LoginResponse { Id = existingUser.Id , Jwt = GenerateJwtToken(existingUser, _jwtSettings) };
+            if(existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
+            {
+                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings) };
+            }
+
+            return null;
         }
 
         public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto) 
