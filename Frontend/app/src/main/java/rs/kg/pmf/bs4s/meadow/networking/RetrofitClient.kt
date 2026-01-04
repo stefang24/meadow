@@ -6,10 +6,11 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.BASE_URL
+import rs.kg.pmf.bs4s.meadow.Services.ChatApiService
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
-
+import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 object RetrofitClient {
 
     private const val TAG = "RetrofitClient"
@@ -17,6 +18,8 @@ object RetrofitClient {
     private lateinit var prefs: SharedPreferencesManager
     private lateinit var userServiceImpl: UserService
     private lateinit var authUserServiceImpl: UserService
+    private lateinit var academicServiceImpl: AcademicService
+    private lateinit var chatApiService : ChatApiService
 
     @Synchronized
     fun init(context: Context) {
@@ -34,6 +37,7 @@ object RetrofitClient {
             .build()
 
         authUserServiceImpl = authRetrofit.create(UserService::class.java)
+        academicServiceImpl = authRetrofit.create(AcademicService::class.java)
 
         // --- 2. OkHttpClient ZA SVE OSTALO (Sa tokenima i refresh-om) ---
         val okHttpClient = OkHttpClient.Builder()
@@ -53,6 +57,8 @@ object RetrofitClient {
 
         userServiceImpl = mainRetrofit.create(UserService::class.java)
         Log.d(TAG, "RetrofitClient inicijalizovan sa UserService-om")
+
+        chatApiService = mainRetrofit.create(ChatApiService::class.java)
     }
 
     /**
@@ -63,10 +69,18 @@ object RetrofitClient {
         get() = if (::userServiceImpl.isInitialized) userServiceImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
+    val chatService: ChatApiService
+        get() = if (::chatApiService.isInitialized) chatApiService
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
     /**
      * Koristi ovo ISKLJUČIVO za Login i Registraciju.
      */
     val serviceWithoutAuth: UserService
         get() = if (::authUserServiceImpl.isInitialized) authUserServiceImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan.")
+
+    val academicService: AcademicService
+        get() = if (::academicServiceImpl.isInitialized) academicServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 }

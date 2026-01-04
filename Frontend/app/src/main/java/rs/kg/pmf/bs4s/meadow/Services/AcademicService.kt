@@ -9,17 +9,17 @@ import rs.kg.pmf.bs4s.meadow.Views.Program
 import rs.kg.pmf.bs4s.meadow.models.User
 
 interface AcademicService {
-    @GET("api/academic/universities")
+    @GET("api/university/")
     suspend fun getUniversites(
     ): List<University>
 
-    @GET("api/academic/faculties")
+    @GET("api/faculty/by-university/{universityId}")
     suspend fun getFaculties(
-        @Query("universityId") universityId: Int
+        @Path("universityId") universityId: Int
     ): List<Faculty>
 
-    @GET("api/academic/programs")
+    @GET("api/program/by-faculty/{facultyId}")
     suspend fun getPrograms(
-        @Query("facultyId") facultyId: Int
+        @Path("facultyId") facultyId: Int
     ): List<Program>
 }

@@ -1,16 +1,22 @@
 package rs.kg.pmf.bs4s.meadow.Services
 
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
+import rs.kg.pmf.bs4s.meadow.models.AcademicDetailsResponse
 import rs.kg.pmf.bs4s.meadow.models.User
 import rs.kg.pmf.bs4s.meadow.models.UserRegistration
 import rs.kg.pmf.bs4s.meadow.models.UserRegistrationResponse
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
+import rs.kg.pmf.bs4s.meadow.models.LoginResponse
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
@@ -37,8 +43,22 @@ interface UserService {
     @POST("api/user/login")
     suspend fun login(
         @Body request: LoginRequestDto
-    ): Response<UserResponseDto>
+    ): Response<LoginResponse>
 
     @GET("api/user/test")
     suspend fun testJwt(): retrofit2.Response<Unit>
+
+    @Multipart
+    @POST("api/user/academic-details")
+    suspend fun submitAcademicDetails(
+        @Part("firstName") firstName: RequestBody,
+        @Part("lastName") lastName: RequestBody,
+        @Part("city") city: RequestBody,
+        @Part("gender") gender: RequestBody,
+        @Part("studyLevel") studyLevel: RequestBody,
+        @Part("universityId") universityId: RequestBody,
+        @Part("facultyId") facultyId: RequestBody,
+        @Part("programId") programId: RequestBody,
+        @Part image: MultipartBody.Part?
+    ): Response<AcademicDetailsResponse>
 }

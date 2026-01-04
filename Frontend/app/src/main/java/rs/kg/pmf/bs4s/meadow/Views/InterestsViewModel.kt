@@ -46,15 +46,15 @@ class InterestsViewModel(private val apiService: ApiService) : ViewModel() {
         _allInterests.value = updatedList
     }
     init {
-        getAllInterests()
+        //getAllInterests()
     }
-    fun saveInterests() {
+    fun saveInterests(id: Long) {
         viewModelScope.launch {
             try {
                 val selected = _allInterests.value!!.filter { it.isSelected }
                 apiService.updateInterests(
                     UpdateInterestDto(
-                        1,
+                        id,
                         selected.map { interestItem -> interestItem.id })
                 )
             } catch (e: Exception) {
@@ -66,10 +66,10 @@ class InterestsViewModel(private val apiService: ApiService) : ViewModel() {
         }
     }
 
-     fun getAllInterests() {
+     fun getAllInterests(id: Long) {
          viewModelScope.launch {
              _isLoading.value = true
-             _allUserInterests.value = apiService.getUserById(1).userInterests
+             _allUserInterests.value = apiService.getUserById(id).userInterests
              _allInterests.value = apiService.getAllInterests().map { interest ->
                  InterestItem(
                      interest.id,

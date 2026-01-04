@@ -18,6 +18,22 @@ import androidx.compose.runtime.getValue
 import androidx.navigation.compose.currentBackStackEntryAsState
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.SearchScreen
+import android.provider.Settings
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import rs.kg.pmf.bs4s.meadow.manager.ChatManager
+import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
+import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
+import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import rs.kg.pmf.bs4s.meadow.BASE_URL
+import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
+import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+import rs.kg.pmf.bs4s.meadow.pages.Login
 
 const val TAG = "NavigationDebug"
 
@@ -25,6 +41,35 @@ const val TAG = "NavigationDebug"
 @Composable
 fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
     val navController = rememberNavController()
+    val context = LocalContext.current
+
+    val prefsManager = remember { SharedPreferencesManager(context) }
+
+    val chatManager = remember {
+        ChatManager(BASE_URL) {
+            prefsManager.getJwtToken() ?: ""
+        }
+    }
+
+    LaunchedEffect(chatManager) {
+        val deviceId = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ANDROID_ID
+        )
+
+        chatManager.connect(
+            deviceType = "Android",
+            deviceId = deviceId
+        ) {
+            Log.d("Chat", "Connected to SignalR from MainScreen")
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            chatManager.disconnect()
+        }
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -34,14 +79,6 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
         Log.d(TAG, "Trenutna ruta: $currentRoute")
     }
 
-    val sampleProfile = UserProfile(
-        imePrezime = "Luka Milinkovic",
-        titula = "Računarstvo i Informatika, III godina, Univerzitet u Beogradu",
-        grad = "Beograd",
-        avatarUrl = "https://i.pinimg.com/736x/25/78/61/25786134576ce0344893b33a051160b1.jpg",
-        akademskaInteresovanja = listOf("AI", "ML"),
-        hobiInteresovanja = listOf("Planinarenje", "Čitanje")
-    )
     Scaffold(
         bottomBar = {
             BottomBar(navController = navController)
@@ -62,12 +99,61 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
             composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
             composable("Destinations.EVENTS_ROUTE") { Text("Događaji Screen") }
             composable(Routes.Interests) {
-                InterestSelectionScreen(onBack = { navController.popBackStack() })
+                InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
             }
             composable(Routes.Profil) {
                 ProfileScreen(navController, onInterestsClick = {
                     navController.navigate(Routes.Interests)
+                }, onChatClick = {
+                    navController.navigate(Routes.ChatList)
                 })
+            }
+            composable(Routes.ChatList) {
+                ChatListScreen(
+                    navController = navController,
+                    chatManager = chatManager
+                )
+            }
+
+            composable(
+                route = "chat/{chatId}?chatName={chatName}&chatType={chatType}&recipientUserId={recipientUserId}&chatImage={chatImage}",
+                arguments = listOf(
+                    navArgument("chatId") { type = NavType.LongType },
+                    navArgument("chatName") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument("chatType") {
+                        type = NavType.StringType
+                        defaultValue = "Private"
+                    },
+                    navArgument("recipientUserId") {
+                        type = NavType.LongType
+                        defaultValue = 0L
+                    },
+                    navArgument("chatImage") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    }
+                )
+            ) { backStackEntry ->
+                val chatId = backStackEntry.arguments?.getLong("chatId") ?: 0L
+                val chatName = backStackEntry.arguments?.getString("chatName") ?: ""
+                val chatType = backStackEntry.arguments?.getString("chatType") ?: "Private"
+                val recipientUserId = backStackEntry.arguments?.getLong("recipientUserId") ?: 0L
+                val chatImage = backStackEntry.arguments?.getString("chatImage") ?: ""
+                val currentUserId = prefsManager.getUserId()
+
+                ChatScreen(
+                    navController = navController,
+                    chatId = chatId,
+                    chatName = chatName,
+                    chatType = chatType,
+                    recipientUserId = recipientUserId,
+                    chatManager = chatManager,
+                    currentUserId = currentUserId,
+                    chatImage = chatImage
+                )
             }
         }
     }

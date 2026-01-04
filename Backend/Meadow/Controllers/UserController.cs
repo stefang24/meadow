@@ -162,6 +162,7 @@ namespace Meadow.Controllers
                 refreshToken = result.RefreshToken
             });
         }
+
         [HttpPost("refreshjwt")]
         public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto request)
         {
@@ -176,6 +177,7 @@ namespace Meadow.Controllers
                 refreshToken = result.RefreshToken
             });
         }
+
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
@@ -185,7 +187,6 @@ namespace Meadow.Controllers
 
                 if (result == null)
                 {
-                    
                     return Unauthorized("Pogrešan email ili lozinka.");
                 }
 
@@ -195,7 +196,8 @@ namespace Meadow.Controllers
             {
                 return StatusCode(500, $"Server error: {ex.Message}");
             }
-        }   
+        }
+
         [Authorize]
         [HttpGet("test")]
         public IActionResult TestJwt()
@@ -204,6 +206,87 @@ namespace Meadow.Controllers
             {
                 message = "JWT je validan (ili je uspešno refresovan).",
             });
+        }
+
+        [Authorize]
+        [HttpPost("academic-details")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> SubmitAcademicDetails([FromForm] UserAcademicDetailsRequestDto request)
+        {
+            try
+            {
+                var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                                  ?? User.FindFirst("sub");
+
+                if (userIdClaim == null || !long.TryParse(userIdClaim.Value, out var userId))
+                {
+                    return Unauthorized(new { message = "Nije moguće identifikovati korisnika." });
+                }
+
+                if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName))
+                {
+                    return BadRequest(new { message = "Ime i prezime su obavezni." });
+                }
+
+                if (string.IsNullOrWhiteSpace(request.City) || string.IsNullOrWhiteSpace(request.Gender) || string.IsNullOrWhiteSpace(request.StudyLevel))
+                {
+                    return BadRequest(new { message = "Grad, pol i nivo studija su obavezni." });
+                }
+
+                if (request.Image == null || request.Image.Length == 0)
+                {
+                    return BadRequest(new { message = "Profilna slika je obavezna." });
+                }
+
+                if (request.Image.Length > 10 * 1024 * 1024)
+                {
+                    return BadRequest(new { message = "Slika ne sme biti veća od 10MB." });
+                }
+
+                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+                var fileExtension = Path.GetExtension(request.Image.FileName).ToLowerInvariant();
+                if (!allowedExtensions.Contains(fileExtension))
+                {
+                    return BadRequest(new { message = "Dozvoljen je samo JPG, PNG, GIF ili WEBP format." });
+                }
+
+                var result = await _userService.SubmitAcademicDetailsAsync(
+                    userId,
+                    request.FirstName,
+                    request.LastName,
+                    request.City,
+                    request.Gender,
+                    request.StudyLevel,
+                    request.UniversityId,
+                    request.FacultyId,
+                    request.ProgramId,
+                    request.Image
+                );
+
+                if (!result.Success)
+                {
+                    return BadRequest(new { message = result.Message });
+                }
+
+                var newTokens = await _userService.GenerateTokensAfterProfileUpdateAsync(userId);
+
+                if (!newTokens.Success)
+                {
+                    return StatusCode(500, new { message = "Podaci sačuvani, ali greška pri generisanju tokena." });
+                }
+
+                return Ok(new
+                {
+                    message = "Akademski podaci uspešno sačuvani.",
+                    profileImageUrl = result.ProfileImageUrl,
+                    jwtToken = newTokens.JwtToken,
+                    refreshToken = newTokens.RefreshToken
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = $"Server greška: {ex.Message}" });
+            }
         }
     }
 }

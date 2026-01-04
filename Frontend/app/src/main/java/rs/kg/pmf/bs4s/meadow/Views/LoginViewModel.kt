@@ -2,12 +2,15 @@ package rs.kg.pmf.bs4s.meadow.Views
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
 import rs.kg.pmf.bs4s.meadow.Services.ApiServiceSingleton
+import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import rs.kg.pmf.bs4s.meadow.pages.Login
 
 data class LoginUiState(
     val email: String = "",
@@ -17,9 +20,11 @@ data class LoginUiState(
     val isLoggedIn: Boolean = false
 )
 
-class LoginViewModel : ViewModel() {
+class LoginViewModel(
+    private val prefsManager: SharedPreferencesManager
+) : ViewModel() {
 
-    private val userService = ApiServiceSingleton.apiService
+    private val userService = rs.kg.pmf.bs4s.meadow.userService
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState
@@ -57,10 +62,15 @@ class LoginViewModel : ViewModel() {
                 )
 
                 if (response.isSuccessful) {
+                    prefsManager.saveJwtToken(response.body()!!.jwt)
+                    prefsManager.saveUserId(response.body()!!.id)
+                    Log.d("", response.body()!!.jwt)
+
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isLoggedIn = true
                     )
+
                 } else if (response.code() == 401) {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
@@ -81,5 +91,17 @@ class LoginViewModel : ViewModel() {
                 )
             }
         }
+    }
+}
+
+class LoginViewModelFactory(
+    private val prefsManager: SharedPreferencesManager
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return LoginViewModel(prefsManager) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

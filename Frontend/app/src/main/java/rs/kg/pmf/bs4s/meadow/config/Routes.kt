@@ -10,4 +10,16 @@ object Routes {
     var Search = "SearchScreen"
 
     var AcademicDetails="AcademicDetails"
+
+    var Map="MapScreen"
+    var ChatList = "chat_list"
+
+    fun chat(
+        chatId: Long,
+        chatName: String = "",
+        chatType: String = "Private",
+        recipientUserId: Long = 1
+    ): String {
+        return "chat/$chatId?chatName=$chatName&chatType=$chatType&recipientUserId=$recipientUserId"
+    }
 }
