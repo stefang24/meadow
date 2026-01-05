@@ -428,5 +428,46 @@ namespace Meadow.Services
                 return (false, $"Greška pri generisanju tokena: {ex.Message}", null, null);
             }
         }
+        public async Task<LocationUpdateResponseDto> UpdateUserLocationAsync(long userId, LocationUpdateRequestDto request)
+        {
+            try
+            {
+                var timestamp = DateTimeOffset.FromUnixTimeMilliseconds(request.Timestamp).UtcDateTime;
+
+                var success = await _repository.UpdateUserLocationAsync(
+                    userId,
+                    request.Latitude,
+                    request.Longitude,
+                    timestamp
+                );
+
+                if (!success)
+                {
+                    return new LocationUpdateResponseDto
+                    {
+                        Success = false,
+                        Message = "Korisnik nije pronađen.",
+                        UserId = userId
+                    };
+                }
+
+                return new LocationUpdateResponseDto
+                {
+                    Success = true,
+                    Message = "Lokacija uspešno ažurirana.",
+                    LastUpdate = timestamp.ToString("yyyy-MM-dd HH:mm:ss"),
+                    UserId = userId
+                };
+            }
+            catch (Exception ex)
+            {
+                return new LocationUpdateResponseDto
+                {
+                    Success = false,
+                    Message = $"Greška pri ažuriranju lokacije: {ex.Message}",
+                    UserId = userId
+                };
+            }
+        }
     }
 }

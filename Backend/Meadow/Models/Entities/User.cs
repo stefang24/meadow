@@ -25,4 +25,8 @@ public class User
     public ICollection<ChatParticipant> ChatParticipants { get; set; }
     public ICollection<Message> Messages { get; set; }
     public ICollection<UserConnection> Connections { get; set; }
+
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public DateTime? LastLocationUpdate { get; set; }
 }

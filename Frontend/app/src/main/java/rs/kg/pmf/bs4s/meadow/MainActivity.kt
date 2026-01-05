@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable(Routes.Login) {
-                        val loginFactory = LoginViewModelFactory(prefsManager)
+                        val loginFactory = LoginViewModelFactory(prefsManager,context=this@MainActivity)
                         val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
                         Login(navController = navController, viewModel = loginViewModel)
                     }

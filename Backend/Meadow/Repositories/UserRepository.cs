@@ -237,5 +237,27 @@ namespace Meadow.Repositories
 
             return new Tuple<List<User>, int>(users, totalCount);
         }
+        public async Task<bool> UpdateUserLocationAsync(long userId, double latitude, double longitude, DateTime timestamp)
+        {
+            try
+            {
+                var user = await _context.Users.FindAsync(userId);
+
+                if (user == null)
+                    return false;
+
+                user.Latitude = latitude;
+                user.Longitude = longitude;
+                user.LastLocationUpdate = timestamp;
+
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška pri ažuriranju lokacije: {ex.Message}");
+                return false;
+            }
+        }
     }
 }

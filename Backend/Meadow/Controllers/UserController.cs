@@ -288,5 +288,49 @@ namespace Meadow.Controllers
                 return StatusCode(500, new { message = $"Server greška: {ex.Message}" });
             }
         }
+        [Authorize]
+        [HttpPost("update-location")]
+        [ProducesResponseType(typeof(LocationUpdateResponseDto), 200)]
+        [ProducesResponseType(401)]
+        [ProducesResponseType(400)]
+        public async Task<IActionResult> UpdateUserLocation([FromBody] LocationUpdateRequestDto request)
+        {
+            try
+            {
+                var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                                  ?? User.FindFirst("sub");
+
+                if (userIdClaim == null || !long.TryParse(userIdClaim.Value, out var userId))
+                {
+                    return Unauthorized(new { message = "Nije moguće identifikovati korisnika." });
+                }
+                if (request.Latitude < -90 || request.Latitude > 90)
+                {
+                    return BadRequest(new { message = "Latitude mora biti između -90 i 90." });
+                }
+
+                if (request.Longitude < -180 || request.Longitude > 180)
+                {
+                    return BadRequest(new { message = "Longitude mora biti između -180 i 180." });
+                }
+
+                if (request.Timestamp <= 0)
+                {
+                    return BadRequest(new { message = "Timestamp mora biti validan." });
+                }
+                var response = await _userService.UpdateUserLocationAsync(userId, request);
+
+                if (!response.Success)
+                {
+                    return BadRequest(response);
+                }
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = $"Server greška: {ex.Message}" });
+            }
+        }
     }
 }

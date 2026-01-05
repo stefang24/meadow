@@ -42,7 +42,7 @@ object LocationManager {
     }
 
     /**
-     * Proveri da li su location services (GPS/Network) omogućeni na uređaju
+     * Proveri da li su location services (GPS/Network)
      */
     fun areLocationServicesEnabled(context: Context): Boolean {
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as AndroidLocationManager
