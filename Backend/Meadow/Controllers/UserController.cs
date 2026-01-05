@@ -288,6 +288,7 @@ namespace Meadow.Controllers
                 return StatusCode(500, new { message = $"Server greška: {ex.Message}" });
             }
         }
+        //asds
         [Authorize]
         [HttpPost("update-location")]
         [ProducesResponseType(typeof(LocationUpdateResponseDto), 200)]
