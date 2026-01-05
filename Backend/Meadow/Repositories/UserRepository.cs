@@ -237,6 +237,7 @@ namespace Meadow.Repositories
 
             return new Tuple<List<User>, int>(users, totalCount);
         }
+        //test naloga 
         public async Task<bool> UpdateUserLocationAsync(long userId, double latitude, double longitude, DateTime timestamp)
         {
             try
