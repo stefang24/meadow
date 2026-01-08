@@ -52,19 +52,17 @@ import android.util.Base64
 import org.json.JSONObject
 import androidx.lifecycle.viewmodel.compose.viewModel
 import MainScreen
-
-//const val BASE_URL = "http://10.0.2.2:5000/" Za Docker kada se koristi Emulator
-
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
 
 
-const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/"
-const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026"
+const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
+//const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/"
+//const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026"
 
 //const val BASE_URL = "http://10.0.2.2:5051/"
-//const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
+const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)

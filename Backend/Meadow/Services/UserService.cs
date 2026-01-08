@@ -3,6 +3,7 @@ using Meadow.Models.Configuration;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
 using Meadow.Repositories;
+using Meadow.Services.ExternalSystems.MLService;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -19,14 +20,16 @@ namespace Meadow.Services
         private readonly IEmailService _emailService;
         private readonly JwtSettings _jwtSettings;
         private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly IMLService _mlService;
 
-        public UserService(UserRepository repository, IWebHostEnvironment webHostEnvironment, IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings)
+        public UserService(UserRepository repository, IWebHostEnvironment webHostEnvironment, IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings, IMLService mlService)
         {
             _webHostEnvironment = webHostEnvironment;
             _repository = repository;
             _mapper = mapper;
             _emailService = emailService;
             _jwtSettings = jwtSettings.Value;
+            _mlService = mlService;
         }
 
         public async Task<List<User>> GetAllUsersAsync()
@@ -58,7 +61,34 @@ namespace Meadow.Services
 
         public async Task<String> UpdateProfileAsync(UserProfileDto dto)
         {
-            return await _repository.UpdateProfileAsync(dto);
+            var result = await _repository.UpdateProfileAsync(dto);
+
+            // If update was successful AND interests were provided, regenerate embeddings
+            if (result == "Profil je ažuriran")
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(500); // Small delay to ensure DB commit
+                        var success = await _mlService.GenerateUserEmbeddingAsync(dto.Id);
+                        if (success)
+                        {
+                            Console.WriteLine($"[UserService] Successfully regenerated embeddings after profile update for user {dto.Id}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"[UserService] Failed to regenerate embeddings after profile update for user {dto.Id}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserService] Error regenerating embeddings after profile update: {ex.Message}");
+                    }
+                });
+            }
+
+            return result;
         }
 
         public async Task<string> UploadProfilePictureAsync(long userId, IFormFile file)
@@ -129,7 +159,34 @@ namespace Meadow.Services
 
         public async Task<string> UpdateInterestsAsync(UpdateInterestDto dto)
         {
-            return await _repository.UpdateInterestsAsync(dto);
+            var result = await _repository.UpdateInterestsAsync(dto);
+
+            // Regenerate embeddings after interest update (fire-and-forget)
+            if (result == "Azurirana interesovanja")
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(500); // Small delay to ensure DB commit
+                        var success = await _mlService.GenerateUserEmbeddingAsync(dto.UserId);
+                        if (success)
+                        {
+                            Console.WriteLine($"[UserService] Successfully regenerated embeddings for user {dto.UserId}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"[UserService] Failed to regenerate embeddings for user {dto.UserId}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserService] Error regenerating embeddings: {ex.Message}");
+                    }
+                });
+            }
+
+            return result;
         }
 
         public async Task<User?> GetUserByEmailAsync(string email)
@@ -157,7 +214,8 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                var verifyUrl = $"http://192.168.0.26:5051/api/user/verify?token={encodedToken}";
+                //var verifyUrl = $"http://192.168.0.13:5051/api/user/verify?token={encodedToken}";
+                var verifyUrl = $"http://10.0.2.2:5000/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,
@@ -390,6 +448,28 @@ namespace Meadow.Services
                 }
 
                 await _repository.SaveChangesAsync();
+
+                // Generate embeddings for new user profile (fire-and-forget)
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(1000); // Delay to ensure DB commit
+                        var success = await _mlService.GenerateUserEmbeddingAsync(userId);
+                        if (success)
+                        {
+                            Console.WriteLine($"[UserService] Successfully generated embeddings for user {userId}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"[UserService] Failed to generate embeddings for user {userId}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserService] Error generating embeddings: {ex.Message}");
+                    }
+                });
 
                 return (true, "Uspešno sačuvano.", profileImagePath);
             }

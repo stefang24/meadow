@@ -6,7 +6,8 @@ from app.models.schemas import RecommendUsersRequest, RecommendedUser, Interest
 
 class RecommendationService:
     def __init__(self):
-        pass
+        # Minimum similarity threshold for valid recommendations
+        self.MIN_SIMILARITY_THRESHOLD = 0.05
     
     def _calculate_study_level_proximity(self, user_level: str, candidate_level: str) -> float:
         """
@@ -101,7 +102,76 @@ class RecommendationService:
         elif level_proximity == 0.5:
             reasons.append("Slična godina studija")
         
+        # If no specific reasons, add generic one
+        if not reasons:
+            reasons.append("Kompatibilni profil")
+        
         return reasons
+    
+    async def _get_fallback_recommendations(self, user_profile: Dict, filters, limit: int) -> List[Dict]:
+        """
+        Fallback recommendations based on location and academic profile
+        Used when user has no embeddings or very low similarity scores
+        """
+        # Build filters for location-based matching
+        filter_conditions = []
+        filter_params = [user_profile["id"]]
+        param_count = 1
+        
+        # Exclude self
+        filter_conditions.append(f'u."Id" != ${param_count}')
+        
+        # Prioritize same city
+        param_count += 1
+        filter_conditions.append(f'u."City" = ${param_count}')
+        filter_params.append(user_profile["city"])
+        
+        # Apply user-provided filters
+        if filters:
+            if filters.faculty:
+                param_count += 1
+                filter_conditions.append(f'f."Name" = ${param_count}')
+                filter_params.append(filters.faculty)
+            
+            if filters.gender:
+                param_count += 1
+                filter_conditions.append(f'u."Gender" = ${param_count}')
+                filter_params.append(filters.gender)
+            
+            if filters.study_level:
+                param_count += 1
+                filter_conditions.append(f'u."StudyLevel" = ${param_count}')
+                filter_params.append(filters.study_level)
+        
+        where_clause = " AND ".join(filter_conditions)
+        
+        # Get candidates from same city/university
+        query = f"""
+        SELECT 
+            u."Id" as id,
+            u."FirstName" as "firstName",
+            u."LastName" as "lastName",
+            u."City" as city,
+            u."Gender" as gender,
+            u."StudyLevel" as "studyLevel",
+            sp."Name" as "studyProgramName",
+            f."Name" as "facultyName",
+            uni."Name" as "universityName"
+        FROM "Users" u
+        LEFT JOIN "FacultyStudyPrograms" fsp ON u."FacultyStudyProgramId" = fsp."Id"
+        LEFT JOIN "StudyPrograms" sp ON fsp."StudyProgramId" = sp."Id"
+        LEFT JOIN "Faculties" f ON fsp."FacultyId" = f."Id"
+        LEFT JOIN "Universities" uni ON f."UniversityId" = uni."Id"
+        WHERE {where_clause}
+        ORDER BY 
+            CASE WHEN f."Name" = '{user_profile["facultyName"]}' THEN 0 ELSE 1 END,
+            CASE WHEN uni."Name" = '{user_profile["universityName"]}' THEN 0 ELSE 1 END,
+            RANDOM()
+        LIMIT {limit}
+        """
+        
+        candidates = await db.fetch_all(query, *filter_params)
+        return [dict(c) for c in candidates]
     
     async def get_recommendations(self, request: RecommendUsersRequest) -> List[RecommendedUser]:
         """
@@ -138,69 +208,81 @@ class RecommendationService:
             return []
         
         user_profile = dict(user_row)
-        user_embedding = user_profile["interest_embedding"]
+        user_embedding = user_profile.get("interest_embedding")
         
-        if not user_embedding:
-            # User has no embedding yet
-            return []
+        # Check if user has embedding
+        use_fallback = user_embedding is None
         
-        # 2. Build SQL filters for hard constraints
-        filter_conditions = []
-        filter_params = [user_embedding, user_id]
-        param_count = 2
-        
-        # Exclude self
-        filter_conditions.append(f'u."Id" != ${param_count}')
-        
-        # Apply optional filters
-        if filters:
-            if filters.city:
-                param_count += 1
-                filter_conditions.append(f'u."City" = ${param_count}')
-                filter_params.append(filters.city)
+        if not use_fallback:
+            # 2. Build SQL filters for hard constraints
+            filter_conditions = []
+            filter_params = [user_embedding, user_id]
+            param_count = 2
             
-            if filters.faculty:
-                param_count += 1
-                filter_conditions.append(f'f."Name" = ${param_count}')
-                filter_params.append(filters.faculty)
+            # Exclude self
+            filter_conditions.append(f'u."Id" != ${param_count}')
             
-            if filters.gender:
-                param_count += 1
-                filter_conditions.append(f'u."Gender" = ${param_count}')
-                filter_params.append(filters.gender)
+            # Apply optional filters
+            if filters:
+                if filters.city:
+                    param_count += 1
+                    filter_conditions.append(f'u."City" = ${param_count}')
+                    filter_params.append(filters.city)
+                
+                if filters.faculty:
+                    param_count += 1
+                    filter_conditions.append(f'f."Name" = ${param_count}')
+                    filter_params.append(filters.faculty)
+                
+                if filters.gender:
+                    param_count += 1
+                    filter_conditions.append(f'u."Gender" = ${param_count}')
+                    filter_params.append(filters.gender)
+                
+                if filters.study_level:
+                    param_count += 1
+                    filter_conditions.append(f'u."StudyLevel" = ${param_count}')
+                    filter_params.append(filters.study_level)
             
-            if filters.study_level:
-                param_count += 1
-                filter_conditions.append(f'u."StudyLevel" = ${param_count}')
-                filter_params.append(filters.study_level)
+            where_clause = " AND ".join(filter_conditions) if filter_conditions else "1=1"
+            
+            # 3. Execute vector similarity search with pgvector
+            candidates_query = f"""
+            SELECT 
+                u."Id" as id,
+                u."FirstName" as "firstName",
+                u."LastName" as "lastName",
+                u."City" as city,
+                u."Gender" as gender,
+                u."StudyLevel" as "studyLevel",
+                sp."Name" as "studyProgramName",
+                f."Name" as "facultyName",
+                uni."Name" as "universityName",
+                1 - (ue.interest_embedding <=> $1::vector) as similarity_score
+            FROM "Users" u
+            LEFT JOIN "FacultyStudyPrograms" fsp ON u."FacultyStudyProgramId" = fsp."Id"
+            LEFT JOIN "StudyPrograms" sp ON fsp."StudyProgramId" = sp."Id"
+            LEFT JOIN "Faculties" f ON fsp."FacultyId" = f."Id"
+            LEFT JOIN "Universities" uni ON f."UniversityId" = uni."Id"
+            JOIN user_embeddings ue ON u."Id" = ue.user_id
+            WHERE {where_clause}
+            ORDER BY ue.interest_embedding <=> $1::vector
+            LIMIT {limit * 3}
+            """
+            
+            candidates = await db.fetch_all(candidates_query, *filter_params)
+            
+            # Check if we got any decent matches
+            if not candidates or max(float(c["similarity_score"]) for c in candidates) < self.MIN_SIMILARITY_THRESHOLD:
+                print(f"[RecommendationService] Low similarity scores for user {user_id}, using fallback")
+                use_fallback = True
         
-        where_clause = " AND ".join(filter_conditions) if filter_conditions else "1=1"
-        
-        # 3. Execute vector similarity search with pgvector
-        candidates_query = f"""
-        SELECT 
-            u."Id" as id,
-            u."FirstName" as "firstName",
-            u."LastName" as "lastName",
-            u."City" as city,
-            u."Gender" as gender,
-            u."StudyLevel" as "studyLevel",
-            sp."Name" as "studyProgramName",
-            f."Name" as "facultyName",
-            uni."Name" as "universityName",
-            1 - (ue.interest_embedding <=> $1::vector) as similarity_score
-        FROM "Users" u
-        LEFT JOIN "FacultyStudyPrograms" fsp ON u."FacultyStudyProgramId" = fsp."Id"
-        LEFT JOIN "StudyPrograms" sp ON fsp."StudyProgramId" = sp."Id"
-        LEFT JOIN "Faculties" f ON fsp."FacultyId" = f."Id"
-        LEFT JOIN "Universities" uni ON f."UniversityId" = uni."Id"
-        JOIN user_embeddings ue ON u."Id" = ue.user_id
-        WHERE {where_clause}
-        ORDER BY ue.interest_embedding <=> $1::vector
-        LIMIT {limit * 2}
-        """
-        
-        candidates = await db.fetch_all(candidates_query, *filter_params)
+        # Use fallback if needed
+        if use_fallback:
+            candidates = await self._get_fallback_recommendations(user_profile, filters, limit)
+            # Assign default similarity scores for fallback
+            for candidate in candidates:
+                candidate["similarity_score"] = 0.1  # Low default score
         
         # 4. Apply business rule boosts and re-rank
         scored_candidates = []
@@ -208,7 +290,7 @@ class RecommendationService:
             candidate_dict = dict(candidate)
             
             # Vector similarity (0-1)
-            similarity_score = float(candidate_dict["similarity_score"])
+            similarity_score = float(candidate_dict.get("similarity_score", 0.1))
             
             # Business boost (0-1)
             business_boost = self._calculate_business_boost(user_profile, candidate_dict)

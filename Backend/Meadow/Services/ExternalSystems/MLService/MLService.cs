@@ -1,25 +1,17 @@
 ﻿using Meadow.Common.ConfigProvider;
 using Meadow.Common.ExternalHttpClient;
+using Meadow.Common.Helpers.JsonHelper;
+using Meadow.Models.DTOs;
 
 namespace Meadow.Services.ExternalSystems.MLService
 {
     public class MLService : IMLService
     {
-
         public MLService()
         {
         }
 
-        public async Task<string?> GetRecommendedUsersAsync()
-        {
-            var url = $"{ConfigProvider.MLServiceBaseUrl}{ConfigProvider.RecommendUsersEndpoint}";
-            var body = "{}";
-
-            var response = await ExternalHttpClient.SendAsync(HttpMethod.Post, url, body, ConfigProvider.ContentType);
-            if (response == null) return null;
-
-            return await response.Content.ReadAsStringAsync();
-        }
+        // === EXISTING METHODS ===
 
         public async Task<string?> ValidateImageAsync(string imageBase64)
         {
@@ -41,6 +33,105 @@ namespace Meadow.Services.ExternalSystems.MLService
             if (response == null) return null;
 
             return await response.Content.ReadAsStringAsync();
+        }
+
+        // === NEW METHODS FOR RECOMMENDATION SYSTEM ===
+
+        public async Task<bool> GenerateUserEmbeddingAsync(long userId)
+        {
+            try
+            {
+                var url = $"{ConfigProvider.MLServiceBaseUrl}/api/embeddings/generate/{userId}";
+
+                var response = await ExternalHttpClient.SendAsync(HttpMethod.Post, url);
+
+                if (response == null || !response.IsSuccessStatusCode)
+                {
+                    Console.WriteLine($"[MLService] Failed to generate embedding for user {userId}. Status: {response?.StatusCode}");
+                    return false;
+                }
+
+                var result = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"[MLService] Successfully generated embedding for user {userId}");
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MLService] Error generating embedding for user {userId}: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task<string?> GetRecommendedUsersAsync(long userId, RecommendationFiltersDto? filters = null, int limit = 20)
+        {
+            try
+            {
+                var url = $"{ConfigProvider.MLServiceBaseUrl}/api/recommend/users";
+
+                // Build request body matching Python service expected format
+                var requestBody = new
+                {
+                    user_id = userId,
+                    filters = filters != null ? new
+                    {
+                        city = filters.City,
+                        faculty = filters.Faculty,
+                        gender = filters.Gender,
+                        study_level = filters.StudyLevel,
+                        min_study_year = filters.MinStudyYear,
+                        max_study_year = filters.MaxStudyYear
+                    } : null,
+                    limit = limit
+                };
+
+                var body = JsonHelper.Serialize(requestBody);
+
+                var response = await ExternalHttpClient.SendAsync(HttpMethod.Post, url, body, ConfigProvider.ContentType);
+
+                if (response == null)
+                {
+                    Console.WriteLine($"[MLService] Failed to get recommendations for user {userId}. No response.");
+                    return null;
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorContent = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"[MLService] Failed to get recommendations for user {userId}. Status: {response.StatusCode}, Error: {errorContent}");
+                    return null;
+                }
+
+                var result = await response.Content.ReadAsStringAsync();
+                return result;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MLService] Error getting recommendations for user {userId}: {ex.Message}");
+                return null;
+            }
+        }
+
+        public async Task<string?> GetEmbeddingStatusAsync(long userId)
+        {
+            try
+            {
+                var url = $"{ConfigProvider.MLServiceBaseUrl}/api/embeddings/status/{userId}";
+
+                var response = await ExternalHttpClient.SendAsync(HttpMethod.Get, url);
+
+                if (response == null || !response.IsSuccessStatusCode)
+                {
+                    return null;
+                }
+
+                return await response.Content.ReadAsStringAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MLService] Error getting embedding status for user {userId}: {ex.Message}");
+                return null;
+            }
         }
     }
 }
