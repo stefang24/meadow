@@ -260,5 +260,90 @@ namespace Meadow.Repositories
                 return false;
             }
         }
+        public async Task<List<NearbyUserDto>> GetNearbyUsersAsync(long currentUserId, double radiusInKm = 1.0)
+        {
+            try
+            {
+                var currentUser = await _context.Users.FindAsync(currentUserId);
+
+                if (currentUser == null || !currentUser.Latitude.HasValue || !currentUser.Longitude.HasValue)
+                {
+                    return new List<NearbyUserDto>();
+                }
+
+                var currentLat = currentUser.Latitude.Value;
+                var currentLon = currentUser.Longitude.Value;
+
+                var usersWithLocation = await _context.Users
+                    .Where(u => u.Id != currentUserId
+                             && u.Latitude.HasValue
+                             && u.Longitude.HasValue
+                             && u.LastLocationUpdate.HasValue)
+                    .Select(u => new
+                    {
+                        u.Id,
+                        u.FirstName,
+                        u.LastName,
+                        u.Picture,
+                        Latitude = u.Latitude.Value,
+                        Longitude = u.Longitude.Value,
+                        u.LastLocationUpdate
+                    })
+                    .ToListAsync();
+
+                var nearbyUsers = new List<NearbyUserDto>();
+                var random = new Random();
+
+                foreach (var user in usersWithLocation)
+                {
+                    var distance = CalculateDistance(currentLat, currentLon, user.Latitude, user.Longitude);
+
+                    if (distance <= radiusInKm * 1000)
+                    {
+                        var offsetLat = (random.NextDouble() * 0.0018) - 0.0009;
+                        var offsetLon = (random.NextDouble() * 0.0018) - 0.0009;
+
+                        nearbyUsers.Add(new NearbyUserDto
+                        {
+                            UserId = user.Id,
+                            FirstName = user.FirstName,
+                            LastName = user.LastName,
+                            Picture = user.Picture,
+                            Latitude = user.Latitude + offsetLat,
+                            Longitude = user.Longitude + offsetLon,
+                            DistanceInMeters = Math.Round(distance, 2)
+                        });
+                    }
+                }
+
+                return nearbyUsers.OrderBy(u => u.DistanceInMeters).ToList();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška pri dohvatanju nearby korisnika: {ex.Message}");
+                return new List<NearbyUserDto>();
+            }
+        }
+
+        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
+        {
+            const double R = 6371000;
+
+            var dLat = ToRadians(lat2 - lat1);
+            var dLon = ToRadians(lon2 - lon1);
+
+            var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                    Math.Cos(ToRadians(lat1)) * Math.Cos(ToRadians(lat2)) *
+                    Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+
+            var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+
+            return R * c;
+        }
+
+        private double ToRadians(double degrees)
+        {
+            return degrees * Math.PI / 180.0;
+        }
     }
 }

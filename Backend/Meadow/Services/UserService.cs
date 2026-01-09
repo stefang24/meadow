@@ -469,5 +469,55 @@ namespace Meadow.Services
                 };
             }
         }
+        public async Task<NearbyUsersResponseDto> GetNearbyUsersAsync(long currentUserId)
+        {
+            try
+            {
+                var currentUser = await _repository.GetOnlyUserByIdAsync(currentUserId);
+
+                if (currentUser == null)
+                {
+                    return new NearbyUsersResponseDto
+                    {
+                        Success = false,
+                        Message = "Korisnik nije pronađen.",
+                        Users = new List<NearbyUserDto>(),
+                        TotalCount = 0
+                    };
+                }
+
+                if (!currentUser.Latitude.HasValue || !currentUser.Longitude.HasValue)
+                {
+                    return new NearbyUsersResponseDto
+                    {
+                        Success = false,
+                        Message = "Vaša lokacija nije dostupna. Molimo omogućite praćenje lokacije.",
+                        Users = new List<NearbyUserDto>(),
+                        TotalCount = 0
+                    };
+                }
+
+                var nearbyUsers = await _repository.GetNearbyUsersAsync(currentUserId);
+
+                return new NearbyUsersResponseDto
+                {
+                    Success = true,
+                    Message = $"Pronađeno {nearbyUsers.Count} korisnika u blizini.",
+                    Users = nearbyUsers,
+                    TotalCount = nearbyUsers.Count
+                };
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška u GetNearbyUsersAsync: {ex.Message}");
+                return new NearbyUsersResponseDto
+                {
+                    Success = false,
+                    Message = $"Server greška: {ex.Message}",
+                    Users = new List<NearbyUserDto>(),
+                    TotalCount = 0
+                };
+            }
+        }
     }
 }

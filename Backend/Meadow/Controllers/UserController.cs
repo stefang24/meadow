@@ -333,5 +333,43 @@ namespace Meadow.Controllers
                 return StatusCode(500, new { message = $"Server greška: {ex.Message}" });
             }
         }
+        [Authorize]
+        [HttpGet("nearby")]
+        [ProducesResponseType(typeof(NearbyUsersResponseDto), 200)]
+        [ProducesResponseType(401)]
+        [ProducesResponseType(400)]
+        [ProducesResponseType(500)]
+        public async Task<IActionResult> GetNearbyUsers()
+        {
+            try
+            {
+                var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
+                                  ?? User.FindFirst("sub");
+
+                if (userIdClaim == null || !long.TryParse(userIdClaim.Value, out var userId))
+                {
+                    return Unauthorized(new { message = "Nije moguće identifikovati korisnika." });
+                }
+
+                var response = await _userService.GetNearbyUsersAsync(userId);
+
+                if (!response.Success)
+                {
+                    return BadRequest(response);
+                }
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = $"Server greška: {ex.Message}",
+                    users = new List<NearbyUserDto>(),
+                    totalCount = 0
+                });
+            }
+        }
     }
 }

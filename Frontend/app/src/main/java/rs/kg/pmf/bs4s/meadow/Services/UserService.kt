@@ -17,6 +17,7 @@ import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
 import rs.kg.pmf.bs4s.meadow.models.LoginResponse
+import rs.kg.pmf.bs4s.meadow.models.NearbyUsersResponse
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
@@ -61,4 +62,6 @@ interface UserService {
         @Part("programId") programId: RequestBody,
         @Part image: MultipartBody.Part?
     ): Response<AcademicDetailsResponse>
+    @GET("api/user/nearby")
+    suspend fun getNearbyUsers(): Response<NearbyUsersResponse>
 }

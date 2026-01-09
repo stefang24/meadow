@@ -7,22 +7,14 @@ import retrofit2.http.POST
 import rs.kg.pmf.bs4s.meadow.models.LocationDto
 import rs.kg.pmf.bs4s.meadow.models.LocationResponseDto
 
-
 interface LocationService {
 
-    /**
-     * Šalje trenutnu lokaciju korisnika na backend
-     * Backend endpoint: POST /api/location/update
-     */
-    @POST("api/location/update")
+    @POST("api/user/update-location")
     suspend fun sendLocation(@Body location: LocationDto): Response<LocationResponseDto>
-//    za slanje vise lokacija odjednom
-    @POST("api/location/batch")
+
+    @POST("api/user/location/batch")
     suspend fun sendLocationBatch(@Body locations: List<LocationDto>): Response<LocationResponseDto>
 
-    /**
-     * Opciono: Dobavi poslednju poznatu lokaciju
-     */
-    @GET("api/location/last")
+    @GET("api/user/location/last")
     suspend fun getLastLocation(): Response<LocationDto>
 }
