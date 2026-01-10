@@ -41,7 +41,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-<!--        dodao sam foreground u service da mogu  da ga pozovem kroz app -->
+
         <service
             android:name=".Services.LocationTrackingService"
             android:enabled="true"

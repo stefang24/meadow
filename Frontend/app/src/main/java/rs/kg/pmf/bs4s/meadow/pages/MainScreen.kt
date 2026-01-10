@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
@@ -34,13 +35,18 @@ import rs.kg.pmf.bs4s.meadow.BASE_URL
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.pages.MapScreen
 
 const val TAG = "NavigationDebug"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
-    val navController = rememberNavController()
+fun MainScreen(
+    searchViewModelFactory: SearchViewModelFactory,
+    mainNavController: NavController  // ✅ Renamed to avoid confusion
+) {
+    // ✅ Create INNER navController for bottom navigation ONLY
+    val innerNavController = rememberNavController()
     val context = LocalContext.current
 
     val prefsManager = remember { SharedPreferencesManager(context) }
@@ -71,7 +77,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
         }
     }
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val navBackStackEntry by innerNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
     val currentRoute = currentDestination?.route
@@ -81,36 +87,55 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
 
     Scaffold(
         bottomBar = {
-            BottomBar(navController = navController)
+            BottomBar(navController = innerNavController)
         }
     ) { paddingValues ->
         NavHost(
-            navController = navController,
+            navController = innerNavController,
             startDestination = Routes.Home,
             modifier = Modifier.padding(paddingValues)
         ) {
-            composable(Routes.Home) { HomeScreen() }
+            composable(Routes.Home) {
+                HomeScreen(mainNavController = mainNavController)
+            }
+
             composable(Routes.Search) {
                 SearchScreen(
-                    navController = navController,
+                    navController = innerNavController,
                     factory = searchViewModelFactory
                 )
             }
-            composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
-            composable("Destinations.EVENTS_ROUTE") { Text("Događaji Screen") }
+
+            composable("Destinations.INVITATIONS_ROUTE") {
+                Text("Pozivnice Screen")
+            }
+
+            composable("Destinations.EVENTS_ROUTE") {
+                Text("Događaji Screen")
+            }
+
             composable(Routes.Interests) {
-                InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
+                InterestSelectionScreen(
+                    prefsManager.getUserId(),
+                    onBack = { innerNavController.popBackStack() }
+                )
             }
+
             composable(Routes.Profil) {
-                ProfileScreen(navController, onInterestsClick = {
-                    navController.navigate(Routes.Interests)
-                }, onChatClick = {
-                    navController.navigate(Routes.ChatList)
-                })
+                ProfileScreen(
+                    innerNavController,
+                    onInterestsClick = {
+                        innerNavController.navigate(Routes.Interests)
+                    },
+                    onChatClick = {
+                        innerNavController.navigate(Routes.ChatList)
+                    }
+                )
             }
+
             composable(Routes.ChatList) {
                 ChatListScreen(
-                    navController = navController,
+                    navController = innerNavController,
                     chatManager = chatManager
                 )
             }
@@ -145,7 +170,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
                 val currentUserId = prefsManager.getUserId()
 
                 ChatScreen(
-                    navController = navController,
+                    navController = innerNavController,
                     chatId = chatId,
                     chatName = chatName,
                     chatType = chatType,
@@ -160,10 +185,9 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
 }
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(mainNavController: NavController) {  // ✅ Samo main nav
     Column(
-        modifier = Modifier
-            .fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
@@ -177,5 +201,12 @@ fun HomeScreen() {
 
         Spacer(modifier = Modifier.height(12.dp))
         Text("Dobrodošli na home")
+
+        Button(onClick = {
+            Log.d(TAG, "🗺️ Navigating to Map...")
+            mainNavController.navigate(Routes.Map)  // ✅ Use MAIN nav controller
+        }) {
+            Text("idi na mapu")
+        }
     }
 }

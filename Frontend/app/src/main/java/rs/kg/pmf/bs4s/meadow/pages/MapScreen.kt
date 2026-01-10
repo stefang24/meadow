@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -46,6 +47,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.models.LocationDto
 import rs.kg.pmf.bs4s.meadow.models.NearbyUserDto
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
@@ -56,6 +58,8 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import kotlin.math.*
+
+private const val TAG = "MapScreen"
 
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,6 +81,9 @@ fun MapScreen(navController: NavController) {
     var isLoadingUsers by remember { mutableStateOf(false) }
     var usersError by remember { mutableStateOf<String?>(null) }
 
+    // ✅ Dodato - tracking za slanje lokacije
+    var locationSentSuccessfully by remember { mutableStateOf(false) }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -93,11 +100,42 @@ fun MapScreen(navController: NavController) {
         }
     }
 
+    // ✅ NOVA FUNKCIJA - Šalje trenutnu lokaciju na backend
+    suspend fun sendCurrentLocationToBackend(location: GeoPoint): Boolean {
+        return try {
+            Log.d(TAG, "📤 Šaljem lokaciju na backend: lat=${location.latitude}, lon=${location.longitude}")
+
+            val locationDto = LocationDto(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                timestamp = System.currentTimeMillis(),
+                accuracy = null,
+                altitude = null,
+                speed = null
+            )
+
+            val response = RetrofitClient.locationService.sendLocation(locationDto)
+
+            if (response.isSuccessful && response.body()?.success == true) {
+                Log.d(TAG, "✅ Lokacija uspešno poslata na backend")
+                true
+            } else {
+                Log.e(TAG, "❌ Greška pri slanju lokacije: ${response.code()} - ${response.message()}")
+                false
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Exception pri slanju lokacije: ${e.message}", e)
+            false
+        }
+    }
+
+    // ✅ IZMENJENO - Fetch nearby users (poziva se POSLE slanja lokacije)
     suspend fun fetchNearbyUsers() {
         isLoadingUsers = true
         usersError = null
 
         try {
+            Log.d(TAG, "🔍 Povlačim nearby korisnike...")
             val response = RetrofitClient.service.getNearbyUsers()
 
             if (response.isSuccessful && response.body() != null) {
@@ -105,26 +143,52 @@ fun MapScreen(navController: NavController) {
                 if (body.success) {
                     nearbyUsers = body.users
                     usersError = null
+                    Log.d(TAG, "✅ Pronađeno ${body.users.size} korisnika u blizini")
                 } else {
                     usersError = body.message
                     nearbyUsers = emptyList()
+                    Log.w(TAG, "⚠️ Backend vratio grešku: ${body.message}")
                 }
             } else {
                 usersError = "Greška: ${response.code()}"
                 nearbyUsers = emptyList()
+                Log.e(TAG, "❌ HTTP greška: ${response.code()}")
             }
         } catch (e: Exception) {
             usersError = "Greška: ${e.message}"
             nearbyUsers = emptyList()
+            Log.e(TAG, "❌ Exception pri dohvatanju korisnika", e)
         } finally {
             isLoadingUsers = false
         }
     }
 
-    LaunchedEffect(Unit) {
+    // ✅ NOVO - Automatsko povlačenje korisnika svakih 10 sekundi
+    LaunchedEffect(locationSentSuccessfully) {
+        if (!locationSentSuccessfully) return@LaunchedEffect
+
+        // Prvo povuci odmah
+        fetchNearbyUsers()
+
+        // Zatim svakih 10 sekundi
         while (isActive) {
-            fetchNearbyUsers()
             delay(10000L)
+            fetchNearbyUsers()
+        }
+    }
+
+    // ✅ NOVO - Kad se dobije lokacija, ODMAH je pošalji na backend
+    LaunchedEffect(userLocation) {
+        if (userLocation != null && !locationSentSuccessfully) {
+            Log.d(TAG, "🎯 Lokacija dobijena, šaljem na backend...")
+            val success = sendCurrentLocationToBackend(userLocation!!)
+            locationSentSuccessfully = success
+
+            if (success) {
+                Log.d(TAG, "✅ Lokacija poslata, sada povlačim ostale korisnike")
+            } else {
+                Log.e(TAG, "❌ Slanje lokacije nije uspelo")
+            }
         }
     }
 
@@ -134,6 +198,8 @@ fun MapScreen(navController: NavController) {
                 if (locationError != null || userLocation == null) {
                     shouldRetry++
                 }
+                // Reset location sent flag when returning to screen
+                locationSentSuccessfully = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -173,6 +239,7 @@ fun MapScreen(navController: NavController) {
         if (shouldRetry > 0 && locationPermissionGranted) {
             isLoadingLocation = true
             locationError = null
+            locationSentSuccessfully = false // Reset kada retry-ujemo
 
             val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
@@ -192,6 +259,7 @@ fun MapScreen(navController: NavController) {
                         userLocation = GeoPoint(location.latitude, location.longitude)
                         isLoadingLocation = false
                         locationError = null
+                        Log.d(TAG, "📍 Lokacija dobijena: ${location.latitude}, ${location.longitude}")
                     },
                     Looper.getMainLooper()
                 )
@@ -216,6 +284,7 @@ fun MapScreen(navController: NavController) {
                         Text("Mapa", fontWeight = FontWeight.Bold)
                         Text(
                             text = when {
+                                !locationSentSuccessfully && userLocation != null -> "Ažuriram lokaciju..."
                                 isLoadingUsers -> "Učitavanje..."
                                 nearbyUsers.isEmpty() -> "Nema korisnika u blizini"
                                 else -> "${nearbyUsers.size} ${if (nearbyUsers.size == 1) "korisnik" else "korisnika"} u blizini"
@@ -358,7 +427,37 @@ fun MapScreen(navController: NavController) {
                         }
                     )
 
-                    if (isLoadingUsers) {
+                    // ✅ NOVO - Prikaz statusa slanja lokacije
+                    if (!locationSentSuccessfully) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Color(0xFFFFF9C4)
+                                ),
+                                elevation = CardDefaults.cardElevation(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = PurplePrimary
+                                    )
+                                    Text("Ažuriram vašu lokaciju...")
+                                }
+                            }
+                        }
+                    }
+
+                    if (isLoadingUsers && locationSentSuccessfully) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
