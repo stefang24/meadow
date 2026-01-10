@@ -1,225 +1,3 @@
-jiki
-jiki27
-Sharing their screen
-
-⇂00qnloɓ
-
- — Yesterday at 10:31 AM
-cekaj smaraju me jos
-jiki — Yesterday at 1:23 PM
-Znaci napravim ove promen koje cu da korstim i to su fazon iz klase vidim sta mi sve treba sta se salje itd, onda krecem ovo given mi bukv samo da napravim rezervaciju 
-I onda when and saljem stvari kao string osim ako je broj onda je broj i pisrm na kraju {string} 
-I ispod ide fja I u njoj cuvam ova sranja sto saljem tj cuvam ih u one gore sto sam pravila i sve tako do kraja i na kraju kazem potvrdi jer imam u rezervaciji potvrdi a  u potvrdi zapravo setujem sve ove vrednosti u moju rezervaciju I stampam poruku tj proveravam da li je dobra pptuka stigla 
-I u then stampam tu poruku
-⇂00qnloɓ
-
- — Yesterday at 1:27 PM
-da
-jiki — Yesterday at 1:27 PM
-Top
-Nisam upalila intelij
-Tkd
-Idemo bas na mds
-Mdq
-⇂00qnloɓ
-
- — Yesterday at 1:28 PM
-jao kulturna
-xD
-jiki — Yesterday at 1:29 PM
-Jesam
-Ovo je proradio uticaj
-Ovih iz ts
-Jer sam usla na insta
-I videla nesto sto izbacili
-I setila se da oni to stalno pricali
-Pred svaki klk
-⇂00qnloɓ
-
- — Yesterday at 1:32 PM
-sta nre
-bre
-nisam te bas najboilje razumeo
-jiki — Yesterday at 1:32 PM
-Ma nbt
-⇂00qnloɓ
-
- — Yesterday at 1:32 PM
-.
-jiki — Yesterday at 1:32 PM
-Ovih iz trstenika
-⇂00qnloɓ
-
- — Yesterday at 1:32 PM
-aaaaaaaaaaa
-jiki — Yesterday at 1:32 PM
-Jebalo te ne znas skracenice gradova
-Ja nmg
-⇂00qnloɓ
-
- — Yesterday at 1:32 PM
-dbr bas sada mng trazis od mene da ts asocira na trstenik
-jiki — Yesterday at 1:32 PM
-????
-⇂00qnloɓ
-
- — Yesterday at 1:32 PM
-znam ali nikada mi to ne padne na pamet
-isk
-jiki — Yesterday at 1:33 PM
-Zar se nisi kao mali igrao da pogadjas tablice
-Msmm ja to stalno
-I sad
-Kad idemo na more isto
-⇂00qnloɓ
-
- — Yesterday at 1:37 PM
-jesam
-ali ja rec kao trstenik samo  mozda 20 puta u zivotu pomenuo
-ne pada mi otmah na pamet ona
-moras i feature da naucis
-kako se pisu nemoj to  da zaboravis
-jiki — Yesterday at 1:48 PM
-O jebem mu
-Super
-jiki
- started a call that lasted 14 minutes. — Yesterday at 2:41 PM
-jiki — Yesterday at 9:02 PM
-Pali se
-⇂00qnloɓ
-
- — Yesterday at 9:02 PM
-vazi
-jiki
- started a call that lasted 23 minutes. — Yesterday at 9:09 PM
-You missed a call from 
-⇂00qnloɓ
- that lasted 3 minutes. — Yesterday at 9:51 PM
-⇂00qnloɓ
-
- — Yesterday at 9:57 PM
-cek]
-jiki
- started a call that lasted 4 hours. — Yesterday at 9:58 PM
-⇂00qnloɓ
-
- — 12:03 AM
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-Expand
-message.txt
-5 KB
-package rs.kg.pmf.bs4s.meadow
-
-import ApiService
-import MainScreen
-import android.content.Intent
-import android.net.Uri
-Expand
-message.txt
-13 KB
-jiki
- started a call. — 2:08 PM
-⇂00qnloɓ
-
- — 2:55 PM
-# 1. Pređi na dev i povuci najnovije izmene
-git checkout dev
-git pull origin dev
-
-# 2. Pređi na meeting granu
-git checkout meeting
-
-# 3. Rebase meeting na dev
-git rebase dev
-jiki — 3:00 PM
-using MapsterMapper;
-using Meadow.Models.Configuration;
-using Meadow.Models.DTOs;
-using Meadow.Models.Entities;
-using Meadow.Repositories;
-using Microsoft.Extensions.Options;
-Expand
-message.txt
-19 KB
-⇂00qnloɓ
-
- — 3:07 PM
-using MapsterMapper;
-using Meadow.Models.Configuration;
-using Meadow.Models.DTOs;
-using Meadow.Models.Entities;
-using Meadow.Repositories;
-using Microsoft.Extensions.Options;
-Expand
-message.txt
-18 KB
-jiki — 3:13 PM
-package rs.kg.pmf.bs4s.meadow
-
-import ApiService
-import MainScreen
-import android.content.Intent
-import android.net.Uri
-Expand
-message.txt
-19 KB
-jiki — 3:21 PM
-package rs.kg.pmf.bs4s.meadow
-
-import ApiService
-import MainScreen
-
-import android.content.Intent
-Expand
-message.txt
-21 KB
-⇂00qnloɓ
-
- — 3:23 PM
-composable(Routes.ResetPassword) {
-                    val token = resetTokenState.value
-                    if (token != null) {
-                        ResetPasswordScreen(
-                            token = token,
-                            navController = navController,
-                            onSuccess = {
-                                resetTokenState.value = null
-                                navController.navigate(Routes.Login)
-                            }
-                        )
-                    }
-                }
-composable(Routes.ResetPassword) {
-                    val token = resetTokenState.value
-                    if (token != null) {
-                        ResetPasswordScreen(
-                            token = token,
-                            navController = navController,
-                            onSuccess = {
-                                resetTokenState.value = null
-                                navController.navigate(Routes.Login)
-                            }
-                        )
-                    }
-                }
-⇂00qnloɓ
-
- — 3:38 PM
-package rs.kg.pmf.bs4s.meadow
-
-import ApiService
-import MainScreen
-
-import android.content.Intent
-Expand
-message.txt
-16 KB
-﻿
 package rs.kg.pmf.bs4s.meadow
 
 import ApiService
@@ -270,6 +48,8 @@ import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
+import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
+
 import rs.kg.pmf.bs4s.meadow.pages.*
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
@@ -305,10 +85,12 @@ val apiService: ApiService = retrofit.create(ApiService::class.java)
 
 private const val TAG = "MEADOW_LOG"
 val ApiViewModelFactory = ApiViewModelFactory(apiService)
+val meetingsApi: MeetingsApi = retrofit.create(MeetingsApi::class.java)
+
 
 class MainActivity : ComponentActivity() {
 
-    // Drzimo stanja za tokene
+    // Držimo stanja za tokene
     private var tokenToExchangeState = mutableStateOf<String?>(null)
     private var resetTokenState = mutableStateOf<String?>(null)
 
@@ -346,6 +128,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 startDestination = determineStartDestination(
                     tokenToExchange = tokenToExchangeState.value,
+                    resetToken = resetTokenState.value,
                     prefsManager = prefsManager
                 )
                 isCheckingAuth = false
@@ -362,8 +145,7 @@ class MainActivity : ComponentActivity() {
                         Text("Učitavanje...")
                     }
                 }
-            }
-            else {
+            } else {
                 NavHost(navController = navController, startDestination = startDestination!!) {
                     composable(Routes.Home) {
                         MainScreen(searchViewModelFactory = searchViewModelFactory)
@@ -378,6 +160,7 @@ class MainActivity : ComponentActivity() {
                         val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
                         Login(navController = navController, viewModel = loginViewModel)
                     }
+
                     composable(Routes.Verification) {
                         val token = tokenToExchangeState.value
 
@@ -402,12 +185,21 @@ class MainActivity : ComponentActivity() {
                             Verification(navController)
                         }
                     }
+
                     composable(Routes.AcademicDetails) {
                         AcademicDetailsScreen(navController, academicViewModel)
                     }
-                    composable(Routes.Map){
+
+                    composable(Routes.Map) {
                         MapScreen(navController)
                     }
+
+                    composable(Routes.Profil) {
+                        ProfileScreen(navController, onInterestsClick = { 
+                            navController.navigate(Routes.Interests) 
+                        })
+                    }
+
                     composable(Routes.ResetPassword) {
                         val token = resetTokenState.value
                         if (token != null) {
@@ -421,6 +213,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+
                     composable(Routes.ForgotPassword) {
                         ForgotPassword(navController)
                     }
@@ -455,11 +248,17 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun determineStartDestination(
         tokenToExchange: String?,
+        resetToken: String?,
         prefsManager: SharedPreferencesManager
     ): String {
         if (tokenToExchange != null) {
             Log.d(TAG, "📧 Deeplink token detektovan, idi na Verification")
             return Routes.Verification
+        }
+
+        if (resetToken != null) {
+            Log.d(TAG, "🔑 Reset password token detektovan, idi na ResetPassword")
+            return Routes.ResetPassword
         }
 
         val jwtToken = prefsManager.getJwtToken()
@@ -526,7 +325,7 @@ class MainActivity : ComponentActivity() {
             val decodedString = String(decodedBytes, Charsets.UTF_8)
 
             val jsonObject = JSONObject(decodedString)
-            Log.d(TAG, "🔍 JWT Payload: $decodedString")
+            Log.d(TAG, "📄 JWT Payload: $decodedString")
 
             jsonObject
         } catch (e: Exception) {
@@ -581,33 +380,22 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(token) {
             try {
                 Log.d(TAG, "➡️ Exchange započet")
-                Log.d(TAG, "🔨 Verification token: $token")
+                Log.d(TAG, "📨 Verification token: $token")
 
                 val body = VerifyRequestDto(token)
-
                 val result: TokenResponseDto = withContext(Dispatchers.IO) {
                     userService.exchangeVerificationToken(body)
                 }
 
-                Log.d(TAG, "✅ Exchange response primljen")
-                Log.d(TAG, "🔐 JWT token: ${result.jwtToken}")
-                Log.d(TAG, "♻️ Refresh token: ${result.refreshToken}")
-
                 if (!result.jwtToken.isNullOrEmpty() && !result.refreshToken.isNullOrEmpty()) {
                     prefsManager.saveJwtToken(result.jwtToken)
                     prefsManager.saveRefreshToken(result.refreshToken)
-
-                    Log.d(TAG, "💾 Tokeni sačuvani u SharedPreferences")
+                    onExchangeSuccess()
                 } else {
-                    Log.e(TAG, "❌ Tokeni su NULL ili prazni")
                     onExchangeFailed()
-                    return@LaunchedEffect
                 }
-
-                onExchangeSuccess()
-
             } catch (e: Exception) {
-                Log.e(TAG, "🔥 Greška tokom exchange-a", e)
+                Log.e(TAG, "Greška u exchange-u", e)
                 onExchangeFailed()
             }
         }
