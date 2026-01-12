@@ -469,7 +469,7 @@ namespace Meadow.Services
             }
         }
 
-        public async Task<NearbyUsersResponseDto> GetNearbyUsersAsync(long currentUserId)
+        public async Task<NearbyUsersResponseDto> GetNearbyUsersAsync(long currentUserId, NearbyUsersFilterDto? filters = null)
         {
             try
             {
@@ -497,8 +497,10 @@ namespace Meadow.Services
                     };
                 }
 
-                var nearbyUsers = await _repository.GetNearbyUsersAsync(currentUserId);
+                // Pass filters to repository
+                var nearbyUsers = await _repository.GetNearbyUsersAsync(currentUserId, 1.0, filters);
 
+                // Generate metadata from FILTERED results
                 var filterMetadata = GenerateFilterMetadata(nearbyUsers);
 
                 return new NearbyUsersResponseDto

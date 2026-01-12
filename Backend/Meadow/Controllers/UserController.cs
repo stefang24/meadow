@@ -339,7 +339,7 @@ namespace Meadow.Controllers
         [ProducesResponseType(401)]
         [ProducesResponseType(400)]
         [ProducesResponseType(500)]
-        public async Task<IActionResult> GetNearbyUsers()
+        public async Task<IActionResult> GetNearbyUsers([FromQuery] NearbyUsersFilterDto? filters)
         {
             try
             {
@@ -351,7 +351,7 @@ namespace Meadow.Controllers
                     return Unauthorized(new { message = "Nije moguće identifikovati korisnika." });
                 }
 
-                var response = await _userService.GetNearbyUsersAsync(userId);
+                var response = await _userService.GetNearbyUsersAsync(userId, filters);
 
                 if (!response.Success)
                 {
