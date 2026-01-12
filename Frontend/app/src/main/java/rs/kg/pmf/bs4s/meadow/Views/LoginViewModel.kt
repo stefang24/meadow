@@ -64,6 +64,7 @@ class LoginViewModel(
                 if (response.isSuccessful) {
                     prefsManager.saveJwtToken(response.body()!!.jwt)
                     prefsManager.saveUserId(response.body()!!.id)
+                    prefsManager.saveUserRole(response.body()!!.role)
                     Log.d("", response.body()!!.jwt)
 
                     _uiState.value = _uiState.value.copy(
