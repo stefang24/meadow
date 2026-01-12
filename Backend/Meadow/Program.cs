@@ -12,7 +12,7 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.UseUrls("http://0.0.0.0:10026");
+//builder.WebHost.UseUrls("http://0.0.0.0:10026");
 
 // Add services to the container.
 builder.Services.AddControllers();
@@ -149,6 +149,7 @@ builder.Services.AddAuthentication(options =>
         }
     };
 });
+builder.Services.AddAuthorization();
 
 ConfigProvider.Initialize(builder.Configuration);
 

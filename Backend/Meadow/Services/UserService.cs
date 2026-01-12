@@ -51,7 +51,8 @@ namespace Meadow.Services
                 ProgramName = user.FacultyStudyProgram.StudyProgram.Name,
                 FacultyName = user.FacultyStudyProgram.Faculty.Name,
                 UniversityName = user.FacultyStudyProgram.Faculty.University.Name,
-                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList()
+                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList(),
+                Role = user.Role == null ? "User" : user.Role
             };
             return userDto;
         }
@@ -257,7 +258,8 @@ namespace Meadow.Services
             new Claim("verified", user.Verified.ToString().ToLower()),
             new Claim("profileCompleted", profileCompleted.ToString().ToLower()),
             new Claim("firstName", user.FirstName ?? ""),
-            new Claim("lastName", user.LastName ?? "")
+            new Claim("lastName", user.LastName ?? ""),
+            new Claim(ClaimTypes.Role, user.Role)
                 }),
                 Expires = DateTime.UtcNow.AddMinutes(jwtSettings.ExpiryMinutes),
                 Issuer = jwtSettings.Issuer,
@@ -287,7 +289,7 @@ namespace Meadow.Services
 
             if(existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
             {
-                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings) };
+                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role  = existingUser.Role};
             }
 
             return null;
