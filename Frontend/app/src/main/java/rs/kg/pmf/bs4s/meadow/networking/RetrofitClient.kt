@@ -12,6 +12,7 @@ import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
+import rs.kg.pmf.bs4s.meadow.Services.LookupApi
 
 object RetrofitClient {
 
@@ -22,6 +23,7 @@ object RetrofitClient {
     private lateinit var authUserServiceImpl: UserService
     private lateinit var academicServiceImpl: AcademicService
     private lateinit var chatApiService : ChatApiService
+    private lateinit var lookupApiImpl: LookupApi
 
     private lateinit var meetingsApiImpl: MeetingsApi
 
@@ -64,6 +66,8 @@ object RetrofitClient {
 
         chatApiService = mainRetrofit.create(ChatApiService::class.java)
         meetingsApiImpl = mainRetrofit.create(MeetingsApi::class.java)
+        lookupApiImpl = mainRetrofit.create(LookupApi::class.java)
+
 
     }
 
@@ -88,6 +92,9 @@ object RetrofitClient {
 
     val academicService: AcademicService
         get() = if (::academicServiceImpl.isInitialized) academicServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+    val lookupApi: LookupApi
+        get() = if (::lookupApiImpl.isInitialized) lookupApiImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
     val meetingsApi: MeetingsApi

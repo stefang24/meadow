@@ -33,7 +33,8 @@ private val dummyMeetings = listOf(
 
 @Composable
 fun MeetingsListScreen(
-    onCreateMeetingClick: () -> Unit
+    onCreateMeetingClick: () -> Unit,
+    onMeetingClick: (Long) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -61,7 +62,10 @@ fun MeetingsListScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
+                    .padding(vertical = 6.dp),
+                onClick = {
+                    onMeetingClick(meeting.id)
+                }
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(meeting.title, style = MaterialTheme.typography.titleMedium)
@@ -84,3 +88,4 @@ fun MeetingsListScreen(
         }
     }
 }
+

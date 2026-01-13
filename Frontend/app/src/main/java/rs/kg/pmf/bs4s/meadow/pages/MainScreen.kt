@@ -39,6 +39,7 @@ import rs.kg.pmf.bs4s.meadow.meetingsApi
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.CreateMeetingScreen
 import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.pages.MeetingDetailsScreen
 import rs.kg.pmf.bs4s.meadow.pages.MeetingsListScreen
 
 const val TAG = "NavigationDebug"
@@ -109,9 +110,13 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
                 MeetingsListScreen(
                     onCreateMeetingClick = {
                         navController.navigate("create_meeting")
+                    },
+                    onMeetingClick = { meetingId ->
+                        navController.navigate("meeting_details/$meetingId")
                     }
                 )
             }
+
 
             composable(Routes.Interests) {
                 InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
@@ -142,6 +147,20 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
                     }
                 )
             }
+            composable(
+                route = "meeting_details/{meetingId}",
+                arguments = listOf(
+                    navArgument("meetingId") { type = NavType.LongType }
+                )
+            ) { backStackEntry ->
+                val meetingId = backStackEntry.arguments?.getLong("meetingId") ?: 0L
+
+                MeetingDetailsScreen(
+                    meetingId = meetingId,
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+
 
 
 
