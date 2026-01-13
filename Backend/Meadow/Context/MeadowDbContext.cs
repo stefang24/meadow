@@ -115,5 +115,6 @@ public partial class MeadowDbContext : DbContext
                     .WithMany(u => u.Connections)
                     .HasForeignKey(e => e.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
+        
     }
 }
