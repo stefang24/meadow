@@ -20,9 +20,10 @@ data class LoginUiState(
     val errorMessage: String? = null,
     val isLoggedIn: Boolean = false
 )
+class LoginViewModel(
+    private val prefs: SharedPreferencesManager
+) : ViewModel() {
 
-class LoginViewModel(app: Application) : AndroidViewModel(app) {
-    private val prefs = SharedPreferencesManager(app.applicationContext)
     private val userService = RetrofitClient.serviceWithoutAuth
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -60,10 +61,8 @@ class LoginViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 )
 
-
                 if (response.isSuccessful) {
                     val body = response.body()
-
                     val jwt = body?.jwtToken
                     val refresh = body?.refreshToken
 
@@ -83,17 +82,11 @@ class LoginViewModel(app: Application) : AndroidViewModel(app) {
                         prefs.clearRefreshToken()
                     }
 
-
-                    Log.d("LoginSuccess", "JWT: $jwt")
-
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        isLoggedIn = true,
-                        errorMessage = null
+                        isLoggedIn = true
                     )
-                }
-
-                else if (response.code() == 401) {
+                } else if (response.code() == 401) {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         errorMessage = "Pogrešan email ili lozinka."
@@ -106,19 +99,18 @@ class LoginViewModel(app: Application) : AndroidViewModel(app) {
                 }
 
             } catch (e: Exception) {
-                Log.e("LoginError", "Greška pri loginu: ${e.message}", e)
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    errorMessage = "Greška pri prijavi. Pokušajte ponovo."
+                    errorMessage = "Greška pri prijavi."
                 )
             }
         }
     }
 }
-
 class LoginViewModelFactory(
     private val prefsManager: SharedPreferencesManager
 ) : ViewModelProvider.Factory {
+
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")

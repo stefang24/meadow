@@ -62,11 +62,12 @@ import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
 
 //const val BASE_URL = "http://10.0.2.2:5000/" Za Docker kada se koristi Emulator
 
-const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/"
-const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026"
+//const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/"
+//const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026"
 
-//const val BASE_URL = "http://10.0.2.2:5051/"
-//const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
+const val BASE_URL = "http://192.168.0.150:5051/"
+const val BASE_IMAGE_URL = "http://192.168.0.150:5051/"
+
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -105,14 +106,14 @@ class MainActivity : ComponentActivity() {
                 return RegistrationViewModel(prefsManager) as T
             }
         }
-        val academicFactory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return AcademicDetailsViewModel(academicService, prefsManager) as T
-            }
-        }
+//        val academicFactory = object : ViewModelProvider.Factory {
+//            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+//                return AcademicDetailsViewModel(academicService, prefsManager) as T
+//            }
+//        }
 
         val registrationViewModel = ViewModelProvider(this, registrationFactory).get(RegistrationViewModel::class.java)
-        val academicViewModel = ViewModelProvider(this, academicFactory).get(AcademicDetailsViewModel::class.java)
+//        val academicViewModel = ViewModelProvider(this, academicFactory).get(AcademicDetailsViewModel::class.java)
 
         enableEdgeToEdge()
 
@@ -186,19 +187,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    composable(Routes.AcademicDetails) {
-                        AcademicDetailsScreen(navController, academicViewModel)
-                    }
+//                    composable(Routes.AcademicDetails) {
+//                        AcademicDetailsScreen(navController, academicViewModel)
+//                    }
 
                     composable(Routes.Map) {
                         MapScreen(navController)
                     }
 
-                    composable(Routes.Profil) {
-                        ProfileScreen(navController, onInterestsClick = { 
-                            navController.navigate(Routes.Interests) 
-                        })
-                    }
+//                    composable(Routes.Profil) {
+//                        ProfileScreen(navController, onInterestsClick = {
+//                            navController.navigate(Routes.Interests)
+//                        })
+//                    }
 
                     composable(Routes.ResetPassword) {
                         val token = resetTokenState.value
