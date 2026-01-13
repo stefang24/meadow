@@ -15,7 +15,6 @@ interface MeetingsApi {
         @Body request: CreateMeetingRequest
     ): Response<CreateMeetingResponse>
 
-    // (opciono – za kasnije)
     // @POST("api/meetings/{id}/join")
     // suspend fun joinMeeting(@Path("id") meetingId: Long): Response<Unit>
 

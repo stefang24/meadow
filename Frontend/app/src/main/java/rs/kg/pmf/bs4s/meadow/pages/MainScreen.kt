@@ -31,9 +31,15 @@ import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
 import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.BASE_URL
+import rs.kg.pmf.bs4s.meadow.Views.CreateMeetingViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+import rs.kg.pmf.bs4s.meadow.lookupApi
+import rs.kg.pmf.bs4s.meadow.meetingsApi
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import rs.kg.pmf.bs4s.meadow.pages.CreateMeetingScreen
 import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.pages.MeetingsListScreen
 
 const val TAG = "NavigationDebug"
 
@@ -44,6 +50,8 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
     val context = LocalContext.current
 
     val prefsManager = remember { SharedPreferencesManager(context) }
+    val meetingsApi = RetrofitClient.meetingsApi
+
 
     val chatManager = remember {
         ChatManager(BASE_URL) {
@@ -97,7 +105,14 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
                 )
             }
             composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
-            composable("Destinations.EVENTS_ROUTE") { Text("Događaji Screen") }
+            composable("Destinations.EVENTS_ROUTE") {
+                MeetingsListScreen(
+                    onCreateMeetingClick = {
+                        navController.navigate("create_meeting")
+                    }
+                )
+            }
+
             composable(Routes.Interests) {
                 InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
             }
@@ -114,6 +129,21 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
                     chatManager = chatManager
                 )
             }
+            composable("create_meeting") {
+                CreateMeetingScreen(
+                    viewModel = viewModel(
+                        factory = CreateMeetingViewModelFactory(
+                            meetingsApi = meetingsApi,
+                            lookupApi = lookupApi
+                        )
+                    ),
+                    onSuccess = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+
 
             composable(
                 route = "chat/{chatId}?chatName={chatName}&chatType={chatType}&recipientUserId={recipientUserId}&chatImage={chatImage}",

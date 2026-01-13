@@ -22,6 +22,23 @@ namespace Meadow.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ActivityType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ActivityTypes", (string)null);
+                });
+
             modelBuilder.Entity("Meadow.Models.Entities.AllowedEmailDomain", b =>
                 {
                     b.Property<int>("Id")
@@ -36,99 +53,7 @@ namespace Meadow.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AllowedEmailDomains");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Domain = "bg.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Domain = "arts.bg.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Domain = "uns.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Domain = "ni.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 5,
-                            Domain = "kg.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 6,
-                            Domain = "np.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 7,
-                            Domain = "pr.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 8,
-                            Domain = "kpu.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 9,
-                            Domain = "singidunum.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 10,
-                            Domain = "metropolitan.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 11,
-                            Domain = "educons.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 12,
-                            Domain = "alfa.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 13,
-                            Domain = "union.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 14,
-                            Domain = "unionnikolatesla.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 15,
-                            Domain = "unt.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 16,
-                            Domain = "privrednaakademija.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 17,
-                            Domain = "mbuniverzitet.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 18,
-                            Domain = "uninp.edu.rs"
-                        });
+                    b.ToTable("AllowedEmailDomains", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Chat", b =>
@@ -162,7 +87,7 @@ namespace Meadow.Migrations
 
                     b.HasKey("ChatId");
 
-                    b.ToTable("Chats");
+                    b.ToTable("Chats", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.ChatParticipant", b =>
@@ -201,7 +126,7 @@ namespace Meadow.Migrations
                     b.HasIndex("ChatId", "UserId")
                         .IsUnique();
 
-                    b.ToTable("ChatParticipants");
+                    b.ToTable("ChatParticipants", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Faculty", b =>
@@ -227,7 +152,7 @@ namespace Meadow.Migrations
 
                     b.HasIndex("UniversityId");
 
-                    b.ToTable("Faculties");
+                    b.ToTable("Faculties", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.FacultyStudyProgram", b =>
@@ -250,7 +175,7 @@ namespace Meadow.Migrations
 
                     b.HasIndex("StudyProgramId");
 
-                    b.ToTable("FacultyStudyPrograms");
+                    b.ToTable("FacultyStudyPrograms", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Interest", b =>
@@ -271,7 +196,84 @@ namespace Meadow.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Interests");
+                    b.ToTable("Interests", (string)null);
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.Meeting", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ActivityTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("CreatorId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CreatorUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<TimeSpan>("EndTime")
+                        .HasColumnType("interval");
+
+                    b.Property<long?>("FacultyStudyProgramId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOnline")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Location")
+                        .HasColumnType("text");
+
+                    b.Property<int>("MeetingType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ParticipantsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PreferredGender")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeSpan>("StartTime")
+                        .HasColumnType("interval");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityTypeId");
+
+                    b.HasIndex("CreatorId");
+
+                    b.HasIndex("FacultyStudyProgramId");
+
+                    b.ToTable("Meetings", (string)null);
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.MeetingInterest", b =>
+                {
+                    b.Property<long>("MeetingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InterestId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("MeetingId", "InterestId");
+
+                    b.HasIndex("InterestId");
+
+                    b.ToTable("MeetingInterests", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Message", b =>
@@ -324,7 +326,7 @@ namespace Meadow.Migrations
 
                     b.HasIndex("SenderId");
 
-                    b.ToTable("Messages");
+                    b.ToTable("Messages", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.MessageReadReceipt", b =>
@@ -350,7 +352,7 @@ namespace Meadow.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("MessageReadReceipts");
+                    b.ToTable("MessageReadReceipts", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.StudyProgram", b =>
@@ -367,7 +369,7 @@ namespace Meadow.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("StudyPrograms");
+                    b.ToTable("StudyPrograms", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.University", b =>
@@ -388,7 +390,7 @@ namespace Meadow.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Universities");
+                    b.ToTable("Universities", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.User", b =>
@@ -462,7 +464,7 @@ namespace Meadow.Migrations
 
                     b.HasIndex("FacultyStudyProgramId");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.UserConnection", b =>
@@ -489,7 +491,7 @@ namespace Meadow.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserConnections");
+                    b.ToTable("UserConnections", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.UserInterest", b =>
@@ -504,7 +506,7 @@ namespace Meadow.Migrations
 
                     b.HasIndex("InterestId");
 
-                    b.ToTable("UserInterests");
+                    b.ToTable("UserInterests", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.ChatParticipant", b =>
@@ -554,6 +556,50 @@ namespace Meadow.Migrations
                     b.Navigation("Faculty");
 
                     b.Navigation("StudyProgram");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.Meeting", b =>
+                {
+                    b.HasOne("ActivityType", "ActivityType")
+                        .WithMany()
+                        .HasForeignKey("ActivityTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.User", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.FacultyStudyProgram", "FacultyStudyProgram")
+                        .WithMany()
+                        .HasForeignKey("FacultyStudyProgramId");
+
+                    b.Navigation("ActivityType");
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("FacultyStudyProgram");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.MeetingInterest", b =>
+                {
+                    b.HasOne("Meadow.Models.Entities.Interest", "Interest")
+                        .WithMany()
+                        .HasForeignKey("InterestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.Meeting", "Meeting")
+                        .WithMany("MeetingInterests")
+                        .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Interest");
+
+                    b.Navigation("Meeting");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Message", b =>
@@ -660,6 +706,11 @@ namespace Meadow.Migrations
             modelBuilder.Entity("Meadow.Models.Entities.Interest", b =>
                 {
                     b.Navigation("UserInterests");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.Meeting", b =>
+                {
+                    b.Navigation("MeetingInterests");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Message", b =>
