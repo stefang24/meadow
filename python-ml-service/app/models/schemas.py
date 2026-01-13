@@ -86,6 +86,7 @@ class RecommendedUser(BaseModel):
     study_program_name: str = Field(alias="studyProgramName")
     faculty_name: str = Field(alias="facultyName")
     university_name: str = Field(alias="universityName")
+    picture: Optional[str] = None  # ADD THIS
     interests: List[Interest]
     similarity_score: float = Field(alias="similarityScore")
     final_score: float = Field(alias="finalScore")

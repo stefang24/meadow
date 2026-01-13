@@ -116,20 +116,47 @@ namespace Meadow.Services.ExternalSystems.MLService
         {
             try
             {
-                var url = $"{ConfigProvider.MLServiceBaseUrl}/api/embeddings/status/{userId}";
+                var baseUrl = ConfigProvider.MLServiceBaseUrl;
+                var url = $"{baseUrl}/api/embeddings/status/{userId}";
+
+                Console.WriteLine($"[MLService] ========================================");
+                Console.WriteLine($"[MLService] 🔍 Checking embedding status for user {userId}");
+                Console.WriteLine($"[MLService] 📍 Base URL: {baseUrl}");
+                Console.WriteLine($"[MLService] 🌐 Full URL: {url}");
+                Console.WriteLine($"[MLService] ========================================");
 
                 var response = await ExternalHttpClient.SendAsync(HttpMethod.Get, url);
 
-                if (response == null || !response.IsSuccessStatusCode)
+                if (response == null)
                 {
+                    Console.WriteLine($"[MLService] ❌ Response is NULL - ExternalHttpClient returned null");
                     return null;
                 }
 
-                return await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"[MLService] 📊 HTTP Status Code: {response.StatusCode}");
+                Console.WriteLine($"[MLService] 📊 Status: {(response.IsSuccessStatusCode ? "SUCCESS" : "FAILED")}");
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"[MLService] ❌ Error Response Body: {errorBody}");
+                    return null;
+                }
+
+                var content = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"[MLService] ✅ Success Response Body: {content}");
+                Console.WriteLine($"[MLService] ========================================");
+
+                return content;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[MLService] Error getting embedding status for user {userId}: {ex.Message}");
+                Console.WriteLine($"[MLService] ========================================");
+                Console.WriteLine($"[MLService] 💥 EXCEPTION in GetEmbeddingStatusAsync");
+                Console.WriteLine($"[MLService] Exception Type: {ex.GetType().Name}");
+                Console.WriteLine($"[MLService] Exception Message: {ex.Message}");
+                Console.WriteLine($"[MLService] Stack Trace: {ex.StackTrace}");
+                Console.WriteLine($"[MLService] ========================================");
                 return null;
             }
         }

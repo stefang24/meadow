@@ -93,7 +93,7 @@ namespace Meadow.Controllers
                     return StatusCode(500, new { message = "Failed to parse recommendation response" });
                 }
 
-                return Ok(response);
+                return Content(result, "application/json");
             }
             catch (Exception ex)
             {
@@ -126,8 +126,7 @@ namespace Meadow.Controllers
                     return StatusCode(503, new { message = "Embedding service temporarily unavailable" });
                 }
 
-                var status = JsonHelper.Deserialize<EmbeddingStatusDto>(result);
-                return Ok(status);
+                return Content(result, "application/json");
             }
             catch (Exception ex)
             {

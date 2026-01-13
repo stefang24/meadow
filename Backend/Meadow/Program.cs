@@ -52,6 +52,7 @@ builder.Services.AddSwaggerGen(c =>
         }
     });
 });
+ConfigProvider.Initialize(builder.Configuration);
 builder.Services.InitializeServices();
 
 builder.Services.AddCors(options =>
@@ -150,7 +151,7 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-ConfigProvider.Initialize(builder.Configuration);
+//ConfigProvider.Initialize(builder.Configuration);
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())

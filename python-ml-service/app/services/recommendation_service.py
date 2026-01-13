@@ -328,6 +328,10 @@ class RecommendationService:
                 Interest(id=row["id"], name=row["name"], category=row["category"])
                 for row in interests_rows
             ]
+
+            picture_query = 'SELECT "Picture" FROM "Users" WHERE "Id" = $1'
+            picture_row = await db.fetch_one(picture_query, candidate["id"])
+            profile_picture = picture_row["Picture"] if picture_row else None
             
             # Generate match reasons
             match_reasons = self._generate_match_reasons(
@@ -347,6 +351,7 @@ class RecommendationService:
                 study_program_name=candidate["studyProgramName"],
                 faculty_name=candidate["facultyName"],
                 university_name=candidate["universityName"],
+                picture=profile_picture,  # ADD THIS
                 interests=interests,
                 similarity_score=round(candidate["similarity_score"], 3),
                 final_score=round(candidate["final_score"], 3),

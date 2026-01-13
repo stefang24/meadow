@@ -55,6 +55,9 @@ import MainScreen
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationService
+import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 
 
 const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
@@ -130,6 +133,17 @@ class MainActivity : ComponentActivity() {
             var startDestination by remember { mutableStateOf<String?>(null) }
             var isCheckingAuth by remember { mutableStateOf(true) }
 
+            // Create authenticated recommendation service
+            val recommendationApi = remember {
+                RetrofitClient.recommendationService
+            }
+            val recommendationService = remember {
+                RecommendationService(recommendationApi)
+            }
+            val homeViewModelFactory = remember {
+                HomeViewModelFactory(recommendationService)
+            }
+
             LaunchedEffect(Unit) {
                 startDestination = determineStartDestination(
                     tokenToExchange = tokenToExchange,
@@ -152,9 +166,9 @@ class MainActivity : ComponentActivity() {
             }
             else {
                 NavHost(navController = navController, startDestination = startDestination!!) {
-                    composable(Routes.Home) {
-                        MainScreen(searchViewModelFactory = searchViewModelFactory)
-                    }
+//                    composable(Routes.Home) {
+//                        MainScreen(searchViewModelFactory = searchViewModelFactory, homeViewModelFactory = homeViewModelFactory)
+//                    }
 
                     composable(Routes.Registration) {
                         RegistrationScreen(navController, registrationViewModel)
@@ -194,6 +208,13 @@ class MainActivity : ComponentActivity() {
                     }
                     composable(Routes.Map){
                         MapScreen(navController)
+                    }
+
+                    composable(Routes.Home) {
+                        MainScreen(
+                            searchViewModelFactory = searchViewModelFactory,
+                            homeViewModelFactory = homeViewModelFactory  // ADD THIS
+                        )
                     }
 
                 }

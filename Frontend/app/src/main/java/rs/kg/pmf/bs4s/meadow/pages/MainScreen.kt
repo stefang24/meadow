@@ -31,15 +31,17 @@ import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
 import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.BASE_URL
+import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
 import rs.kg.pmf.bs4s.meadow.pages.Login
 
 const val TAG = "NavigationDebug"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
+fun MainScreen(searchViewModelFactory: SearchViewModelFactory, homeViewModelFactory: HomeViewModelFactory ) {
     val navController = rememberNavController()
     val context = LocalContext.current
 
@@ -89,7 +91,13 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory) {
             startDestination = Routes.Home,
             modifier = Modifier.padding(paddingValues)
         ) {
-            composable(Routes.Home) { HomeScreen() }
+            //composable(Routes.Home) { HomeScreen() }
+            composable(Routes.Home) {
+                HomeScreen(
+                    navController = navController,
+                    factory = homeViewModelFactory  // PASS THE FACTORY
+                )
+            }
             composable(Routes.Search) {
                 SearchScreen(
                     navController = navController,
