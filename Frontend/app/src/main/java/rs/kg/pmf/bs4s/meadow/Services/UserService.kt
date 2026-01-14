@@ -9,6 +9,7 @@ import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 import rs.kg.pmf.bs4s.meadow.models.AcademicDetailsResponse
 import rs.kg.pmf.bs4s.meadow.models.User
 import rs.kg.pmf.bs4s.meadow.models.UserRegistration
@@ -62,6 +63,15 @@ interface UserService {
         @Part("programId") programId: RequestBody,
         @Part image: MultipartBody.Part?
     ): Response<AcademicDetailsResponse>
+
     @GET("api/user/nearby")
-    suspend fun getNearbyUsers(): Response<NearbyUsersResponse>
+    suspend fun getNearbyUsers(
+        @Query("cities") cities: List<String>? = null,
+        @Query("genders") genders: List<String>? = null,
+        @Query("studyLevels") studyLevels: List<String>? = null,
+        @Query("universityIds") universityIds: List<Long>? = null,
+        @Query("facultyIds") facultyIds: List<Long>? = null,
+        @Query("interestIds") interestIds: List<Long>? = null,
+        @Query("maxDistanceInMeters") maxDistanceInMeters: Double? = null
+    ): Response<NearbyUsersResponse>
 }
