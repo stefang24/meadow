@@ -160,10 +160,7 @@ namespace Meadow.Repositories
                 return null;
             }
         }
-        /// <summary>
-        /// Filtrira korisnike dinamički na osnovu kriterijuma.
-        /// Vraća Tuple: Item1 = Listu paginiranih korisnika, Item2 = Ukupan broj rezultata.
-        /// </summary>
+
         public async Task<Tuple<List<User>, int>> SearchUsersAsync(UserSearchRequestDto searchDto)
         {
             IQueryable<User> query = _context.Users
@@ -195,20 +192,17 @@ namespace Meadow.Repositories
 
             if (hasUniversityFilter && hasFacultyFilter)
             {
-                // Both filters: Faculty name AND University must match
                 query = query.Where(u => u.FacultyStudyProgram != null
                                       && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name)
                                       && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
             }
             else if (hasFacultyFilter)
             {
-                // Only Faculty filter
                 query = query.Where(u => u.FacultyStudyProgram != null
                                       && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name));
             }
             else if (hasUniversityFilter)
             {
-                // Only University filter
                 query = query.Where(u => u.FacultyStudyProgram != null
                                       && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
             }
@@ -237,7 +231,7 @@ namespace Meadow.Repositories
 
             return new Tuple<List<User>, int>(users, totalCount);
         }
-        //test naloga 
+
         public async Task<bool> UpdateUserLocationAsync(long userId, double latitude, double longitude, DateTime timestamp)
         {
             try
@@ -251,6 +245,16 @@ namespace Meadow.Repositories
                 user.Longitude = longitude;
                 user.LastLocationUpdate = timestamp;
 
+                if (!user.OffsetLatitude.HasValue || !user.OffsetLongitude.HasValue)
+                {
+                    var random = new Random(userId.GetHashCode());
+                    var offsetDistance = 0.000090 + (random.NextDouble() * 0.000090);
+                    var offsetAngle = random.NextDouble() * 2 * Math.PI;
+
+                    user.OffsetLatitude = offsetDistance * Math.Cos(offsetAngle);
+                    user.OffsetLongitude = offsetDistance * Math.Sin(offsetAngle);
+                }
+
                 await _context.SaveChangesAsync();
                 return true;
             }
@@ -260,6 +264,7 @@ namespace Meadow.Repositories
                 return false;
             }
         }
+
         public async Task<List<NearbyUserDto>> GetNearbyUsersAsync(
            long currentUserId,
            double radiusInKm = 1.0,
@@ -277,11 +282,14 @@ namespace Meadow.Repositories
                 var currentLat = currentUser.Latitude.Value;
                 var currentLon = currentUser.Longitude.Value;
 
+                var sixtyMinutesAgo = DateTime.UtcNow.AddMinutes(-60);
+
                 var query = _context.Users
                     .Where(u => u.Id != currentUserId
                              && u.Latitude.HasValue
                              && u.Longitude.HasValue
-                             && u.LastLocationUpdate.HasValue)
+                             && u.LastLocationUpdate.HasValue
+                             && u.LastLocationUpdate >= sixtyMinutesAgo)
                     .Include(u => u.FacultyStudyProgram)
                         .ThenInclude(fsp => fsp.Faculty)
                             .ThenInclude(f => f.University)
@@ -293,39 +301,33 @@ namespace Meadow.Repositories
 
                 if (filters != null)
                 {
-                    // City filter
                     if (filters.Cities != null && filters.Cities.Any())
                     {
                         query = query.Where(u => filters.Cities.Contains(u.City));
                     }
 
-                    // Gender filter
                     if (filters.Genders != null && filters.Genders.Any())
                     {
                         query = query.Where(u => filters.Genders.Contains(u.Gender));
                     }
 
-                    // Study level filter
                     if (filters.StudyLevels != null && filters.StudyLevels.Any())
                     {
                         query = query.Where(u => filters.StudyLevels.Contains(u.StudyLevel));
                     }
 
-                    // University filter
                     if (filters.UniversityIds != null && filters.UniversityIds.Any())
                     {
                         query = query.Where(u => u.FacultyStudyProgram != null
                                               && filters.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
                     }
 
-                    // Faculty filter
                     if (filters.FacultyIds != null && filters.FacultyIds.Any())
                     {
                         query = query.Where(u => u.FacultyStudyProgram != null
                                               && filters.FacultyIds.Contains(u.FacultyStudyProgram.FacultyId));
                     }
 
-                    // Interest filter - user must have at least one of the selected interests
                     if (filters.InterestIds != null && filters.InterestIds.Any())
                     {
                         query = query.Where(u => u.UserInterests.Any(ui => filters.InterestIds.Contains(ui.InterestId)));
@@ -335,20 +337,22 @@ namespace Meadow.Repositories
                 var usersWithLocation = await query.ToListAsync();
 
                 var nearbyUsers = new List<NearbyUserDto>();
-                var random = new Random();
+                var maxDistance = filters?.MaxDistanceInMeters ?? radiusInKm * 1000;
 
                 foreach (var user in usersWithLocation)
                 {
-                    var distance = CalculateDistance(currentLat, currentLon, user.Latitude!.Value, user.Longitude!.Value);
+                    var offsetLat = user.OffsetLatitude ?? 0;
+                    var offsetLon = user.OffsetLongitude ?? 0;
 
-                    var maxDistance = filters?.MaxDistanceInMeters ?? radiusInKm * 1000;
+                    var offsetUserLat = user.Latitude!.Value + offsetLat;
+                    var offsetUserLon = user.Longitude!.Value + offsetLon;
+
+                    var distance = CalculateDistance(currentLat, currentLon, offsetUserLat, offsetUserLon);
+
                     if (distance > maxDistance)
                     {
                         continue;
                     }
-
-                    var offsetLat = (random.NextDouble() * 0.0018) - 0.0009;
-                    var offsetLon = (random.NextDouble() * 0.0018) - 0.0009;
 
                     nearbyUsers.Add(new NearbyUserDto
                     {
@@ -374,8 +378,8 @@ namespace Meadow.Repositories
                             Category = ui.Interest.Category
                         }).ToList() ?? new List<UserInterestDto>(),
 
-                        Latitude = user.Latitude.Value + offsetLat,
-                        Longitude = user.Longitude.Value + offsetLon,
+                        Latitude = offsetUserLat,
+                        Longitude = offsetUserLon,
                         DistanceInMeters = Math.Round(distance, 2),
                         LastLocationUpdate = user.LastLocationUpdate
                     });
@@ -392,7 +396,7 @@ namespace Meadow.Repositories
 
         private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
         {
-            const double R = 6371000; // Earth radius in meters
+            const double R = 6371000;
 
             var dLat = ToRadians(lat2 - lat1);
             var dLon = ToRadians(lon2 - lon1);

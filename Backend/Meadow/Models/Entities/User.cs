@@ -29,4 +29,6 @@ public class User
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public DateTime? LastLocationUpdate { get; set; }
+    public double? OffsetLatitude { get; set; }
+    public double? OffsetLongitude { get; set; }
 }
