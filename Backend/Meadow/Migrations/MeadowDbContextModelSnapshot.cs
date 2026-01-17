@@ -341,6 +341,12 @@ namespace Meadow.Migrations
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
 
+                    b.Property<double?>("OffsetLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("OffsetLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Password")
                         .IsRequired()
                         .HasColumnType("text");
