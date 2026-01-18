@@ -249,202 +249,6 @@ class MainActivity : ComponentActivity() {
         LocationManager.handlePermissionResult(requestCode, grantResults, this)
     }
 
-//    override fun onNewIntent(intent: Intent?) {
-//        super.onNewIntent(intent)
-//        setIntent(intent)
-//        val token = extractTokenFromIntent(intent)
-//        tokenToExchangeState.value = token
-//    }
-//
-//    private fun extractTokenFromIntent(intent: Intent?): String? {
-//        val data: Uri? = intent?.data
-//        if (data == null) {
-//            return intent?.getStringExtra("token")
-//        }
-//
-//        val queryToken = data.getQueryParameter("token")
-//        if (!queryToken.isNullOrEmpty()) return queryToken
-//
-//        val fragment = data.fragment
-//        if (!fragment.isNullOrEmpty()) {
-//            val fragParams = fragment.split("&").mapNotNull {
-//                val parts = it.split("=")
-//                if (parts.size == 2) parts[0] to parts[1] else null
-//            }.toMap()
-//            val fragToken =
-//                fragParams["token"] ?: fragParams["jwt"] ?: fragParams["access_token"]
-//            if (!fragToken.isNullOrEmpty()) return fragToken
-//        }
-//
-//        return null
-//    }
-//
-//    private suspend fun determineStartDestination( tokenToExchange: String?, prefsManager: SharedPreferencesManager): String {
-//
-//        if (tokenToExchange != null) {
-//            Log.d(TAG, "📧 Deeplink token detektovan, idi na Verification")
-//            return Routes.Verification
-//        }
-//
-//        val jwtToken = prefsManager.getJwtToken()
-//        if (jwtToken == null) {
-//            Log.d(TAG, "❌ Nema JWT tokena, idi na Login")
-//            return Routes.Login
-//        }
-//
-//        val isValid = validateJwtToken()
-//        if (!isValid) {
-//            Log.d(TAG, "⚠️ JWT token nije validan, pokušaj refresh")
-//            val refreshToken = prefsManager.getRefreshToken()
-//            if (refreshToken.isNullOrEmpty()) {
-//                Log.d(TAG, "❌ Nema refresh tokena, izloguj korisnika")
-//                prefsManager.clearAll()
-//                return Routes.Login
-//            }
-//
-//            val refreshSuccess = attemptTokenRefresh(refreshToken, prefsManager)
-//            if (!refreshSuccess) {
-//                Log.d(TAG, "❌ Refresh nije uspeo, izloguj korisnika")
-//                prefsManager.clearAll()
-//                return Routes.Login
-//            }
-//            Log.d(TAG, "✅ Token uspešno refresh-ovan")
-//        }
-//
-//        val jwtPayload = parseJwtPayload(prefsManager.getJwtToken())
-//        val profileCompleted = jwtPayload?.optBoolean("profileCompleted", false) ?: false
-//
-//        return if (profileCompleted) {
-//            Log.d(TAG, "✅ Profil popunjen, idi na Home")
-//            Routes.Home
-//        } else {
-//            Log.d(TAG, "⚠️ Profil nije popunjen, idi na AcademicDetails")
-//            Routes.AcademicDetails
-//        }
-//    }
-//
-//    private suspend fun validateJwtToken(): Boolean {
-//        return try {
-//            withContext(Dispatchers.IO) {
-//                val response = RetrofitClient.service.testJwt()
-//                response.isSuccessful
-//            }
-//        } catch (e: Exception) {
-//            Log.e(TAG, "❌ Greška pri validaciji JWT tokena", e)
-//            false
-//        }
-//    }
-//
-//    private fun parseJwtPayload(jwtToken: String?): JSONObject? {
-//        if (jwtToken == null) return null
-//
-//        return try {
-//            val parts = jwtToken.split(".")
-//            if (parts.size != 3) {
-//                Log.e(TAG, "❌ JWT token nema 3 dela")
-//                return null
-//            }
-//
-//            val payload = parts[1]
-//            val decodedBytes = Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP)
-//            val decodedString = String(decodedBytes, Charsets.UTF_8)
-//
-//            val jsonObject = JSONObject(decodedString)
-//            Log.d(TAG, "🔍 JWT Payload: $decodedString")
-//
-//            jsonObject
-//        } catch (e: Exception) {
-//            Log.e(TAG, "❌ Greška pri dekodiranju JWT tokena", e)
-//            null
-//        }
-//    }
-//
-//    private suspend fun attemptTokenRefresh( refreshToken: String, prefsManager: SharedPreferencesManager): Boolean {
-//        return try {
-//            withContext(Dispatchers.IO) {
-//                val request = RefreshJwtRequestDto(refreshToken)
-//                val response = RetrofitClient.serviceWithoutAuth.refreshJwtToken(request)
-//
-//                if (response.isSuccessful && response.body() != null) {
-//                    val newJwt = response.body()!!.jwtToken
-//                    val newRefresh = response.body()!!.refreshToken
-//
-//                    prefsManager.saveJwtToken(newJwt)
-//                    prefsManager.saveRefreshToken(newRefresh)
-//                    Log.d(TAG, "✅ Tokeni uspešno refresh-ovani")
-//                    true
-//                } else {
-//                    Log.e(TAG, "❌ Refresh API poziv nije uspeo: ${response.code()}")
-//                    false
-//                }
-//            }
-//        } catch (e: Exception) {
-//            Log.e(TAG, "❌ Greška pri refresh-ovanju tokena", e)
-//            false
-//        }
-//    }
-//
-//    @Composable
-//    private fun VerificationExchangeScreen(
-//        token: String,
-//        onExchangeSuccess: () -> Unit,
-//        onExchangeFailed: () -> Unit,
-//        prefsManager: SharedPreferencesManager
-//    ) {
-//        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-//            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-//                CircularProgressIndicator()
-//                Spacer(modifier = Modifier.height(16.dp))
-//                Text("Verifikacija u toku...")
-//            }
-//        }
-//
-//        LaunchedEffect(token) {
-//            try {
-//                Log.d(TAG, "➡️ Exchange započet")
-//                Log.d(TAG, "🔨 Verification token: $token")
-//
-//                val body = VerifyRequestDto(token)
-//
-//                val result: TokenResponseDto = withContext(Dispatchers.IO) {
-//                    userService.exchangeVerificationToken(body)
-//                }
-//
-//                Log.d(TAG, "✅ Exchange response primljen")
-//                Log.d(TAG, "🔐 JWT token: ${result.jwtToken}")
-//                Log.d(TAG, "♻️ Refresh token: ${result.refreshToken}")
-//
-//                if (!result.jwtToken.isNullOrEmpty() && !result.refreshToken.isNullOrEmpty()) {
-//                    prefsManager.saveJwtToken(result.jwtToken)
-//                    prefsManager.saveRefreshToken(result.refreshToken)
-//
-//                    Log.d(TAG, "💾 Tokeni sačuvani u SharedPreferences")
-//                } else {
-//                    Log.e(TAG, "❌ Tokeni su NULL ili prazni")
-//                    onExchangeFailed()
-//                    return@LaunchedEffect
-//                }
-//
-//                onExchangeSuccess()
-//
-//            } catch (e: Exception) {
-//                Log.e(TAG, "🔥 Greška tokom exchange-a", e)
-//                onExchangeFailed()
-//            }
-//        }
-//    }
-//
-    // Nova funkcija za upravljanje dozvolama i tracking-om
-    private fun handleLocationPermissionsAndTracking() {
-        if (LocationManager.hasLocationPermissions(this)) {
-            Log.d("MainActivity", "✅ Dozvole za lokaciju već postoje - pokrećem tracking")
-            LocationManager.startLocationTracking(this)
-        } else {
-            Log.d("MainActivity", "📋 Tražim dozvole za lokaciju")
-            LocationManager.requestLocationPermissions(this)
-        }
-    }
-
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -475,10 +279,8 @@ class MainActivity : ComponentActivity() {
         return null
     }
 
-    private suspend fun determineStartDestination(
-        tokenToExchange: String?,
-        prefsManager: SharedPreferencesManager
-    ): String {
+    private suspend fun determineStartDestination( tokenToExchange: String?, prefsManager: SharedPreferencesManager): String {
+
         if (tokenToExchange != null) {
             Log.d(TAG, "📧 Deeplink token detektovan, idi na Verification")
             return Routes.Verification
@@ -487,7 +289,6 @@ class MainActivity : ComponentActivity() {
         val jwtToken = prefsManager.getJwtToken()
         if (jwtToken == null) {
             Log.d(TAG, "❌ Nema JWT tokena, idi na Login")
-            LocationManager.stopLocationTracking(this)
             return Routes.Login
         }
 
@@ -498,7 +299,6 @@ class MainActivity : ComponentActivity() {
             if (refreshToken.isNullOrEmpty()) {
                 Log.d(TAG, "❌ Nema refresh tokena, izloguj korisnika")
                 prefsManager.clearAll()
-                LocationManager.stopLocationTracking(this)
                 return Routes.Login
             }
 
@@ -506,7 +306,6 @@ class MainActivity : ComponentActivity() {
             if (!refreshSuccess) {
                 Log.d(TAG, "❌ Refresh nije uspeo, izloguj korisnika")
                 prefsManager.clearAll()
-                LocationManager.stopLocationTracking(this)
                 return Routes.Login
             }
             Log.d(TAG, "✅ Token uspešno refresh-ovan")
@@ -560,10 +359,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun attemptTokenRefresh(
-        refreshToken: String,
-        prefsManager: SharedPreferencesManager
-    ): Boolean {
+    private suspend fun attemptTokenRefresh( refreshToken: String, prefsManager: SharedPreferencesManager): Boolean {
         return try {
             withContext(Dispatchers.IO) {
                 val request = RefreshJwtRequestDto(refreshToken)
@@ -637,4 +433,208 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // Nova funkcija za upravljanje dozvolama i tracking-om
+    private fun handleLocationPermissionsAndTracking() {
+        if (LocationManager.hasLocationPermissions(this)) {
+            Log.d("MainActivity", "✅ Dozvole za lokaciju već postoje - pokrećem tracking")
+            LocationManager.startLocationTracking(this)
+        } else {
+            Log.d("MainActivity", "📋 Tražim dozvole za lokaciju")
+            LocationManager.requestLocationPermissions(this)
+        }
+    }
+
+//    override fun onNewIntent(intent: Intent?) {
+//        super.onNewIntent(intent)
+//        setIntent(intent)
+//        val token = extractTokenFromIntent(intent)
+//        tokenToExchangeState.value = token
+//    }
+//
+//    private fun extractTokenFromIntent(intent: Intent?): String? {
+//        val data: Uri? = intent?.data
+//        if (data == null) {
+//            return intent?.getStringExtra("token")
+//        }
+//
+//        val queryToken = data.getQueryParameter("token")
+//        if (!queryToken.isNullOrEmpty()) return queryToken
+//
+//        val fragment = data.fragment
+//        if (!fragment.isNullOrEmpty()) {
+//            val fragParams = fragment.split("&").mapNotNull {
+//                val parts = it.split("=")
+//                if (parts.size == 2) parts[0] to parts[1] else null
+//            }.toMap()
+//            val fragToken =
+//                fragParams["token"] ?: fragParams["jwt"] ?: fragParams["access_token"]
+//            if (!fragToken.isNullOrEmpty()) return fragToken
+//        }
+//
+//        return null
+//    }
+//
+//    private suspend fun determineStartDestination(
+//        tokenToExchange: String?,
+//        prefsManager: SharedPreferencesManager
+//    ): String {
+//        if (tokenToExchange != null) {
+//            Log.d(TAG, "📧 Deeplink token detektovan, idi na Verification")
+//            return Routes.Verification
+//        }
+//
+//        val jwtToken = prefsManager.getJwtToken()
+//        if (jwtToken == null) {
+//            Log.d(TAG, "❌ Nema JWT tokena, idi na Login")
+//            LocationManager.stopLocationTracking(this)
+//            return Routes.Login
+//        }
+//
+//        val isValid = validateJwtToken()
+//        if (!isValid) {
+//            Log.d(TAG, "⚠️ JWT token nije validan, pokušaj refresh")
+//            val refreshToken = prefsManager.getRefreshToken()
+//            if (refreshToken.isNullOrEmpty()) {
+//                Log.d(TAG, "❌ Nema refresh tokena, izloguj korisnika")
+//                prefsManager.clearAll()
+//                LocationManager.stopLocationTracking(this)
+//                return Routes.Login
+//            }
+//
+//            val refreshSuccess = attemptTokenRefresh(refreshToken, prefsManager)
+//            if (!refreshSuccess) {
+//                Log.d(TAG, "❌ Refresh nije uspeo, izloguj korisnika")
+//                prefsManager.clearAll()
+//                LocationManager.stopLocationTracking(this)
+//                return Routes.Login
+//            }
+//            Log.d(TAG, "✅ Token uspešno refresh-ovan")
+//        }
+//
+//        val jwtPayload = parseJwtPayload(prefsManager.getJwtToken())
+//        val profileCompleted = jwtPayload?.optBoolean("profileCompleted", false) ?: false
+//
+//        return if (profileCompleted) {
+//            Log.d(TAG, "✅ Profil popunjen, idi na Home")
+//            Routes.Home
+//        } else {
+//            Log.d(TAG, "⚠️ Profil nije popunjen, idi na AcademicDetails")
+//            Routes.AcademicDetails
+//        }
+//    }
+//
+//    private suspend fun validateJwtToken(): Boolean {
+//        return try {
+//            withContext(Dispatchers.IO) {
+//                val response = RetrofitClient.service.testJwt()
+//                response.isSuccessful
+//            }
+//        } catch (e: Exception) {
+//            Log.e(TAG, "❌ Greška pri validaciji JWT tokena", e)
+//            false
+//        }
+//    }
+//
+//    private fun parseJwtPayload(jwtToken: String?): JSONObject? {
+//        if (jwtToken == null) return null
+//
+//        return try {
+//            val parts = jwtToken.split(".")
+//            if (parts.size != 3) {
+//                Log.e(TAG, "❌ JWT token nema 3 dela")
+//                return null
+//            }
+//
+//            val payload = parts[1]
+//            val decodedBytes = Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP)
+//            val decodedString = String(decodedBytes, Charsets.UTF_8)
+//
+//            val jsonObject = JSONObject(decodedString)
+//            Log.d(TAG, "🔍 JWT Payload: $decodedString")
+//
+//            jsonObject
+//        } catch (e: Exception) {
+//            Log.e(TAG, "❌ Greška pri dekodiranju JWT tokena", e)
+//            null
+//        }
+//    }
+//
+//    private suspend fun attemptTokenRefresh(
+//        refreshToken: String,
+//        prefsManager: SharedPreferencesManager
+//    ): Boolean {
+//        return try {
+//            withContext(Dispatchers.IO) {
+//                val request = RefreshJwtRequestDto(refreshToken)
+//                val response = RetrofitClient.serviceWithoutAuth.refreshJwtToken(request)
+//
+//                if (response.isSuccessful && response.body() != null) {
+//                    val newJwt = response.body()!!.jwtToken
+//                    val newRefresh = response.body()!!.refreshToken
+//
+//                    prefsManager.saveJwtToken(newJwt)
+//                    prefsManager.saveRefreshToken(newRefresh)
+//                    Log.d(TAG, "✅ Tokeni uspešno refresh-ovani")
+//                    true
+//                } else {
+//                    Log.e(TAG, "❌ Refresh API poziv nije uspeo: ${response.code()}")
+//                    false
+//                }
+//            }
+//        } catch (e: Exception) {
+//            Log.e(TAG, "❌ Greška pri refresh-ovanju tokena", e)
+//            false
+//        }
+//    }
+//
+//    @Composable
+//    private fun VerificationExchangeScreen(
+//        token: String,
+//        onExchangeSuccess: () -> Unit,
+//        onExchangeFailed: () -> Unit,
+//        prefsManager: SharedPreferencesManager
+//    ) {
+//        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+//            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+//                CircularProgressIndicator()
+//                Spacer(modifier = Modifier.height(16.dp))
+//                Text("Verifikacija u toku...")
+//            }
+//        }
+//
+//        LaunchedEffect(token) {
+//            try {
+//                Log.d(TAG, "➡️ Exchange započet")
+//                Log.d(TAG, "🔨 Verification token: $token")
+//
+//                val body = VerifyRequestDto(token)
+//
+//                val result: TokenResponseDto = withContext(Dispatchers.IO) {
+//                    userService.exchangeVerificationToken(body)
+//                }
+//
+//                Log.d(TAG, "✅ Exchange response primljen")
+//                Log.d(TAG, "🔐 JWT token: ${result.jwtToken}")
+//                Log.d(TAG, "♻️ Refresh token: ${result.refreshToken}")
+//
+//                if (!result.jwtToken.isNullOrEmpty() && !result.refreshToken.isNullOrEmpty()) {
+//                    prefsManager.saveJwtToken(result.jwtToken)
+//                    prefsManager.saveRefreshToken(result.refreshToken)
+//
+//                    Log.d(TAG, "💾 Tokeni sačuvani u SharedPreferences")
+//                } else {
+//                    Log.e(TAG, "❌ Tokeni su NULL ili prazni")
+//                    onExchangeFailed()
+//                    return@LaunchedEffect
+//                }
+//
+//                onExchangeSuccess()
+//
+//            } catch (e: Exception) {
+//                Log.e(TAG, "🔥 Greška tokom exchange-a", e)
+//                onExchangeFailed()
+//            }
+//        }
+//    }
 }
