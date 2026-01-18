@@ -40,7 +40,6 @@ import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminReportsScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminUnbanRequestsScreen
-import rs.kg.pmf.bs4s.meadow.pages.MapScreen
 
 const val TAG = "NavigationDebug"
 
@@ -78,7 +77,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
         }
     }
 
-    val navBackStackEntry by innerNavController.currentBackStackEntryAsState()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
     val currentRoute = currentDestination?.route
@@ -88,38 +87,25 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
 
     Scaffold(
         bottomBar = {
-            BottomBar(navController = innerNavController)
+            BottomBar(navController = navController)
         }
     ) { paddingValues ->
         NavHost(
-            navController = innerNavController,
+            navController = navController,
             startDestination = Routes.Home,
             modifier = Modifier.padding(paddingValues)
         ) {
-            composable(Routes.Home) {
-                HomeScreen(mainNavController = mainNavController)
-            }
-
+            composable(Routes.Home) { HomeScreen() }
             composable(Routes.Search) {
                 SearchScreen(
-                    navController = innerNavController,
+                    navController = navController,
                     factory = searchViewModelFactory
                 )
             }
-
-            composable("Destinations.INVITATIONS_ROUTE") {
-                Text("Pozivnice Screen")
-            }
-
-            composable("Destinations.EVENTS_ROUTE") {
-                Text("Događaji Screen")
-            }
-
+            composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
+            composable("Destinations.EVENTS_ROUTE") { Text("Događaji Screen") }
             composable(Routes.Interests) {
-                InterestSelectionScreen(
-                    prefsManager.getUserId(),
-                    onBack = { innerNavController.popBackStack() }
-                )
+                InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
             }
             composable(
                 route = Routes.Profil + "/{userId}",
@@ -129,16 +115,15 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
                 ProfileScreen(navController,
                     userId
                     , onInterestsClick = {
-                    navController.navigate(Routes.Interests)
-                }, onChatClick = {
-                    navController.navigate(Routes.ChatList)
-                },
+                        navController.navigate(Routes.Interests)
+                    }, onChatClick = {
+                        navController.navigate(Routes.ChatList)
+                    },
                     logOutNav = logOutNav)
             }
-
             composable(Routes.ChatList) {
                 ChatListScreen(
-                    navController = innerNavController,
+                    navController = navController,
                     chatManager = chatManager
                 )
             }
@@ -193,7 +178,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
                 val currentUserId = prefsManager.getUserId()
 
                 ChatScreen(
-                    navController = innerNavController,
+                    navController = navController,
                     chatId = chatId,
                     chatName = chatName,
                     chatType = chatType,
@@ -208,9 +193,10 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
 }
 
 @Composable
-fun HomeScreen(mainNavController: NavController) {  // ✅ Samo main nav
+fun HomeScreen() {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
@@ -224,12 +210,5 @@ fun HomeScreen(mainNavController: NavController) {  // ✅ Samo main nav
 
         Spacer(modifier = Modifier.height(12.dp))
         Text("Dobrodošli na home")
-
-        Button(onClick = {
-            Log.d(TAG, "🗺️ Navigating to Map...")
-            mainNavController.navigate(Routes.Map)  // ✅ Use MAIN nav controller
-        }) {
-            Text("idi na mapu")
-        }
     }
 }
