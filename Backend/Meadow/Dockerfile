@@ -14,13 +14,16 @@ RUN dotnet build "Meadow.csproj" -c Release -o /app/build
 FROM build AS publish
 RUN dotnet publish "Meadow.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
-# Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+# --- Runtime stage: SWITCHED TO ALPINE ---
+FROM mcr.microsoft.com/dotnet/aspnet:8.0-alpine AS final
 WORKDIR /app
+
+# Required for Alpine to handle globalization/culture settings
+RUN apk add --no-cache icu-libs
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
+
 EXPOSE 80
 
 # Copy published files
 COPY --from=publish /app/publish .
-
-# Entry point
 ENTRYPOINT ["dotnet", "Meadow.dll"]

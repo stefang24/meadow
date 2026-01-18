@@ -12,7 +12,7 @@ import rs.kg.pmf.bs4s.meadow.Services.LocationService
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
-import rs.kg.pmf.bs4s.meadow.Services.AcademicService
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
 import rs.kg.pmf.bs4s.meadow.Services.SecurityApiService
 
 object RetrofitClient {
@@ -27,6 +27,8 @@ object RetrofitClient {
     private lateinit var locationServiceImpl: LocationService
 
     private lateinit var securityApiService : SecurityApiService
+
+    private lateinit var recommendationApiService: RecommendationApi
 
     @Synchronized
     fun init(context: Context) {
@@ -64,7 +66,7 @@ object RetrofitClient {
 
         userServiceImpl = mainRetrofit.create(UserService::class.java)
         chatApiService = mainRetrofit.create(ChatApiService::class.java)
-
+        recommendationApiService = mainRetrofit.create(RecommendationApi::class.java)
         securityApiService = mainRetrofit.create(SecurityApiService::class.java)
         locationServiceImpl = mainRetrofit.create(LocationService::class.java)
 
@@ -100,5 +102,9 @@ object RetrofitClient {
 
     val academicService: AcademicService
         get() = if (::academicServiceImpl.isInitialized) academicServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    val recommendationService: RecommendationApi
+        get() = if (::recommendationApiService.isInitialized) recommendationApiService
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 }
