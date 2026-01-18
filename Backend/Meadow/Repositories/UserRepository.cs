@@ -160,10 +160,7 @@ namespace Meadow.Repositories
                 return null;
             }
         }
-        /// <summary>
-        /// Filtrira korisnike dinamički na osnovu kriterijuma.
-        /// Vraća Tuple: Item1 = Listu paginiranih korisnika, Item2 = Ukupan broj rezultata.
-        /// </summary>
+
         public async Task<Tuple<List<User>, int>> SearchUsersAsync(UserSearchRequestDto searchDto)
         {
             IQueryable<User> query = _context.Users
@@ -195,20 +192,17 @@ namespace Meadow.Repositories
 
             if (hasUniversityFilter && hasFacultyFilter)
             {
-                // Both filters: Faculty name AND University must match
                 query = query.Where(u => u.FacultyStudyProgram != null
                                       && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name)
                                       && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
             }
             else if (hasFacultyFilter)
             {
-                // Only Faculty filter
                 query = query.Where(u => u.FacultyStudyProgram != null
                                       && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name));
             }
             else if (hasUniversityFilter)
             {
-                // Only University filter
                 query = query.Where(u => u.FacultyStudyProgram != null
                                       && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
             }
@@ -236,6 +230,189 @@ namespace Meadow.Repositories
             var users = await paginatedQuery.ToListAsync();
 
             return new Tuple<List<User>, int>(users, totalCount);
+        }
+
+        public async Task<bool> UpdateUserLocationAsync(long userId, double latitude, double longitude, DateTime timestamp)
+        {
+            try
+            {
+                var user = await _context.Users.FindAsync(userId);
+
+                if (user == null)
+                    return false;
+
+                user.Latitude = latitude;
+                user.Longitude = longitude;
+                user.LastLocationUpdate = timestamp;
+
+                if (!user.OffsetLatitude.HasValue || !user.OffsetLongitude.HasValue)
+                {
+                    var random = new Random(userId.GetHashCode());
+                    var offsetDistance = 0.000090 + (random.NextDouble() * 0.000090);
+                    var offsetAngle = random.NextDouble() * 2 * Math.PI;
+
+                    user.OffsetLatitude = offsetDistance * Math.Cos(offsetAngle);
+                    user.OffsetLongitude = offsetDistance * Math.Sin(offsetAngle);
+                }
+
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška pri ažuriranju lokacije: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task<List<NearbyUserDto>> GetNearbyUsersAsync(
+           long currentUserId,
+           double radiusInKm = 1.0,
+           NearbyUsersFilterDto? filters = null)
+        {
+            try
+            {
+                var currentUser = await _context.Users.FindAsync(currentUserId);
+
+                if (currentUser == null || !currentUser.Latitude.HasValue || !currentUser.Longitude.HasValue)
+                {
+                    return new List<NearbyUserDto>();
+                }
+
+                var currentLat = currentUser.Latitude.Value;
+                var currentLon = currentUser.Longitude.Value;
+
+                var sixtyMinutesAgo = DateTime.UtcNow.AddMinutes(-60);
+
+                var query = _context.Users
+                    .Where(u => u.Id != currentUserId
+                             && u.Latitude.HasValue
+                             && u.Longitude.HasValue
+                             && u.LastLocationUpdate.HasValue
+                             && u.LastLocationUpdate >= sixtyMinutesAgo)
+                    .Include(u => u.FacultyStudyProgram)
+                        .ThenInclude(fsp => fsp.Faculty)
+                            .ThenInclude(f => f.University)
+                    .Include(u => u.FacultyStudyProgram)
+                        .ThenInclude(fsp => fsp.StudyProgram)
+                    .Include(u => u.UserInterests)
+                        .ThenInclude(ui => ui.Interest)
+                    .AsQueryable();
+
+                if (filters != null)
+                {
+                    if (filters.Cities != null && filters.Cities.Any())
+                    {
+                        query = query.Where(u => filters.Cities.Contains(u.City));
+                    }
+
+                    if (filters.Genders != null && filters.Genders.Any())
+                    {
+                        query = query.Where(u => filters.Genders.Contains(u.Gender));
+                    }
+
+                    if (filters.StudyLevels != null && filters.StudyLevels.Any())
+                    {
+                        query = query.Where(u => filters.StudyLevels.Contains(u.StudyLevel));
+                    }
+
+                    if (filters.UniversityIds != null && filters.UniversityIds.Any())
+                    {
+                        query = query.Where(u => u.FacultyStudyProgram != null
+                                              && filters.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
+                    }
+
+                    if (filters.FacultyIds != null && filters.FacultyIds.Any())
+                    {
+                        query = query.Where(u => u.FacultyStudyProgram != null
+                                              && filters.FacultyIds.Contains(u.FacultyStudyProgram.FacultyId));
+                    }
+
+                    if (filters.InterestIds != null && filters.InterestIds.Any())
+                    {
+                        query = query.Where(u => u.UserInterests.Any(ui => filters.InterestIds.Contains(ui.InterestId)));
+                    }
+                }
+
+                var usersWithLocation = await query.ToListAsync();
+
+                var nearbyUsers = new List<NearbyUserDto>();
+                var maxDistance = filters?.MaxDistanceInMeters ?? radiusInKm * 1000;
+
+                foreach (var user in usersWithLocation)
+                {
+                    var offsetLat = user.OffsetLatitude ?? 0;
+                    var offsetLon = user.OffsetLongitude ?? 0;
+
+                    var offsetUserLat = user.Latitude!.Value + offsetLat;
+                    var offsetUserLon = user.Longitude!.Value + offsetLon;
+
+                    var distance = CalculateDistance(currentLat, currentLon, offsetUserLat, offsetUserLon);
+
+                    if (distance > maxDistance)
+                    {
+                        continue;
+                    }
+
+                    nearbyUsers.Add(new NearbyUserDto
+                    {
+                        UserId = user.Id,
+                        FirstName = user.FirstName,
+                        LastName = user.LastName,
+                        Picture = user.Picture,
+                        Gender = user.Gender,
+                        City = user.City,
+                        StudyLevel = user.StudyLevel,
+
+                        UniversityName = user.FacultyStudyProgram?.Faculty?.University?.Name,
+                        UniversityId = user.FacultyStudyProgram?.Faculty?.UniversityId,
+                        FacultyName = user.FacultyStudyProgram?.Faculty?.Name,
+                        FacultyId = user.FacultyStudyProgram?.FacultyId,
+                        ProgramName = user.FacultyStudyProgram?.StudyProgram?.Name,
+                        ProgramId = user.FacultyStudyProgram?.StudyProgramId,
+
+                        Interests = user.UserInterests?.Select(ui => new UserInterestDto
+                        {
+                            InterestId = ui.InterestId,
+                            Name = ui.Interest.Name,
+                            Category = ui.Interest.Category
+                        }).ToList() ?? new List<UserInterestDto>(),
+
+                        Latitude = offsetUserLat,
+                        Longitude = offsetUserLon,
+                        DistanceInMeters = Math.Round(distance, 2),
+                        LastLocationUpdate = user.LastLocationUpdate
+                    });
+                }
+
+                return nearbyUsers.OrderBy(u => u.DistanceInMeters).ToList();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška pri dohvatanju nearby korisnika: {ex.Message}");
+                return new List<NearbyUserDto>();
+            }
+        }
+
+        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
+        {
+            const double R = 6371000;
+
+            var dLat = ToRadians(lat2 - lat1);
+            var dLon = ToRadians(lon2 - lon1);
+
+            var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                    Math.Cos(ToRadians(lat1)) * Math.Cos(ToRadians(lat2)) *
+                    Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+
+            var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+
+            return R * c;
+        }
+
+        private double ToRadians(double degrees)
+        {
+            return degrees * Math.PI / 180.0;
         }
     }
 }

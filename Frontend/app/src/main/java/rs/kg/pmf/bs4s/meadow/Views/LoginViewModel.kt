@@ -1,5 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.Views
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -11,6 +12,7 @@ import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
 import rs.kg.pmf.bs4s.meadow.Services.ApiServiceSingleton
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.managers.LocationManager // ✅ DODATO
 
 data class LoginUiState(
     val email: String = "",
@@ -21,7 +23,8 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    private val prefsManager: SharedPreferencesManager
+    private val prefsManager: SharedPreferencesManager,
+    private val context: Context
 ) : ViewModel() {
 
     private val userService = rs.kg.pmf.bs4s.meadow.userService
@@ -64,7 +67,15 @@ class LoginViewModel(
                 if (response.isSuccessful) {
                     prefsManager.saveJwtToken(response.body()!!.jwt)
                     prefsManager.saveUserId(response.body()!!.id)
+                    prefsManager.saveUserRole(response.body()!!.role)
                     Log.d("", response.body()!!.jwt)
+                    Log.d("LOGIN", "📍 LOCATION TRACKING:")
+                    try {
+                        LocationManager.onUserLoggedIn(context)
+                        Log.d("LOGIN", "  ✅ Location tracking pokrenut uspešno!")
+                    } catch (e: Exception) {
+                        Log.e("LOGIN", "  ⚠️ Greška pri pokretanju location tracking-a: ${e.message}")
+                    }
 
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
@@ -95,12 +106,13 @@ class LoginViewModel(
 }
 
 class LoginViewModelFactory(
-    private val prefsManager: SharedPreferencesManager
+    private val prefsManager: SharedPreferencesManager,
+    private val context: Context
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return LoginViewModel(prefsManager) as T
+            return LoginViewModel(prefsManager, context) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

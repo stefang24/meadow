@@ -2,6 +2,7 @@ package rs.kg.pmf.bs4s.meadow.pages
 
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
 import rs.kg.pmf.bs4s.meadow.manager.ChatMessage
 import rs.kg.pmf.bs4s.meadow.repository.ChatRepository
@@ -206,8 +208,11 @@ fun ChatScreen(
                             contentDescription = "Chat Avatar",
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop
+                                .clip(CircleShape)
+                                .clickable {
+                                    navController.navigate("${Routes.Profil}/$recipientUserId")
+                                },
+                            contentScale = ContentScale.Crop,
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {

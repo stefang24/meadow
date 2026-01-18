@@ -22,4 +22,13 @@ object Routes {
     ): String {
         return "chat/$chatId?chatName=$chatName&chatType=$chatType&recipientUserId=$recipientUserId"
     }
+
+    const val BlockedUsers = "blocked_users"
+
+    // Admin routes
+    const val AdminDashboard = "admin_dashboard"
+    const val AdminReports = "admin_reports"
+    const val AdminBannedUsers = "admin_banned_users"
+    const val AdminUnbanRequests = "admin_unban_requests"
+
 }

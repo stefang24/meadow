@@ -27,6 +27,16 @@ class SharedPreferencesManager(context: Context) {
         sharedPrefs.edit().remove(USER_ID_KEY).apply()
     }
 
+    /** ROLE **/
+
+    fun saveUserRole(role: String) {
+        sharedPrefs.edit().putString("user_role", role).apply()
+    }
+
+    fun getUserRole(): String {
+        return sharedPrefs.getString("user_role", "User") ?: "User"
+    }
+
     /** JWT TOKEN **/
     fun saveJwtToken(token: String) {
         sharedPrefs.edit().putString(JWT_TOKEN_KEY, token).apply()

@@ -150,6 +150,7 @@ builder.Services.AddAuthentication(options =>
         }
     };
 });
+builder.Services.AddAuthorization();
 
 //ConfigProvider.Initialize(builder.Configuration);
 

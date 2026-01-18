@@ -37,98 +37,6 @@ namespace Meadow.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("AllowedEmailDomains");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Domain = "bg.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Domain = "arts.bg.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Domain = "uns.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Domain = "ni.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 5,
-                            Domain = "kg.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 6,
-                            Domain = "np.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 7,
-                            Domain = "pr.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 8,
-                            Domain = "kpu.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 9,
-                            Domain = "singidunum.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 10,
-                            Domain = "metropolitan.ac.rs"
-                        },
-                        new
-                        {
-                            Id = 11,
-                            Domain = "educons.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 12,
-                            Domain = "alfa.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 13,
-                            Domain = "union.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 14,
-                            Domain = "unionnikolatesla.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 15,
-                            Domain = "unt.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 16,
-                            Domain = "privrednaakademija.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 17,
-                            Domain = "mbuniverzitet.edu.rs"
-                        },
-                        new
-                        {
-                            Id = 18,
-                            Domain = "uninp.edu.rs"
-                        });
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Chat", b =>
@@ -370,6 +278,60 @@ namespace Meadow.Migrations
                     b.ToTable("StudyPrograms");
                 });
 
+            modelBuilder.Entity("Meadow.Models.Entities.UnbanRequest", b =>
+                {
+                    b.Property<long>("RequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("RequestId"));
+
+                    b.Property<string>("AdminResponse")
+                        .HasColumnType("text");
+
+                    b.Property<long>("BanId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RequestMessage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("NOW()");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("ReviewedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("RequestId");
+
+                    b.HasIndex("BanId");
+
+                    b.HasIndex("RequestedAt");
+
+                    b.HasIndex("ReviewedBy");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UnbanRequests", (string)null);
+                });
+
             modelBuilder.Entity("Meadow.Models.Entities.University", b =>
                 {
                     b.Property<long>("Id")
@@ -399,6 +361,9 @@ namespace Meadow.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime?>("BannedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("City")
                         .HasColumnType("text");
 
@@ -415,14 +380,32 @@ namespace Meadow.Migrations
                     b.Property<string>("Gender")
                         .HasColumnType("text");
 
+                    b.Property<bool>("IsBanned")
+                        .HasColumnType("boolean");
+
                     b.Property<bool?>("IsOnline")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastLocationUpdate")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("LastName")
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("OffsetLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("OffsetLongitude")
+                        .HasColumnType("double precision");
 
                     b.Property<string>("Password")
                         .IsRequired()
@@ -440,6 +423,13 @@ namespace Meadow.Migrations
                     b.Property<DateTime?>("RefreshTokenExpires")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("ReportCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("StudyLevel")
                         .HasColumnType("text");
 
@@ -454,9 +444,110 @@ namespace Meadow.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Email")
+                        .IsUnique();
+
                     b.HasIndex("FacultyStudyProgramId");
 
-                    b.ToTable("Users");
+                    b.HasIndex("IsBanned");
+
+                    b.HasIndex("ReportCount");
+
+                    b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.UserBan", b =>
+                {
+                    b.Property<long>("BanId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("BanId"));
+
+                    b.Property<string>("BanType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("BannedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("NOW()");
+
+                    b.Property<long?>("BannedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UnbanReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UnbannedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UnbannedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("BanId");
+
+                    b.HasIndex("BannedAt");
+
+                    b.HasIndex("BannedBy");
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("UnbannedBy");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserBans", (string)null);
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.UserBlock", b =>
+                {
+                    b.Property<long>("BlockId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("BlockId"));
+
+                    b.Property<DateTime>("BlockedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("NOW()");
+
+                    b.Property<long>("BlockedId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("BlockerId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.HasKey("BlockId");
+
+                    b.HasIndex("BlockedId");
+
+                    b.HasIndex("BlockerId");
+
+                    b.HasIndex("BlockerId", "BlockedId")
+                        .IsUnique();
+
+                    b.ToTable("UserBlocks", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.UserConnection", b =>
@@ -499,6 +590,64 @@ namespace Meadow.Migrations
                     b.HasIndex("InterestId");
 
                     b.ToTable("UserInterests");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.UserReport", b =>
+                {
+                    b.Property<long>("ReportId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ReportId"));
+
+                    b.Property<string>("AdminNotes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("ReportedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("NOW()");
+
+                    b.Property<long>("ReportedUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ReporterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("ReviewedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("Pending");
+
+                    b.HasKey("ReportId");
+
+                    b.HasIndex("ReportedAt");
+
+                    b.HasIndex("ReportedUserId");
+
+                    b.HasIndex("ReporterId");
+
+                    b.HasIndex("ReviewedBy");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("UserReports", (string)null);
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.ChatParticipant", b =>
@@ -595,6 +744,32 @@ namespace Meadow.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Meadow.Models.Entities.UnbanRequest", b =>
+                {
+                    b.HasOne("Meadow.Models.Entities.UserBan", "Ban")
+                        .WithMany()
+                        .HasForeignKey("BanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Meadow.Models.Entities.User", "User")
+                        .WithMany("UnbanRequests")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ban");
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Meadow.Models.Entities.User", b =>
                 {
                     b.HasOne("Meadow.Models.Entities.FacultyStudyProgram", "FacultyStudyProgram")
@@ -602,6 +777,50 @@ namespace Meadow.Migrations
                         .HasForeignKey("FacultyStudyProgramId");
 
                     b.Navigation("FacultyStudyProgram");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.UserBan", b =>
+                {
+                    b.HasOne("Meadow.Models.Entities.User", "BannedByUser")
+                        .WithMany()
+                        .HasForeignKey("BannedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Meadow.Models.Entities.User", "UnbannedByUser")
+                        .WithMany()
+                        .HasForeignKey("UnbannedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Meadow.Models.Entities.User", "User")
+                        .WithMany("Bans")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BannedByUser");
+
+                    b.Navigation("UnbannedByUser");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.UserBlock", b =>
+                {
+                    b.HasOne("Meadow.Models.Entities.User", "BlockedUser")
+                        .WithMany("BlockedByUsers")
+                        .HasForeignKey("BlockedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.User", "Blocker")
+                        .WithMany("BlockedUsers")
+                        .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BlockedUser");
+
+                    b.Navigation("Blocker");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.UserConnection", b =>
@@ -632,6 +851,32 @@ namespace Meadow.Migrations
                     b.Navigation("Interest");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.UserReport", b =>
+                {
+                    b.HasOne("Meadow.Models.Entities.User", "ReportedUser")
+                        .WithMany("ReportsReceived")
+                        .HasForeignKey("ReportedUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.User", "Reporter")
+                        .WithMany("ReportsMade")
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ReportedUser");
+
+                    b.Navigation("Reporter");
+
+                    b.Navigation("ReviewedByUser");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Chat", b =>
@@ -673,11 +918,23 @@ namespace Meadow.Migrations
 
             modelBuilder.Entity("Meadow.Models.Entities.User", b =>
                 {
+                    b.Navigation("Bans");
+
+                    b.Navigation("BlockedByUsers");
+
+                    b.Navigation("BlockedUsers");
+
                     b.Navigation("ChatParticipants");
 
                     b.Navigation("Connections");
 
                     b.Navigation("Messages");
+
+                    b.Navigation("ReportsMade");
+
+                    b.Navigation("ReportsReceived");
+
+                    b.Navigation("UnbanRequests");
 
                     b.Navigation("UserInterests");
                 });

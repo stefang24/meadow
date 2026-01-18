@@ -54,7 +54,8 @@ namespace Meadow.Services
                 ProgramName = user.FacultyStudyProgram.StudyProgram.Name,
                 FacultyName = user.FacultyStudyProgram.Faculty.Name,
                 UniversityName = user.FacultyStudyProgram.Faculty.University.Name,
-                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList()
+                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList(),
+                Role = user.Role == null ? "User" : user.Role
             };
             return userDto;
         }
@@ -214,8 +215,7 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                //var verifyUrl = $"http://192.168.0.13:5051/api/user/verify?token={encodedToken}";
-                var verifyUrl = $"http://10.0.2.2:5000/api/user/verify?token={encodedToken}";
+                var verifyUrl = $"http://192.168.0.27:5051/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,
@@ -315,7 +315,8 @@ namespace Meadow.Services
             new Claim("verified", user.Verified.ToString().ToLower()),
             new Claim("profileCompleted", profileCompleted.ToString().ToLower()),
             new Claim("firstName", user.FirstName ?? ""),
-            new Claim("lastName", user.LastName ?? "")
+            new Claim("lastName", user.LastName ?? ""),
+            new Claim(ClaimTypes.Role, user.Role)
                 }),
                 Expires = DateTime.UtcNow.AddMinutes(jwtSettings.ExpiryMinutes),
                 Issuer = jwtSettings.Issuer,
@@ -332,26 +333,25 @@ namespace Meadow.Services
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
         }
+
         public async Task<LoginResponse> LoginAsync(LoginRequestDto request)
         {
-            var existingUser = await _repository.GetByEmailAsync(
-                request.Email
-            );
+            var existingUser = await _repository.GetByEmailAsync(request.Email);
 
             if (existingUser == null)
             {
                 return null;
             }
 
-            if(existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
+            if (existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
             {
-                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings) };
+                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role  = existingUser.Role};
             }
 
             return null;
         }
 
-        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto) 
+        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto)
         {
             var (users, totalCount) = await _repository.SearchUsersAsync(searchDto);
             var userDtos = _mapper.Map<List<UserSearchResponseDto>>(users);
@@ -478,6 +478,7 @@ namespace Meadow.Services
                 return (false, $"Greška pri čuvanju: {ex.Message}", null);
             }
         }
+
         public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)> GenerateTokensAfterProfileUpdateAsync(long userId)
         {
             try
@@ -490,11 +491,9 @@ namespace Meadow.Services
                 if (!user.Verified)
                     return (false, "Korisnik nije verifikovan.", null, null);
 
-                
                 var jwtToken = GenerateJwtToken(user, _jwtSettings);
                 var refreshToken = GenerateRefreshToken();
 
-                
                 user.RefreshToken = refreshToken;
                 user.RefreshTokenCreated = DateTime.UtcNow;
                 user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
@@ -507,6 +506,171 @@ namespace Meadow.Services
             {
                 return (false, $"Greška pri generisanju tokena: {ex.Message}", null, null);
             }
+        }
+
+        public async Task<LocationUpdateResponseDto> UpdateUserLocationAsync(long userId, LocationUpdateRequestDto request)
+        {
+            try
+            {
+                var timestamp = DateTimeOffset.FromUnixTimeMilliseconds(request.Timestamp).UtcDateTime;
+
+                var success = await _repository.UpdateUserLocationAsync(
+                    userId,
+                    request.Latitude,
+                    request.Longitude,
+                    timestamp
+                );
+
+                if (!success)
+                {
+                    return new LocationUpdateResponseDto
+                    {
+                        Success = false,
+                        Message = "Korisnik nije pronađen.",
+                        UserId = userId
+                    };
+                }
+
+                return new LocationUpdateResponseDto
+                {
+                    Success = true,
+                    Message = "Lokacija uspešno ažurirana.",
+                    LastUpdate = timestamp.ToString("yyyy-MM-dd HH:mm:ss"),
+                    UserId = userId
+                };
+            }
+            catch (Exception ex)
+            {
+                return new LocationUpdateResponseDto
+                {
+                    Success = false,
+                    Message = $"Greška pri ažuriranju lokacije: {ex.Message}",
+                    UserId = userId
+                };
+            }
+        }
+
+        public async Task<NearbyUsersResponseDto> GetNearbyUsersAsync(long currentUserId, NearbyUsersFilterDto? filters = null)
+        {
+            try
+            {
+                var currentUser = await _repository.GetOnlyUserByIdAsync(currentUserId);
+
+                if (currentUser == null)
+                {
+                    return new NearbyUsersResponseDto
+                    {
+                        Success = false,
+                        Message = "Korisnik nije pronađen.",
+                        Users = new List<NearbyUserDto>(),
+                        TotalCount = 0
+                    };
+                }
+
+                if (!currentUser.Latitude.HasValue || !currentUser.Longitude.HasValue)
+                {
+                    return new NearbyUsersResponseDto
+                    {
+                        Success = false,
+                        Message = "Vaša lokacija nije dostupna. Molimo omogućite praćenje lokacije.",
+                        Users = new List<NearbyUserDto>(),
+                        TotalCount = 0
+                    };
+                }
+
+                // Pass filters to repository
+                var nearbyUsers = await _repository.GetNearbyUsersAsync(currentUserId, 1.0, filters);
+
+                // Generate metadata from FILTERED results
+                var filterMetadata = GenerateFilterMetadata(nearbyUsers);
+
+                return new NearbyUsersResponseDto
+                {
+                    Success = true,
+                    Message = $"Pronađeno {nearbyUsers.Count} korisnika u blizini.",
+                    Users = nearbyUsers,
+                    TotalCount = nearbyUsers.Count,
+                    FilterMetadata = filterMetadata
+                };
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška u GetNearbyUsersAsync: {ex.Message}");
+                return new NearbyUsersResponseDto
+                {
+                    Success = false,
+                    Message = $"Server greška: {ex.Message}",
+                    Users = new List<NearbyUserDto>(),
+                    TotalCount = 0
+                };
+            }
+        }
+
+        private NearbyUsersFilterMetadata GenerateFilterMetadata(List<NearbyUserDto> users)
+        {
+            var metadata = new NearbyUsersFilterMetadata();
+
+            metadata.AvailableCities = users
+                .Where(u => !string.IsNullOrEmpty(u.City))
+                .Select(u => u.City!)
+                .Distinct()
+                .OrderBy(c => c)
+                .ToList();
+
+            metadata.AvailableGenders = users
+                .Where(u => !string.IsNullOrEmpty(u.Gender))
+                .Select(u => u.Gender!)
+                .Distinct()
+                .OrderBy(g => g)
+                .ToList();
+
+            metadata.AvailableStudyLevels = users
+                .Where(u => !string.IsNullOrEmpty(u.StudyLevel))
+                .Select(u => u.StudyLevel!)
+                .Distinct()
+                .OrderBy(s => s)
+                .ToList();
+
+            metadata.AvailableUniversities = users
+                .Where(u => u.UniversityId.HasValue && !string.IsNullOrEmpty(u.UniversityName))
+                .GroupBy(u => new { u.UniversityId, u.UniversityName })
+                .Select(g => new FilterUniversityDto
+                {
+                    Id = g.Key.UniversityId!.Value,
+                    Name = g.Key.UniversityName!,
+                    UserCount = g.Count()
+                })
+                .OrderBy(u => u.Name)
+                .ToList();
+
+            metadata.AvailableFaculties = users
+                .Where(u => u.FacultyId.HasValue && !string.IsNullOrEmpty(u.FacultyName))
+                .GroupBy(u => new { u.FacultyId, u.FacultyName, u.UniversityId })
+                .Select(g => new FilterFacultyDto
+                {
+                    Id = g.Key.FacultyId!.Value,
+                    Name = g.Key.FacultyName!,
+                    UniversityId = g.Key.UniversityId!.Value,
+                    UserCount = g.Count()
+                })
+                .OrderBy(f => f.Name)
+                .ToList();
+
+            metadata.AvailableInterests = users
+                .SelectMany(u => u.Interests)
+                .GroupBy(i => new { i.InterestId, i.Name, i.Category })
+                .Select(g => new FilterInterestDto
+                {
+                    Id = g.Key.InterestId,
+                    Name = g.Key.Name,
+                    Category = g.Key.Category,
+                    UserCount = g.Count()
+                })
+                .OrderBy(i => i.Category)
+                .ThenBy(i => i.Name)
+                .ToList();
+
+            return metadata;
         }
     }
 }

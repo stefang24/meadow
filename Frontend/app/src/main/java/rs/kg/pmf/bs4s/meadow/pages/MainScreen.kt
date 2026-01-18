@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
@@ -35,13 +36,18 @@ import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
+import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminReportsScreen
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminUnbanRequestsScreen
 
 const val TAG = "NavigationDebug"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(searchViewModelFactory: SearchViewModelFactory, homeViewModelFactory: HomeViewModelFactory ) {
+fun MainScreen(searchViewModelFactory: SearchViewModelFactory, homeViewModelFactory: HomeViewModelFactory, logOutNav : NavController ) {
     val navController = rememberNavController()
     val context = LocalContext.current
 
@@ -109,18 +115,45 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, homeViewModelFact
             composable(Routes.Interests) {
                 InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
             }
-            composable(Routes.Profil) {
-                ProfileScreen(navController, onInterestsClick = {
-                    navController.navigate(Routes.Interests)
-                }, onChatClick = {
-                    navController.navigate(Routes.ChatList)
-                })
+            composable(
+                route = Routes.Profil + "/{userId}",
+                arguments = listOf(navArgument("userId") { type = NavType.LongType })
+            ) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getLong("userId") ?: prefsManager.getUserId()
+                ProfileScreen(navController,
+                    userId
+                    , onInterestsClick = {
+                        navController.navigate(Routes.Interests)
+                    }, onChatClick = {
+                        navController.navigate(Routes.ChatList)
+                    },
+                    logOutNav = logOutNav)
             }
             composable(Routes.ChatList) {
                 ChatListScreen(
                     navController = navController,
                     chatManager = chatManager
                 )
+            }
+
+            composable(Routes.BlockedUsers) {
+                BlockedUsersScreen(navController)
+            }
+
+            composable(Routes.AdminDashboard) {
+                AdminDashboardScreen(navController)
+            }
+
+            composable(Routes.AdminReports) {
+                AdminReportsScreen(navController)
+            }
+
+            composable(Routes.AdminUnbanRequests) {
+                AdminUnbanRequestsScreen(navController)
+            }
+
+            composable(Routes.AdminBannedUsers) {
+                AdminBannedUsersScreen(navController)
             }
 
             composable(
