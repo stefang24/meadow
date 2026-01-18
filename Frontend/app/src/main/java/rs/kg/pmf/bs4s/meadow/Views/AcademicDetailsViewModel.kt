@@ -17,6 +17,7 @@ import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.utils.ImageUtils
+import rs.kg.pmf.bs4s.meadow.managers.LocationManager
 
 data class University(val id: Int, val name: String)
 data class Faculty(val id: Int, val name: String)
@@ -390,6 +391,13 @@ class AcademicDetailsViewModel(
                         Log.d("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
 
                         ImageUtils.clearTempFiles(context)
+
+                        try {
+                            LocationManager.onUserLoggedIn(context)
+                            Log.d("DTO_SUBMIT", "  ✅ Location tracking pokrenut!")
+                        } catch (e: Exception) {
+                            Log.e("DTO_SUBMIT", "  ⚠️ Greška: ${e.message}")
+                        }
 
                         onSuccess()
                     } else {

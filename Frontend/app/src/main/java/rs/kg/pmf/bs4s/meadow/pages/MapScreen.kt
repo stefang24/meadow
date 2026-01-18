@@ -3,16 +3,14 @@ package rs.kg.pmf.bs4s.meadow.pages
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Rect
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Looper
-import android.provider.Settings
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -42,11 +40,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.components.MapFilterSheet
+import rs.kg.pmf.bs4s.meadow.models.*
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -56,41 +59,32 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import kotlin.math.*
 
-data class NearbyStudent(
-    val id: Int,
-    val firstName: String,
-    val lastName: String,
-    val faculty: String,
-    val program: String,
-    val year: String,
-    val profileImageUrl: String?,
-    val approximateLatitude: Double,
-    val approximateLongitude: Double,
-    val approximateDistance: String,
-    val interests: List<String>
-)
+private const val TAG = "MapScreen"
 
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(
-    navController: NavController
-) {
+fun MapScreen(navController: NavController) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var showFilters by remember { mutableStateOf(false) }
-    var selectedStudent by remember { mutableStateOf<NearbyStudent?>(null) }
-
-    var filterActivityType by remember { mutableStateOf<String?>(null) }
-    var filterSameFaculty by remember { mutableStateOf(false) }
-    var filterSameYear by remember { mutableStateOf(false) }
+    var selectedStudent by remember { mutableStateOf<NearbyUserDto?>(null) }
 
     var userLocation by remember { mutableStateOf<GeoPoint?>(null) }
     var locationPermissionGranted by remember { mutableStateOf(false) }
     var isLoadingLocation by remember { mutableStateOf(true) }
     var locationError by remember { mutableStateOf<String?>(null) }
     var shouldRetry by remember { mutableStateOf(0) }
+
+    var allNearbyUsers by remember { mutableStateOf<List<NearbyUserDto>>(emptyList()) }
+    var filterMetadata by remember { mutableStateOf<NearbyUsersFilterMetadata?>(null) }
+    var filterState by remember { mutableStateOf(MapFilterState()) }
+
+    var isLoadingUsers by remember { mutableStateOf(false) }
+    var usersError by remember { mutableStateOf<String?>(null) }
+
+    var isScreenActive by remember { mutableStateOf(false) }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -108,115 +102,303 @@ fun MapScreen(
         }
     }
 
+    suspend fun sendLocationRealTime(location: GeoPoint): Boolean {
+        return try {
+            Log.d(TAG, "⚡ [REALTIME] Šaljem lokaciju: ${location.latitude}, ${location.longitude}")
+
+            val locationDto = LocationDto(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                timestamp = System.currentTimeMillis(),
+                accuracy = null,
+                altitude = null,
+                speed = null
+            )
+
+            val response = RetrofitClient.locationService.sendLocation(locationDto)
+
+            if (response.isSuccessful && response.body()?.success == true) {
+                Log.d(TAG, "✅ [REALTIME] Lokacija poslata")
+                true
+            } else {
+                Log.e(TAG, "❌ [REALTIME] Greška: ${response.code()}")
+                false
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ [REALTIME] Exception: ${e.message}", e)
+            false
+        }
+    }
+
+    suspend fun fetchNearbyUsers() {
+        if (!isScreenActive) {
+            Log.d(TAG, "⸻ Screen nije aktivan, preskačem fetch")
+            return
+        }
+
+        isLoadingUsers = true
+        usersError = null
+
+        try {
+            Log.d(TAG, "📍 Povlačim nearby korisnike sa filterima...")
+
+            val response = RetrofitClient.service.getNearbyUsers(
+                cities = if (filterState.cities.isNotEmpty()) filterState.cities.toList() else null,
+                genders = if (filterState.genders.isNotEmpty()) filterState.genders.toList() else null,
+                studyLevels = if (filterState.studyLevels.isNotEmpty()) filterState.studyLevels.toList() else null,
+                universityIds = if (filterState.universityIds.isNotEmpty()) filterState.universityIds.toList() else null,
+                facultyIds = if (filterState.facultyIds.isNotEmpty()) filterState.facultyIds.toList() else null,
+                interestIds = if (filterState.interestIds.isNotEmpty()) filterState.interestIds.toList() else null,
+                maxDistanceInMeters = if (filterState.maxDistance < 1000.0) filterState.maxDistance else null
+            )
+
+            if (response.isSuccessful && response.body() != null) {
+                val body = response.body()!!
+                if (body.success) {
+                    allNearbyUsers = body.users
+                    filterMetadata = body.filterMetadata
+                    usersError = null
+                    Log.d(TAG, "✅ Pronađeno ${body.users.size} korisnika (nakon filtriranja)")
+                } else {
+                    usersError = body.message
+                    allNearbyUsers = emptyList()
+                    Log.w(TAG, "⚠️ Backend greška: ${body.message}")
+                }
+            } else {
+                usersError = "Greška: ${response.code()}"
+                allNearbyUsers = emptyList()
+                Log.e(TAG, "❌ HTTP greška: ${response.code()}")
+            }
+        } catch (e: Exception) {
+            usersError = "Greška: ${e.message}"
+            allNearbyUsers = emptyList()
+            Log.e(TAG, "❌ Exception", e)
+        } finally {
+            isLoadingUsers = false
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (locationError != null || userLocation == null) {
-                    shouldRetry++
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    Log.d(TAG, "▶️ [LIFECYCLE] Screen RESUME")
+                    Log.d(TAG, "⚡ Aktiviram REAL-TIME tracking (svakih 10s)")
+                    isScreenActive = true
+
+                    if (locationError != null || userLocation == null) {
+                        shouldRetry++
+                    }
                 }
+                Lifecycle.Event.ON_PAUSE -> {
+                    Log.d(TAG, "⸻ [LIFECYCLE] Screen PAUSE")
+                    Log.d(TAG, "⏹️ Deaktiviram REAL-TIME tracking")
+                    Log.d(TAG, "ℹ️ Background service nastavlja da radi (svakih 5min)")
+                    isScreenActive = false
+                }
+                else -> {}
             }
         }
+
         lifecycleOwner.lifecycle.addObserver(observer)
+
         onDispose {
+            Log.d(TAG, "🧹 [LIFECYCLE] Cleanup")
             lifecycleOwner.lifecycle.removeObserver(observer)
+            isScreenActive = false
         }
     }
 
-    val allStudents = remember {
-        listOf(
-            NearbyStudent(
-                id = 1,
-                firstName = "Marko",
-                lastName = "Petrović",
-                faculty = "Prirodno-matematički fakultet",
-                program = "Informatika",
-                year = "3",
-                profileImageUrl = null,
-                approximateLatitude = 44.0175,
-                approximateLongitude = 20.9124,
-                approximateDistance = "~500m",
-                interests = listOf("Programiranje", "Učenje", "Kafa")
-            ),
-            NearbyStudent(
-                id = 2,
-                firstName = "Ana",
-                lastName = "Jovanović",
-                faculty = "Prirodno-matematički fakultet",
-                program = "Matematika",
-                year = "2",
-                profileImageUrl = null,
-                approximateLatitude = 44.0155,
-                approximateLongitude = 20.9104,
-                approximateDistance = "~800m",
-                interests = listOf("Matematika", "Učenje", "Sport")
-            ),
-            NearbyStudent(
-                id = 3,
-                firstName = "Stefan",
-                lastName = "Nikolić",
-                faculty = "Ekonomski fakultet",
-                program = "Ekonomija",
-                year = "4",
-                profileImageUrl = null,
-                approximateLatitude = 44.0185,
-                approximateLongitude = 20.9094,
-                approximateDistance = "~1.2km",
-                interests = listOf("Projekti", "Kafa", "Bioskop")
-            ),
-            NearbyStudent(
-                id = 4,
-                firstName = "Jelena",
-                lastName = "Đorđević",
-                faculty = "Medicinski fakultet",
-                program = "Medicina",
-                year = "5",
-                profileImageUrl = null,
-                approximateLatitude = 44.0145,
-                approximateLongitude = 20.9134,
-                approximateDistance = "~900m",
-                interests = listOf("Učenje", "Kafa", "Planinarenje")
-            ),
-            NearbyStudent(
-                id = 5,
-                firstName = "Nikola",
-                lastName = "Stojanović",
-                faculty = "Prirodno-matematički fakultet",
-                program = "Elektrotehnički inženjering",
-                year = "3",
-                profileImageUrl = null,
-                approximateLatitude = 44.0195,
-                approximateLongitude = 20.9114,
-                approximateDistance = "~650m",
-                interests = listOf("Projekti", "Učenje", "Sport")
-            )
-        )
+    LaunchedEffect(userLocation, isScreenActive) {
+        if (!isScreenActive) {
+            Log.d(TAG, "⏹️ [REALTIME] Screen nije aktivan, STOP")
+            return@LaunchedEffect
+        }
+
+        if (userLocation == null) {
+            Log.d(TAG, "⏹️ [REALTIME] Nema lokacije, STOP")
+            return@LaunchedEffect
+        }
+
+        Log.d(TAG, "⚡ [REALTIME] Pokrećem petlju (svakih 10s)")
+
+        while (isActive && isScreenActive) {
+            val currentLoc = userLocation
+            if (currentLoc != null) {
+                val sent = sendLocationRealTime(currentLoc)
+                if (sent) {
+                    Log.d(TAG, "✅ [REALTIME] Lokacija poslata, čekam 10s...")
+                } else {
+                    Log.e(TAG, "❌ [REALTIME] Slanje neuspešno, čekam 10s pre retry...")
+                }
+            }
+            delay(10_000)
+        }
+
+        Log.d(TAG, "⏹️ [REALTIME] Petlja zaustavljena")
     }
 
-    val filteredStudents = remember(filterActivityType, filterSameFaculty, filterSameYear) {
-        allStudents.filter { student ->
-            val matchesActivity = filterActivityType == null || student.interests.contains(filterActivityType)
-            val matchesFaculty = !filterSameFaculty || student.faculty == "Prirodno-matematički fakultet"
-            val matchesYear = !filterSameYear || student.year == "3"
+    LaunchedEffect(userLocation, isScreenActive) {
+        if (isScreenActive && userLocation != null) {
+            Log.d(TAG, "🔄 Inicijalni fetch nearby users")
+            fetchNearbyUsers()
 
-            matchesActivity && matchesFaculty && matchesYear
+            while (isActive && isScreenActive) {
+                delay(30_000)
+                Log.d(TAG, "🔄 Periodični refresh nearby users")
+                fetchNearbyUsers()
+            }
+        }
+    }
+
+    LaunchedEffect(filterState) {
+        if (isScreenActive) {
+            delay(300)
+            Log.d(TAG, "🔍 Filteri promenjeni, refetch users")
+            fetchNearbyUsers()
+        }
+    }
+
+    LaunchedEffect(shouldRetry) {
+        if (shouldRetry == 0) return@LaunchedEffect
+
+        Log.d(TAG, "📍 [LOCATION] Pokušavam dobiti lokaciju (retry=$shouldRetry)")
+        isLoadingLocation = true
+        locationError = null
+
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w(TAG, "❌ [LOCATION] Nema dozvola")
+            locationError = "Nema dozvole za lokaciju"
+            isLoadingLocation = false
+            return@LaunchedEffect
+        }
+
+        try {
+            val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+            val isGpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            val isNetworkEnabled = locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+
+            if (!isGpsEnabled && !isNetworkEnabled) {
+                Log.w(TAG, "⚠️ [LOCATION] GPS i Network isključeni")
+                locationError = "Molimo uključite GPS ili mobilne podatke"
+                isLoadingLocation = false
+                return@LaunchedEffect
+            }
+
+            var locationObtained = false
+
+            val locationListener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    if (!locationObtained) {
+                        locationObtained = true
+                        val geoPoint = GeoPoint(location.latitude, location.longitude)
+                        userLocation = geoPoint
+                        locationError = null
+                        isLoadingLocation = false
+                        Log.d(TAG, "✅ [LOCATION] Lokacija dobijena: $geoPoint")
+                        locationManager.removeUpdates(this)
+                    }
+                }
+
+                override fun onProviderEnabled(provider: String) {
+                    Log.d(TAG, "📍 Provider enabled: $provider")
+                }
+
+                override fun onProviderDisabled(provider: String) {
+                    Log.d(TAG, "📍 Provider disabled: $provider")
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+            }
+
+            if (isGpsEnabled) {
+                Log.d(TAG, "📍 [LOCATION] Tražim lokaciju preko GPS...")
+                locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    0L,
+                    0f,
+                    locationListener
+                )
+            }
+
+            if (isNetworkEnabled) {
+                Log.d(TAG, "📍 [LOCATION] Tražim lokaciju preko Network...")
+                locationManager.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER,
+                    0L,
+                    0f,
+                    locationListener
+                )
+            }
+
+            delay(8000)
+
+            if (!locationObtained) {
+                Log.w(TAG, "⏱️ [LOCATION] Timeout, koristim last known")
+                locationManager.removeUpdates(locationListener)
+
+                val lastKnownGps = if (isGpsEnabled) {
+                    locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                } else null
+
+                val lastKnownNetwork = if (isNetworkEnabled) {
+                    locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                } else null
+
+                val bestLocation = when {
+                    lastKnownGps != null && lastKnownNetwork != null -> {
+                        if (lastKnownGps.time > lastKnownNetwork.time) lastKnownGps else lastKnownNetwork
+                    }
+                    lastKnownGps != null -> lastKnownGps
+                    lastKnownNetwork != null -> lastKnownNetwork
+                    else -> null
+                }
+
+                if (bestLocation != null) {
+                    val geoPoint = GeoPoint(bestLocation.latitude, bestLocation.longitude)
+                    userLocation = geoPoint
+                    locationError = null
+                    isLoadingLocation = false
+                    Log.d(TAG, "✅ [LOCATION] Last known lokacija: $geoPoint")
+                } else {
+                    Log.e(TAG, "❌ [LOCATION] Ni last known lokacija nije dostupna")
+                    locationError = "Ne mogu dobiti lokaciju. Pokušajte ponovo."
+                    isLoadingLocation = false
+                }
+            }
+        } catch (e: SecurityException) {
+            Log.e(TAG, "❌ [LOCATION] SecurityException", e)
+            locationError = "Nema dozvole za lokaciju"
+            isLoadingLocation = false
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ [LOCATION] Exception", e)
+            locationError = "Greška: ${e.message}"
+            isLoadingLocation = false
         }
     }
 
     LaunchedEffect(Unit) {
         Configuration.getInstance().userAgentValue = context.packageName
 
-        val hasFineLocation = ContextCompat.checkSelfPermission(
+        val fineGranted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
-        val hasCoarseLocation = ContextCompat.checkSelfPermission(
+        val coarseGranted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
-        if (hasFineLocation || hasCoarseLocation) {
+        if (fineGranted || coarseGranted) {
             locationPermissionGranted = true
+            shouldRetry++
         } else {
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -227,658 +409,311 @@ fun MapScreen(
         }
     }
 
-    LaunchedEffect(locationPermissionGranted, shouldRetry) {
-        if (!locationPermissionGranted && shouldRetry == 0) return@LaunchedEffect
-
-        val hasFineLocation = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-
-        val hasCoarseLocation = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (!hasFineLocation && !hasCoarseLocation) {
-            locationError = "Dozvola za lokaciju nije odobrena"
-            isLoadingLocation = false
-            return@LaunchedEffect
-        }
-
-        locationPermissionGranted = true
-        isLoadingLocation = true
-        locationError = null
-
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-
-        if (!LocationManagerCompat.isLocationEnabled(locationManager)) {
-            locationError = "GPS je isključen"
-            isLoadingLocation = false
-            return@LaunchedEffect
-        }
-
-        try {
-            val lastKnownLocation = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-
-            if (lastKnownLocation != null) {
-                userLocation = GeoPoint(lastKnownLocation.latitude, lastKnownLocation.longitude)
-                locationError = null
-                isLoadingLocation = false
-            } else {
-                val locationListener = object : android.location.LocationListener {
-                    override fun onLocationChanged(location: Location) {
-                        userLocation = GeoPoint(location.latitude, location.longitude)
-                        locationError = null
-                        isLoadingLocation = false
-                        locationManager.removeUpdates(this)
-                    }
-
-                    override fun onProviderEnabled(provider: String) {}
-                    override fun onProviderDisabled(provider: String) {
-                        locationError = "GPS je isključen"
-                        isLoadingLocation = false
-                    }
-                    @Deprecated("Deprecated in Java")
-                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
-                }
-
-                if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    locationManager.requestLocationUpdates(
-                        LocationManager.GPS_PROVIDER,
-                        0L,
-                        0f,
-                        locationListener,
-                        Looper.getMainLooper()
-                    )
-                } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    locationManager.requestLocationUpdates(
-                        LocationManager.NETWORK_PROVIDER,
-                        0L,
-                        0f,
-                        locationListener,
-                        Looper.getMainLooper()
-                    )
-                } else {
-                    locationError = "Nema dostupnih location providera"
-                    isLoadingLocation = false
-                }
-
-                kotlinx.coroutines.delay(10000)
-                if (userLocation == null) {
-                    locationManager.removeUpdates(locationListener)
-                    locationError = "Timeout - ne mogu da pronađem lokaciju"
-                    isLoadingLocation = false
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (isLoadingLocation) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator(
+                    color = PurplePrimary,
+                    modifier = Modifier.size(60.dp),
+                    strokeWidth = 6.dp
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "Učitavanje lokacije...",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.Gray
+                )
+            }
+        } else if (locationError != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White)
+                    .padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(80.dp),
+                    tint = Color.Gray
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = locationError!!,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    color = Color.Gray
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    onClick = { shouldRetry++ },
+                    colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Pokušaj ponovo")
                 }
             }
-        } catch (e: Exception) {
-            locationError = "Greška: ${e.message}"
-            isLoadingLocation = false
-        }
-    }
+        } else if (userLocation != null) {
+            AndroidView(
+                factory = { ctx ->
+                    MapView(ctx).apply {
+                        setTileSource(TileSourceFactory.MAPNIK)
+                        setMultiTouchControls(true)
+                        controller.setZoom(15.0)
+                        controller.setCenter(userLocation)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Studenti u blizini",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PurplePrimary,
-                    titleContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                ),
-                navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Nazad",
-                            tint = Color.White
-                        )
-                    }
-                },
-                actions = {
-                    if (userLocation != null) {
-                        IconButton(onClick = { showFilters = !showFilters }) {
-                            Badge(
-                                containerColor = if (filterActivityType != null || filterSameFaculty || filterSameYear)
-                                    Color.Red else Color.Transparent
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FilterList,
-                                    contentDescription = "Filteri",
-                                    tint = Color.White
-                                )
+                        val userMarker = Marker(this).apply {
+                            position = userLocation
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            icon = createUserMarker(ctx)
+                            title = "Vi ste ovde"
+                        }
+                        overlays.add(userMarker)
+
+                        val circle = createCircleOverlay(userLocation!!, filterState.maxDistance, ctx)
+                        overlays.add(circle)
+
+                        allNearbyUsers.forEach { student ->
+                            val studentMarker = Marker(this).apply {
+                                position = GeoPoint(student.latitude, student.longitude)
+                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                icon = createStudentMarker(ctx)
+                                title = "${student.firstName} ${student.lastName}"
+                                setOnMarkerClickListener { marker, _ ->
+                                    selectedStudent = student
+                                    true
+                                }
                             }
+                            overlays.add(studentMarker)
                         }
                     }
-                }
+                },
+                update = { mapView ->
+                    mapView.overlays.clear()
+
+                    val userMarker = Marker(mapView).apply {
+                        position = userLocation
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        icon = createUserMarker(context)
+                        title = "Vi ste ovde"
+                    }
+                    mapView.overlays.add(userMarker)
+
+                    val circle = createCircleOverlay(userLocation!!, filterState.maxDistance, context)
+                    mapView.overlays.add(circle)
+
+                    allNearbyUsers.forEach { student ->
+                        val studentMarker = Marker(mapView).apply {
+                            position = GeoPoint(student.latitude, student.longitude)
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            icon = createStudentMarker(context)
+                            title = "${student.firstName} ${student.lastName}"
+                            setOnMarkerClickListener { marker, _ ->
+                                selectedStudent = student
+                                true
+                            }
+                        }
+                        mapView.overlays.add(studentMarker)
+                    }
+
+                    mapView.invalidate()
+                },
+                modifier = Modifier.fillMaxSize()
             )
-        }
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            when {
-                isLoadingLocation -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            CircularProgressIndicator(color = PurplePrimary)
-                            Text(
-                                text = "Učitavanje lokacije...",
-                                color = Color.Gray,
-                                fontSize = 16.sp
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FloatingActionButton(
+                    onClick = { showFilters = true },
+                    containerColor = if (filterState.isActive()) PurplePrimary else Color.White,
+                    contentColor = if (filterState.isActive()) Color.White else PurplePrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                ) {
+                    Box {
+                        Icon(
+                            imageVector = Icons.Default.FilterList,
+                            contentDescription = "Filteri"
+                        )
+                        if (filterState.isActive()) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(8.dp)
+                                    .background(Color.White, CircleShape)
                             )
                         }
                     }
                 }
 
-                locationError != null -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
+                FloatingActionButton(
+                    onClick = { shouldRetry++ },
+                    containerColor = Color.White,
+                    contentColor = PurplePrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "Moja lokacija"
+                    )
+                }
+            }
+
+            if (isLoadingUsers) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.White,
+                        shadowElevation = 8.dp
                     ) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color.White
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                            shape = RoundedCornerShape(16.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOff,
-                                    contentDescription = null,
-                                    tint = PurplePrimary,
-                                    modifier = Modifier.size(64.dp)
-                                )
-
-                                Text(
-                                    text = "Lokacija nije dostupna",
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black
-                                )
-
-                                Text(
-                                    text = when (locationError) {
-                                        "Dozvola za lokaciju nije odobrena" ->
-                                            "Aplikacija ne može da prikaže studente u blizini bez dozvole za pristup lokaciji."
-                                        "GPS je isključen" ->
-                                            "GPS je trenutno isključen na vašem uređaju. Molimo vas uključite lokacijske servise u podešavanjima."
-                                        else -> locationError ?: "Nepoznata greška"
-                                    },
-                                    fontSize = 14.sp,
-                                    color = Color.Gray,
-                                    textAlign = TextAlign.Center
-                                )
-
-                                Spacer(Modifier.height(8.dp))
-
-                                when (locationError) {
-                                    "Dozvola za lokaciju nije odobrena" -> {
-                                        Button(
-                                            onClick = {
-                                                locationPermissionLauncher.launch(
-                                                    arrayOf(
-                                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                                    )
-                                                )
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = PurplePrimary
-                                            ),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Lock,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Dozvoli pristup lokaciji")
-                                        }
-                                    }
-
-                                    "GPS je isključen" -> {
-                                        Button(
-                                            onClick = {
-                                                context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = PurplePrimary
-                                            ),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Settings,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Otvori podešavanja")
-                                        }
-                                    }
-
-                                    else -> {
-                                        Button(
-                                            onClick = {
-                                                shouldRetry++
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = PurplePrimary
-                                            ),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Refresh,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Pokušaj ponovo")
-                                        }
-                                    }
-                                }
-                            }
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = PurplePrimary,
+                                strokeWidth = 3.dp
+                            )
+                            Text(
+                                text = "Učitavam korisnike...",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                 }
+            }
 
-                userLocation != null -> {
-                    OpenStreetMapView(
-                        userLocation = userLocation!!,
-                        nearbyStudents = filteredStudents,
-                        onStudentClick = { student ->
-                            selectedStudent = student
+            AnimatedVisibility(
+                visible = selectedStudent != null,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                selectedStudent?.let { student ->
+                    StudentDetailCard(
+                        student = student,
+                        onDismiss = { selectedStudent = null },
+                        onViewProfile = {
+                            navController.navigate("profile/${student.userId}")
                         },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.padding(16.dp)
                     )
-
-                    AnimatedVisibility(
-                        visible = showFilters,
-                        enter = fadeIn() + slideInVertically(),
-                        exit = fadeOut() + slideOutVertically(),
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    ) {
-                        FilterSection(
-                            selectedActivityType = filterActivityType,
-                            onActivityTypeChange = { filterActivityType = it },
-                            sameFacultyEnabled = filterSameFaculty,
-                            onSameFacultyChange = { filterSameFaculty = it },
-                            sameYearEnabled = filterSameYear,
-                            onSameYearChange = { filterSameYear = it },
-                            onClearFilters = {
-                                filterActivityType = null
-                                filterSameFaculty = false
-                                filterSameYear = false
-                            }
-                        )
-                    }
-
-                    if (!showFilters) {
-                        Card(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color.White.copy(alpha = 0.95f)
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = PurplePrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = "Zona prikaza: 2km radijus",
-                                        fontSize = 13.sp,
-                                        color = Color.DarkGray,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = "${filteredStudents.size} studenata pronađeno",
-                                        fontSize = 11.sp,
-                                        color = Color.Gray
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    selectedStudent?.let { student ->
-                        StudentDetailCard(
-                            student = student,
-                            onDismiss = { selectedStudent = null },
-                            onViewProfile = {
-                                selectedStudent = null
-                            },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(16.dp)
-                        )
-                    }
                 }
             }
         }
     }
+
+    if (showFilters && filterMetadata != null) {
+        MapFilterSheet(
+            metadata = filterMetadata!!,
+            filterState = filterState,
+            onFilterChange = { newState ->
+                filterState = newState
+            },
+            onDismiss = { showFilters = false }
+        )
+    }
 }
 
-@Composable
-fun OpenStreetMapView(
-    userLocation: GeoPoint,
-    nearbyStudents: List<NearbyStudent>,
-    onStudentClick: (NearbyStudent) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-
-    AndroidView(
-        factory = { ctx ->
-            MapView(ctx).apply {
-                setTileSource(TileSourceFactory.MAPNIK)
-                setMultiTouchControls(true)
-                controller.setZoom(14.0)
-                controller.setCenter(userLocation)
-
-                minZoomLevel = 12.0
-                maxZoomLevel = 18.0
-                setBuiltInZoomControls(false)
-
-                val circlePoints = createCirclePoints(userLocation, 2000.0)
-                val circle = Polygon(this).apply {
-                    points = circlePoints
-                    fillColor = android.graphics.Color.argb(30, 124, 77, 255)
-                    strokeColor = android.graphics.Color.argb(200, 124, 77, 255)
-                    strokeWidth = 4f
-                    isEnabled = false
-                    infoWindow = null
-                }
-                overlays.add(circle)
-
-                val userMarker = Marker(this).apply {
-                    position = userLocation
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    icon = ContextCompat.getDrawable(context, android.R.drawable.ic_menu_mylocation)
-                    infoWindow = null
-                    setOnMarkerClickListener { _, _ -> false }
-                }
-                overlays.add(userMarker)
-
-                nearbyStudents.forEach { student ->
-                    val markerIcon = createStudentMarkerIcon(student.firstName, student.lastName, context)
-                    val marker = Marker(this).apply {
-                        position = GeoPoint(student.approximateLatitude, student.approximateLongitude)
-                        icon = markerIcon
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                        infoWindow = null
-                        setOnMarkerClickListener { _, _ ->
-                            onStudentClick(student)
-                            true
-                        }
-                    }
-                    overlays.add(marker)
-                }
-            }
-        },
-        modifier = modifier,
-        update = { mapView ->
-            mapView.overlays.clear()
-
-            val circlePoints = createCirclePoints(userLocation, 2000.0)
-            val circle = Polygon(mapView).apply {
-                points = circlePoints
-                fillColor = android.graphics.Color.argb(30, 124, 77, 255)
-                strokeColor = android.graphics.Color.argb(200, 124, 77, 255)
-                strokeWidth = 4f
-                isEnabled = false
-                infoWindow = null
-            }
-            mapView.overlays.add(circle)
-
-            val userMarker = Marker(mapView).apply {
-                position = userLocation
-                icon = ContextCompat.getDrawable(context, android.R.drawable.ic_menu_mylocation)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                infoWindow = null
-                setOnMarkerClickListener { _, _ -> false }
-            }
-            mapView.overlays.add(userMarker)
-
-            nearbyStudents.forEach { student ->
-                val markerIcon = createStudentMarkerIcon(student.firstName, student.lastName, context)
-                val marker = Marker(mapView).apply {
-                    position = GeoPoint(student.approximateLatitude, student.approximateLongitude)
-                    icon = markerIcon
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    infoWindow = null
-                    setOnMarkerClickListener { _, _ ->
-                        onStudentClick(student)
-                        true
-                    }
-                }
-                mapView.overlays.add(marker)
-            }
-            mapView.invalidate()
-        }
-    )
-}
-
-fun createStudentMarkerIcon(
-    firstName: String,
-    lastName: String,
-    context: android.content.Context
-): android.graphics.drawable.BitmapDrawable {
-    val size = 120
+private fun createUserMarker(context: Context): android.graphics.drawable.Drawable {
+    val size = 80
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val paint = Paint().apply {
+        color = PurplePrimary.toArgb()
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
 
-    paint.color = PurplePrimary.toArgb()
-    canvas.drawCircle(size / 2f, size / 2.5f, size / 3f, paint)
-
-    paint.color = android.graphics.Color.WHITE
-    paint.textSize = size / 3.5f
-    paint.textAlign = Paint.Align.CENTER
-    paint.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-
-    val initials = "${firstName.first()}${lastName.first()}"
-    val textBounds = Rect()
-    paint.getTextBounds(initials, 0, initials.length, textBounds)
-
-    canvas.drawText(
-        initials,
-        size / 2f,
-        size / 2.5f - textBounds.exactCenterY(),
-        paint
-    )
-
-    paint.color = PurplePrimary.toArgb()
-    val path = android.graphics.Path()
-    path.moveTo(size / 2f, size.toFloat())
-    path.lineTo(size / 2f - size / 6f, size / 2f + size / 12f)
-    path.lineTo(size / 2f + size / 6f, size / 2f + size / 12f)
-    path.close()
-    canvas.drawPath(path, paint)
+    val borderPaint = Paint().apply {
+        color = Color.White.toArgb()
+        style = Paint.Style.STROKE
+        strokeWidth = 6f
+        isAntiAlias = true
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f, borderPaint)
 
     return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
 }
 
-fun createCirclePoints(center: GeoPoint, radiusMeters: Double): List<GeoPoint> {
+private fun createStudentMarker(context: Context): android.graphics.drawable.Drawable {
+    val size = 60
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    val paint = Paint().apply {
+        color = Color(0xFF9C27B0).toArgb()
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+
+    val borderPaint = Paint().apply {
+        color = Color.White.toArgb()
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+        isAntiAlias = true
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f, borderPaint)
+
+    return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+}
+
+private fun createCircleOverlay(center: GeoPoint, radiusInMeters: Double, context: Context): Polygon {
+    val earthRadius = 6371000.0
+    val numPoints = 50
     val points = mutableListOf<GeoPoint>()
-    val earthRadius = 6378137.0
-    val numPoints = 64
 
     for (i in 0 until numPoints) {
-        val angle = 2 * PI * i / numPoints
-        val dx = radiusMeters * cos(angle)
-        val dy = radiusMeters * sin(angle)
+        val angle = 2.0 * Math.PI * i / numPoints
+        val dx = radiusInMeters * cos(angle)
+        val dy = radiusInMeters * sin(angle)
 
         val deltaLat = dy / earthRadius
-        val deltaLon = dx / (earthRadius * cos(center.latitude * PI / 180))
+        val deltaLon = dx / (earthRadius * cos(Math.toRadians(center.latitude)))
 
-        val lat = center.latitude + (deltaLat * 180 / PI)
-        val lon = center.longitude + (deltaLon * 180 / PI)
+        val lat = center.latitude + Math.toDegrees(deltaLat)
+        val lon = center.longitude + Math.toDegrees(deltaLon)
 
         points.add(GeoPoint(lat, lon))
     }
+    points.add(points[0])
 
-    return points
-}
-
-@Composable
-fun FilterSection(
-    selectedActivityType: String?,
-    onActivityTypeChange: (String?) -> Unit,
-    sameFacultyEnabled: Boolean,
-    onSameFacultyChange: (Boolean) -> Unit,
-    sameYearEnabled: Boolean,
-    onSameYearChange: (Boolean) -> Unit,
-    onClearFilters: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Filteri pretrage",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-
-                TextButton(onClick = onClearFilters) {
-                    Text("Očisti sve", color = PurplePrimary)
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                text = "Tip aktivnosti",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = selectedActivityType == "Učenje",
-                    onClick = {
-                        onActivityTypeChange(if (selectedActivityType == "Učenje") null else "Učenje")
-                    },
-                    label = { Text("Učenje") },
-                    leadingIcon = if (selectedActivityType == "Učenje") {
-                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                    } else null
-                )
-                FilterChip(
-                    selected = selectedActivityType == "Projekti",
-                    onClick = {
-                        onActivityTypeChange(if (selectedActivityType == "Projekti") null else "Projekti")
-                    },
-                    label = { Text("Projekti") },
-                    leadingIcon = if (selectedActivityType == "Projekti") {
-                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                    } else null
-                )
-                FilterChip(
-                    selected = selectedActivityType == "Kafa",
-                    onClick = {
-                        onActivityTypeChange(if (selectedActivityType == "Kafa") null else "Kafa")
-                    },
-                    label = { Text("Druženje") },
-                    leadingIcon = if (selectedActivityType == "Kafa") {
-                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                    } else null
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = "Dodatni filteri",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = sameFacultyEnabled,
-                    onClick = { onSameFacultyChange(!sameFacultyEnabled) },
-                    label = { Text("Isti fakultet") },
-                    leadingIcon = if (sameFacultyEnabled) {
-                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                    } else null
-                )
-                FilterChip(
-                    selected = sameYearEnabled,
-                    onClick = { onSameYearChange(!sameYearEnabled) },
-                    label = { Text("Ista godina") },
-                    leadingIcon = if (sameYearEnabled) {
-                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                    } else null
-                )
-            }
-        }
+    return Polygon().apply {
+        this.points = points
+        fillPaint.color = PurplePrimary.copy(alpha = 0.1f).toArgb()
+        outlinePaint.color = PurplePrimary.copy(alpha = 0.3f).toArgb()
+        outlinePaint.strokeWidth = 3f
     }
 }
 
 @Composable
 fun StudentDetailCard(
-    student: NearbyStudent,
+    student: NearbyUserDto,
     onDismiss: () -> Unit,
     onViewProfile: () -> Unit,
     modifier: Modifier = Modifier
@@ -926,16 +761,17 @@ fun StudentDetailCard(
                         .background(PurplePrimary.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (student.profileImageUrl != null) {
+                    if (student.picture != null) {
                         AsyncImage(
-                            model = student.profileImageUrl,
+                            model = BASE_IMAGE_URL + student.picture,
                             contentDescription = "Profilna slika",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
                     } else {
+                        val initials = "${student.firstName?.firstOrNull() ?: ""}${student.lastName?.firstOrNull() ?: ""}"
                         Text(
-                            text = "${student.firstName.first()}${student.lastName.first()}",
+                            text = initials,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             color = PurplePrimary
@@ -947,60 +783,54 @@ fun StudentDetailCard(
 
                 Column {
                     Text(
-                        text = "${student.firstName} ${student.lastName}",
+                        text = "${student.firstName ?: ""} ${student.lastName ?: ""}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp
                     )
                     Text(
-                        text = student.faculty,
-                        fontSize = 13.sp,
+                        text = "${student.distanceInMeters.toInt()}m od vas",
+                        fontSize = 14.sp,
                         color = Color.Gray
                     )
-                    Text(
-                        text = "${student.program} • ${student.year}. godina",
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
+                    student.universityName?.let {
+                        Text(
+                            text = it,
+                            fontSize = 12.sp,
+                            color = Color.Gray
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = PurplePrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
+            if (student.interests.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "${student.approximateDistance} od vas",
-                    fontSize = 14.sp,
-                    color = Color.DarkGray
+                    text = "Interesovanja:",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.Gray
                 )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                text = "Interesovanja:",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                student.interests.forEach { interest ->
-                    AssistChip(
-                        onClick = { },
-                        label = { Text(interest, fontSize = 12.sp) }
-                    )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    student.interests.take(3).forEach { interest ->
+                        SuggestionChip(
+                            onClick = {},
+                            label = { Text(interest.name, fontSize = 11.sp) },
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = PurplePrimary.copy(alpha = 0.1f),
+                                labelColor = PurplePrimary
+                            )
+                        )
+                    }
+                    if (student.interests.size > 3) {
+                        SuggestionChip(
+                            onClick = {},
+                            label = { Text("+${student.interests.size - 3}", fontSize = 11.sp) }
+                        )
+                    }
                 }
             }
 

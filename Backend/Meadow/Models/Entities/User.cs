@@ -37,4 +37,9 @@ public class User
     public virtual ICollection<UserReport> ReportsReceived { get; set; }
     public virtual ICollection<UserBan> Bans { get; set; }
     public virtual ICollection<UnbanRequest> UnbanRequests { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public DateTime? LastLocationUpdate { get; set; }
+    public double? OffsetLatitude { get; set; }
+    public double? OffsetLongitude { get; set; }
 }

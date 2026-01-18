@@ -40,6 +40,7 @@ import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminReportsScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminUnbanRequestsScreen
+import rs.kg.pmf.bs4s.meadow.pages.MapScreen
 
 const val TAG = "NavigationDebug"
 
@@ -77,7 +78,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
         }
     }
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val navBackStackEntry by innerNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
     val currentRoute = currentDestination?.route
@@ -87,25 +88,38 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
 
     Scaffold(
         bottomBar = {
-            BottomBar(navController = navController)
+            BottomBar(navController = innerNavController)
         }
     ) { paddingValues ->
         NavHost(
-            navController = navController,
+            navController = innerNavController,
             startDestination = Routes.Home,
             modifier = Modifier.padding(paddingValues)
         ) {
-            composable(Routes.Home) { HomeScreen() }
+            composable(Routes.Home) {
+                HomeScreen(mainNavController = mainNavController)
+            }
+
             composable(Routes.Search) {
                 SearchScreen(
-                    navController = navController,
+                    navController = innerNavController,
                     factory = searchViewModelFactory
                 )
             }
-            composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
-            composable("Destinations.EVENTS_ROUTE") { Text("Događaji Screen") }
+
+            composable("Destinations.INVITATIONS_ROUTE") {
+                Text("Pozivnice Screen")
+            }
+
+            composable("Destinations.EVENTS_ROUTE") {
+                Text("Događaji Screen")
+            }
+
             composable(Routes.Interests) {
-                InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
+                InterestSelectionScreen(
+                    prefsManager.getUserId(),
+                    onBack = { innerNavController.popBackStack() }
+                )
             }
             composable(
                 route = Routes.Profil + "/{userId}",
@@ -121,9 +135,10 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
                 },
                     logOutNav = logOutNav)
             }
+
             composable(Routes.ChatList) {
                 ChatListScreen(
-                    navController = navController,
+                    navController = innerNavController,
                     chatManager = chatManager
                 )
             }
@@ -178,7 +193,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
                 val currentUserId = prefsManager.getUserId()
 
                 ChatScreen(
-                    navController = navController,
+                    navController = innerNavController,
                     chatId = chatId,
                     chatName = chatName,
                     chatType = chatType,
@@ -193,10 +208,9 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, logOutNav : NavCo
 }
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(mainNavController: NavController) {  // ✅ Samo main nav
     Column(
-        modifier = Modifier
-            .fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
@@ -210,5 +224,12 @@ fun HomeScreen() {
 
         Spacer(modifier = Modifier.height(12.dp))
         Text("Dobrodošli na home")
+
+        Button(onClick = {
+            Log.d(TAG, "🗺️ Navigating to Map...")
+            mainNavController.navigate(Routes.Map)  // ✅ Use MAIN nav controller
+        }) {
+            Text("idi na mapu")
+        }
     }
 }

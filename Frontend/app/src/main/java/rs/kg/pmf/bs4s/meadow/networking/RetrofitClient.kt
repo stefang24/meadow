@@ -8,6 +8,8 @@ import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.BASE_URL
 import rs.kg.pmf.bs4s.meadow.Services.ChatApiService
 import rs.kg.pmf.bs4s.meadow.Services.UserService
+import rs.kg.pmf.bs4s.meadow.Services.LocationService
+import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
@@ -22,6 +24,7 @@ object RetrofitClient {
     private lateinit var authUserServiceImpl: UserService
     private lateinit var academicServiceImpl: AcademicService
     private lateinit var chatApiService : ChatApiService
+    private lateinit var locationServiceImpl: LocationService
 
     private lateinit var securityApiService : SecurityApiService
 
@@ -60,17 +63,15 @@ object RetrofitClient {
             .build()
 
         userServiceImpl = mainRetrofit.create(UserService::class.java)
-        Log.d(TAG, "RetrofitClient inicijalizovan sa UserService-om")
-
         chatApiService = mainRetrofit.create(ChatApiService::class.java)
 
         securityApiService = mainRetrofit.create(SecurityApiService::class.java)
+        locationServiceImpl = mainRetrofit.create(LocationService::class.java)
+
+        Log.d(TAG, "RetrofitClient inicijalizovan sa svim servisima")
     }
 
-    /**
-     * Koristi ovo za sve standardne API pozive (npr. getUserById).
-     * Automatski dodaje Authorization zaglavlje.
-     */
+//    dodaje authorized
     val service: UserService
         get() = if (::userServiceImpl.isInitialized) userServiceImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
@@ -84,7 +85,14 @@ object RetrofitClient {
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
     /**
-     * Koristi ovo ISKLJUČIVO za Login i Registraciju.
+      Location Service za slanje lokacije
+     */
+    val locationService: LocationService
+        get() = if (::locationServiceImpl.isInitialized) locationServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    /**
+     * bez autorized
      */
     val serviceWithoutAuth: UserService
         get() = if (::authUserServiceImpl.isInitialized) authUserServiceImpl

@@ -9,6 +9,7 @@ import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 import rs.kg.pmf.bs4s.meadow.models.AcademicDetailsResponse
 import rs.kg.pmf.bs4s.meadow.models.User
 import rs.kg.pmf.bs4s.meadow.models.UserRegistration
@@ -17,6 +18,7 @@ import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
 import rs.kg.pmf.bs4s.meadow.models.LoginResponse
+import rs.kg.pmf.bs4s.meadow.models.NearbyUsersResponse
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtResponseDto
 import rs.kg.pmf.bs4s.meadow.models.UserResponseDto
@@ -61,4 +63,15 @@ interface UserService {
         @Part("programId") programId: RequestBody,
         @Part image: MultipartBody.Part?
     ): Response<AcademicDetailsResponse>
+
+    @GET("api/user/nearby")
+    suspend fun getNearbyUsers(
+        @Query("cities") cities: List<String>? = null,
+        @Query("genders") genders: List<String>? = null,
+        @Query("studyLevels") studyLevels: List<String>? = null,
+        @Query("universityIds") universityIds: List<Long>? = null,
+        @Query("facultyIds") facultyIds: List<Long>? = null,
+        @Query("interestIds") interestIds: List<Long>? = null,
+        @Query("maxDistanceInMeters") maxDistanceInMeters: Double? = null
+    ): Response<NearbyUsersResponse>
 }
