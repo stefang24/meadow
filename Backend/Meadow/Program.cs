@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
-
+using Meadow.Services.ExternalSystems.ImageModeration;
 var builder = WebApplication.CreateBuilder(args);
 
 //builder.WebHost.UseUrls("http://0.0.0.0:10026");
@@ -54,7 +54,17 @@ builder.Services.AddSwaggerGen(c =>
 });
 ConfigProvider.Initialize(builder.Configuration);
 builder.Services.InitializeServices();
+builder.Services.AddHttpClient<IImageModerationService, ImageModerationService>()
+    .ConfigureHttpClient((serviceProvider, client) =>
+    {
+        var config = serviceProvider.GetRequiredService<IConfiguration>();
+        var baseUrl = config["ImageModeration:BaseUrl"] ?? "http://localhost:8001";
+        var timeout = config.GetValue<int>("ImageModeration:TimeoutSeconds", 30);
 
+        client.BaseAddress = new Uri(baseUrl);
+        client.Timeout = TimeSpan.FromSeconds(timeout);
+    })
+    .SetHandlerLifetime(TimeSpan.FromMinutes(5));
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",

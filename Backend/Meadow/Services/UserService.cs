@@ -3,6 +3,7 @@ using Meadow.Models.Configuration;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
 using Meadow.Repositories;
+using Meadow.Services.ExternalSystems.ImageModeration;
 using Meadow.Services.ExternalSystems.MLService;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -21,8 +22,8 @@ namespace Meadow.Services
         private readonly JwtSettings _jwtSettings;
         private readonly IWebHostEnvironment _webHostEnvironment;
         private readonly IMLService _mlService;
-
-        public UserService(UserRepository repository, IWebHostEnvironment webHostEnvironment, IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings, IMLService mlService)
+        private readonly IImageModerationService _imageModerationService;
+        public UserService(UserRepository repository, IWebHostEnvironment webHostEnvironment, IImageModerationService imageModerationService, IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings, IMLService mlService)
         {
             _webHostEnvironment = webHostEnvironment;
             _repository = repository;
@@ -30,6 +31,7 @@ namespace Meadow.Services
             _emailService = emailService;
             _jwtSettings = jwtSettings.Value;
             _mlService = mlService;
+            _imageModerationService = imageModerationService;
         }
 
         public async Task<List<User>> GetAllUsersAsync()
@@ -368,16 +370,16 @@ namespace Meadow.Services
         }
 
         public async Task<(bool Success, string Message, string? ProfileImageUrl)> SubmitAcademicDetailsAsync(
-            long userId,
-            string firstName,
-            string lastName,
-            string city,
-            string gender,
-            string studyLevel,
-            long universityId,
-            long facultyId,
-            long programId,
-            IFormFile? image)
+    long userId,
+    string firstName,
+    string lastName,
+    string city,
+    string gender,
+    string studyLevel,
+    long universityId,
+    long facultyId,
+    long programId,
+    IFormFile? image)
         {
             try
             {
@@ -401,6 +403,23 @@ namespace Meadow.Services
                 string? profileImagePath = null;
                 if (image != null && image.Length > 0)
                 {
+                    // NOVI KOD: Analiza slike pre čuvanja
+                    try
+                    {
+                        var moderationResult = await _imageModerationService.AnalyzeImageAsync(image);
+
+                        if (!moderationResult.IsApproved)
+                        {
+                            var rejectionMessage = moderationResult.RejectionMessage ?? "Slika nije prošla proveru.";
+                            return (false, rejectionMessage, null);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        return (false, "Greška pri proveri slike. Molimo pokušajte ponovo.", null);
+                    }
+
+                    // Ostatak koda za čuvanje slike...
                     var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
                     if (!Directory.Exists(uploadsFolder))
                     {
@@ -454,7 +473,7 @@ namespace Meadow.Services
                 {
                     try
                     {
-                        await Task.Delay(1000); // Delay to ensure DB commit
+                        await Task.Delay(1000);
                         var success = await _mlService.GenerateUserEmbeddingAsync(userId);
                         if (success)
                         {
