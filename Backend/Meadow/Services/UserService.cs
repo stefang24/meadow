@@ -3,7 +3,6 @@ using Meadow.Models.Configuration;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
 using Meadow.Repositories;
-using Meadow.Services.ExternalSystems.ImageModeration;
 using Meadow.Services.ExternalSystems.MLService;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -22,8 +21,14 @@ namespace Meadow.Services
         private readonly JwtSettings _jwtSettings;
         private readonly IWebHostEnvironment _webHostEnvironment;
         private readonly IMLService _mlService;
-        private readonly IImageModerationService _imageModerationService;
-        public UserService(UserRepository repository, IWebHostEnvironment webHostEnvironment, IImageModerationService imageModerationService, IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings, IMLService mlService)
+
+        public UserService(
+            UserRepository repository,
+            IWebHostEnvironment webHostEnvironment,
+            IMapper mapper,
+            IEmailService emailService,
+            IOptions<JwtSettings> jwtSettings,
+            IMLService mlService)
         {
             _webHostEnvironment = webHostEnvironment;
             _repository = repository;
@@ -31,7 +36,6 @@ namespace Meadow.Services
             _emailService = emailService;
             _jwtSettings = jwtSettings.Value;
             _mlService = mlService;
-            _imageModerationService = imageModerationService;
         }
 
         public async Task<List<User>> GetAllUsersAsync()
@@ -96,6 +100,32 @@ namespace Meadow.Services
 
         public async Task<string> UploadProfilePictureAsync(long userId, IFormFile file)
         {
+            // CV MODERATION - Koristi MLService
+            try
+            {
+                var moderationResult = await _mlService.AnalyzeImageAsync(file);
+
+                if (moderationResult == null)
+                {
+                    Console.WriteLine($"[UserService] CV moderation service unavailable for user {userId}");
+                    return "ERROR: Servis za proveru slike nije dostupan. Molimo pokušajte ponovo.";
+                }
+
+                if (!moderationResult.IsApproved)
+                {
+                    var rejectionMessage = moderationResult.RejectionMessage ?? "Slika nije prošla proveru.";
+                    Console.WriteLine($"[UserService] Image rejected for user {userId}. Reason: {moderationResult.Reason}");
+                    return $"REJECTED: {rejectionMessage}";
+                }
+
+                Console.WriteLine($"[UserService] Image approved for user {userId}. Scores - Faces: {moderationResult.Scores?.Faces}, Confidence: {moderationResult.Scores?.FaceConfidence}, NSFW: {moderationResult.Scores?.Nsfw}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[UserService] Error during image moderation for user {userId}: {ex.Message}");
+                return "ERROR: Greška pri proveri slike. Molimo pokušajte ponovo.";
+            }
+
             var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
             if (!Directory.Exists(uploadsFolder))
             {
@@ -124,7 +154,7 @@ namespace Meadow.Services
                     }
                     catch (Exception ex)
                     {
-                        return "Error";
+                        Console.WriteLine($"[UserService] Greška pri brisanju stare slike: {ex.Message}");
                     }
                 }
             }
@@ -311,14 +341,14 @@ namespace Meadow.Services
             {
                 Subject = new ClaimsIdentity(new Claim[]
                 {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            new Claim("verified", user.Verified.ToString().ToLower()),
-            new Claim("profileCompleted", profileCompleted.ToString().ToLower()),
-            new Claim("firstName", user.FirstName ?? ""),
-            new Claim("lastName", user.LastName ?? ""),
-            new Claim(ClaimTypes.Role, user.Role)
+                    new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                    new Claim(JwtRegisteredClaimNames.Email, user.Email),
+                    new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                    new Claim("verified", user.Verified.ToString().ToLower()),
+                    new Claim("profileCompleted", profileCompleted.ToString().ToLower()),
+                    new Claim("firstName", user.FirstName ?? ""),
+                    new Claim("lastName", user.LastName ?? ""),
+                    new Claim(ClaimTypes.Role, user.Role)
                 }),
                 Expires = DateTime.UtcNow.AddMinutes(jwtSettings.ExpiryMinutes),
                 Issuer = jwtSettings.Issuer,
@@ -347,7 +377,7 @@ namespace Meadow.Services
 
             if (existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
             {
-                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role  = existingUser.Role};
+                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role = existingUser.Role };
             }
 
             return null;
@@ -370,16 +400,16 @@ namespace Meadow.Services
         }
 
         public async Task<(bool Success, string Message, string? ProfileImageUrl)> SubmitAcademicDetailsAsync(
-    long userId,
-    string firstName,
-    string lastName,
-    string city,
-    string gender,
-    string studyLevel,
-    long universityId,
-    long facultyId,
-    long programId,
-    IFormFile? image)
+            long userId,
+            string firstName,
+            string lastName,
+            string city,
+            string gender,
+            string studyLevel,
+            long universityId,
+            long facultyId,
+            long programId,
+            IFormFile? image)
         {
             try
             {
@@ -403,23 +433,32 @@ namespace Meadow.Services
                 string? profileImagePath = null;
                 if (image != null && image.Length > 0)
                 {
-                    // NOVI KOD: Analiza slike pre čuvanja
+                    // CV MODERATION - Koristi MLService
                     try
                     {
-                        var moderationResult = await _imageModerationService.AnalyzeImageAsync(image);
+                        var moderationResult = await _mlService.AnalyzeImageAsync(image);
+
+                        if (moderationResult == null)
+                        {
+                            return (false, "Servis za proveru slike nije dostupan. Molimo pokušajte ponovo.", null);
+                        }
 
                         if (!moderationResult.IsApproved)
                         {
                             var rejectionMessage = moderationResult.RejectionMessage ?? "Slika nije prošla proveru.";
+                            Console.WriteLine($"[UserService] Image rejected in SubmitAcademicDetails for user {userId}. Reason: {moderationResult.Reason}");
                             return (false, rejectionMessage, null);
                         }
+
+                        Console.WriteLine($"[UserService] Image approved in SubmitAcademicDetails for user {userId}");
                     }
                     catch (Exception ex)
                     {
+                        Console.WriteLine($"[UserService] Error during CV moderation in SubmitAcademicDetails: {ex.Message}");
                         return (false, "Greška pri proveri slike. Molimo pokušajte ponovo.", null);
                     }
 
-                    // Ostatak koda za čuvanje slike...
+                    // Save image
                     var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
                     if (!Directory.Exists(uploadsFolder))
                     {
