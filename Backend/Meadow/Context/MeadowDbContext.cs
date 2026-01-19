@@ -22,6 +22,7 @@ public partial class MeadowDbContext : DbContext
     public DbSet<MessageReadReceipt> MessageReadReceipts { get; set; }
     public DbSet<UserConnection> UserConnections { get; set; }
 
+    public DbSet<UserDevice> UserDevices { get; set; }
     public virtual DbSet<AllowedEmailDomain> AllowedEmailDomains { get; set; }// ovde sam stavio virtual zbog lazy loadinga :)
 
 
@@ -228,6 +229,23 @@ public partial class MeadowDbContext : DbContext
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => e.IsActive);
             entity.HasIndex(e => e.BannedAt);
+        });
+
+        modelBuilder.Entity<UserDevice>(entity =>
+        {
+            entity.HasKey(e => e.DeviceId);
+
+            entity.Property(e => e.FcmToken)
+                .IsRequired()
+                .HasMaxLength(500);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.UserId, e.FcmToken })
+                .IsUnique();
         });
 
         modelBuilder.Entity<UnbanRequest>(entity =>

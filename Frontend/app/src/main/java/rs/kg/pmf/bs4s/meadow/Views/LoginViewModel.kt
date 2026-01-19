@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -13,6 +15,7 @@ import rs.kg.pmf.bs4s.meadow.Services.ApiServiceSingleton
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.managers.LocationManager // ✅ DODATO
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 data class LoginUiState(
     val email: String = "",
@@ -69,6 +72,10 @@ class LoginViewModel(
                     prefsManager.saveJwtToken(response.body()!!.jwt)
                     prefsManager.saveUserId(response.body()!!.id)
                     prefsManager.saveUserRole(response.body()!!.role)
+                    val fcmToken = prefsManager.getFcmToken()
+                    if (fcmToken != null) {
+                        sendTokenToServer(fcmToken)
+                    }
                     Log.d("", response.body()!!.jwt)
                     Log.d("LOGIN", "📍 LOCATION TRACKING:")
                     try {
@@ -130,5 +137,23 @@ class LoginViewModelFactory(
             return LoginViewModel(prefsManager, context) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
+    }
+}
+
+public fun sendTokenToServer(fcmToken: String) {
+
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            val response = RetrofitClient.notificationService.registerFcmToken(
+                mapOf("fcmToken" to fcmToken)
+            )
+            if (response.isSuccessful) {
+                Log.d("FCM", "Token sent to server successfully")
+            } else {
+                Log.e("FCM", "Failed to send token: ${response.code()}")
+            }
+        } catch (e: Exception) {
+            Log.e("FCM", "Error sending token: ${e.message}")
+        }
     }
 }

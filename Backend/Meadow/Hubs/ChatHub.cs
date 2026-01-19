@@ -1,6 +1,7 @@
 ﻿using Meadow.Common.Helpers.JsonHelper;
 using Meadow.Context;
 using Meadow.Models.Entities;
+using Meadow.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -14,13 +15,15 @@ namespace Meadow.Hubs
     {
         private readonly MeadowDbContext _context;
         private readonly ILogger<ChatHub> _logger;
+        private readonly FirebaseService _firebaseService;
 
         private static readonly ConcurrentDictionary<long, HashSet<string>> _userConnections = new();
 
-        public ChatHub(MeadowDbContext context, ILogger<ChatHub> logger)
+        public ChatHub(MeadowDbContext context, ILogger<ChatHub> logger, FirebaseService firebaseService)
         {
             _context = context;
             _logger = logger;
+            _firebaseService = firebaseService;
         }
 
         public override async Task OnConnectedAsync()
@@ -149,6 +152,23 @@ namespace Meadow.Hubs
             await SendToUserAllDevices(senderId, "ReceiveMessage", jsonMessage);
 
             await SendToUserAllDevices(recipientUserId, "ReceiveMessage", jsonMessage);
+
+            var recipientId = recipientUserId;
+            var senderName = $"{sender.FirstName} {sender.LastName}";
+            var senderUserId = Context.UserIdentifier;
+
+            await _firebaseService.SendNotificationToUser(
+                recipientId,
+                title: sender.FirstName + " " + sender.LastName,
+                body: messageContent,     
+                data: new Dictionary<string, string>
+                {
+                        { "type", "chat_message" },
+                        { "senderId", senderUserId! },
+                        { "senderName", senderName },
+                        { "timestamp", DateTime.UtcNow.ToString("o") }
+                }
+            );
         }
 
         public async Task SendGroupMessage(long chatId, string messageContent)
@@ -200,6 +220,47 @@ namespace Meadow.Hubs
             };
 
             await Clients.Group($"Chat_{chatId}").SendAsync("ReceiveMessage", JsonHelper.Serialize(messageDto));
+
+
+            var senderName = $"{sender.FirstName} {sender.LastName}";
+
+            var participants = await _context.ChatParticipants
+                .Where(cp => cp.ChatId == chatId
+                    && cp.UserId != senderId  
+                    && cp.LeftAt == null)     
+                .Select(cp => cp.UserId)
+                .ToListAsync();
+
+            if (participants.Any())
+            {
+                string notificationTitle = chat?.ChatName ?? "Group Chat";
+                string notificationBody = $"{senderName}: {messageContent}";
+
+                if (notificationBody.Length > 100)
+                {
+                    notificationBody = notificationBody.Substring(0, 97) + "...";
+                }
+
+                await _firebaseService.SendNotificationToMultipleUsers(
+                    participants,
+                    title: notificationTitle,
+                    body: notificationBody,
+                    data: new Dictionary<string, string>
+                    {
+                        { "type", "chat_message" },
+                        { "chatId", chatId.ToString() },
+                        { "chatType", "Group" },
+                        { "senderId", senderId.ToString() },
+                        { "senderName", senderName },
+                        { "groupName", chat?.ChatName ?? "" },
+                        { "timestamp", DateTime.UtcNow.ToString("o") }
+                    }
+                );
+
+                _logger.LogInformation(
+                    $"Push notifications sent to {participants.Count} group members for chat {chatId}"
+                );
+            }
         }
 
         public async Task CreateGroupChat(string groupName, List<long> participantUserIds)

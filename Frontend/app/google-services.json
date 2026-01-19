@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "280431187488",
+    "project_id": "meadow-pkg",
+    "storage_bucket": "meadow-pkg.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:280431187488:android:6fcc6cb8086afa8e5b4e45",
+        "android_client_info": {
+          "package_name": "rs.kg.pmf.bs4s.meadow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBzIpbsFvZhQafOzwkM-DjQfLGYGulGQZk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
