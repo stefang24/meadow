@@ -3,13 +3,14 @@ package rs.kg.pmf.bs4s.meadow.models
 data class CreateMeetingRequest(
     val title: String,
     val activityTypeId: Long,
-    val meetingType: Int,          // 0 = 1na1, 1 = grupa
-    val preferredGender: Int?,     // 0 = svi, 1 = muško, 2 = žensko
+    val meetingType: Int,
+    val preferredGender: Int?,
     val participantsCount: Int,
-    val startTime: String,         // "10:00"
-    val endTime: String,           // "14:00"
+    val startTime: String, // Šaljemo kao "2024-05-20T10:00:00"
+    val endTime: String,
     val isOnline: Boolean,
     val location: String?,
+    val onlineMeetingLink: String?,
     val facultyStudyProgramId: Long?,
     val interestIds: List<Long>
 )
