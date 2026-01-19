@@ -159,7 +159,7 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                var verifyUrl = $"http://192.168.0.150:5051/api/user/verify?token={encodedToken}";
+                var verifyUrl = $"http://192.168.1.11:5051/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,
@@ -259,7 +259,7 @@ namespace Meadow.Services
 
             var encodedToken = Uri.EscapeDataString(user.PasswordResetToken);
 
-            var resetUrl = $"http://192.168.0.150:5051/reset-password?token={encodedToken}";
+            var resetUrl = $"http://192.168.1.11:5051/reset-password?token={encodedToken}";
 
 
             await _emailService.SendPasswordResetEmail(user.Email, resetUrl);

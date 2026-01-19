@@ -12,6 +12,7 @@ class CreateMeetingViewModelFactory(
 
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(CreateMeetingViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
             return CreateMeetingViewModel(meetingsApi, lookupApi) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")

@@ -24,6 +24,7 @@ public partial class MeadowDbContext : DbContext
     public DbSet<UserConnection> UserConnections { get; set; }
     public DbSet<Meeting> Meetings { get; set; }
     public DbSet<MeetingInterest> MeetingInterests { get; set; }
+    public DbSet<MeetingParticipant> MeetingParticipant { get; set; }
 
     public DbSet<ActivityType> ActivityTypes { get; set; } = default!;
 
@@ -65,6 +66,18 @@ public partial class MeadowDbContext : DbContext
 
         modelBuilder.Entity<MeetingInterest>()
             .HasKey(mi => new { mi.MeetingId, mi.InterestId });
+        modelBuilder.Entity<MeetingParticipant>(entity =>
+        {
+            entity.HasKey(mp => mp.Id);
+
+            entity.HasOne(mp => mp.Meeting)
+                .WithMany(m => m.Participants)
+                .HasForeignKey(mp => mp.MeetingId);
+
+            entity.HasOne(mp => mp.User)
+                .WithMany()
+                .HasForeignKey(mp => mp.UserId);
+        });
 
 
         modelBuilder.Entity<User>()

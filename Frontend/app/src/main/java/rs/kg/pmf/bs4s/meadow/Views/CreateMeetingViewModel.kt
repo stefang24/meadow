@@ -14,14 +14,12 @@ class CreateMeetingViewModel(
     private val lookupApi: LookupApi
 ) : ViewModel() {
 
-    // ===== LOOKUP DATA =====
     var activityTypes by mutableStateOf<List<LookupDto>>(emptyList())
         private set
 
     var interests by mutableStateOf<List<LookupDto>>(emptyList())
         private set
 
-    // ===== UI STATE =====
     var isLoading by mutableStateOf(false)
         private set
 

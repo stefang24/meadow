@@ -59,14 +59,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
+import rs.kg.pmf.bs4s.meadow.repository.MeetingsRepository
 
 //const val BASE_URL = "http://10.0.2.2:5000/" Za Docker kada se koristi Emulator
 
 //const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/"
 //const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026"
 
-const val BASE_URL = "http://192.168.0.150:5051/"
-const val BASE_IMAGE_URL = "http://192.168.0.150:5051/"
+const val BASE_URL = "http://192.168.1.11:5051/"
+const val BASE_IMAGE_URL = "http://192.168.1.11:5051/"
 
 
 val retrofit: Retrofit = Retrofit.Builder()
@@ -87,6 +89,9 @@ val apiService: ApiService = retrofit.create(ApiService::class.java)
 private const val TAG = "MEADOW_LOG"
 val ApiViewModelFactory = ApiViewModelFactory(apiService)
 val meetingsApi: MeetingsApi = retrofit.create(MeetingsApi::class.java)
+
+val meetingsRepository = MeetingsRepository(meetingsApi)
+val meetingsViewModelFactory = MeetingsViewModelFactory(meetingsRepository)
 
 
 class MainActivity : ComponentActivity() {
@@ -149,7 +154,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 NavHost(navController = navController, startDestination = startDestination!!) {
                     composable(Routes.Home) {
-                        MainScreen(searchViewModelFactory = searchViewModelFactory)
+                        MainScreen(searchViewModelFactory = searchViewModelFactory,meetingsViewModelFactory = meetingsViewModelFactory)
                     }
 
                     composable(Routes.Registration) {

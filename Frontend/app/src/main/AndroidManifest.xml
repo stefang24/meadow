@@ -55,7 +55,7 @@
 
                 <data
                     android:scheme="http"
-                    android:host="192.168.0.150"
+                    android:host="192.168.1.11"
                     android:port="5051"
                     android:pathPrefix="/reset-password" />
             </intent-filter>
@@ -67,7 +67,7 @@
 
                 <data
                     android:scheme="http"
-                    android:host="192.168.0.150"
+                    android:host="192.168.1.11"
                     android:port="5051"
                     android:pathPrefix="/verify" />
             </intent-filter>
