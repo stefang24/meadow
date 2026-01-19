@@ -345,7 +345,8 @@ namespace Meadow.Services
 
             if (existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
             {
-                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role  = existingUser.Role};
+                bool banned = existingUser.IsBanned;
+                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role  = existingUser.Role, isBanned = banned };
             }
 
             return null;

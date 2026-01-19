@@ -43,11 +43,6 @@ interface SecurityApiService {
     @GET("api/reporting/my-ban-info")
     suspend fun getMyBanInfo(): Response<MyBanInfoResponse>
 
-    @POST("api/reporting/request-unban")
-    suspend fun requestUnban(
-        @Body request: RequestUnbanRequest
-    ): Response<Map<String, Any>>
-
     // ================================================
     // ADMIN ENDPOINTS
     // ================================================
@@ -85,6 +80,11 @@ interface SecurityApiService {
     suspend fun reviewUnbanRequest(
         @Path("requestId") requestId: Long,
         @Body request: ReviewUnbanRequestRequest
+    ): Response<Map<String, Any>>
+
+    @POST("api/reporting/request-unban")
+    suspend fun requestUnban(
+        @Body request: Map<String, String>
     ): Response<Map<String, Any>>
 
     @GET("api/admin/stats")

@@ -30,5 +30,6 @@ object Routes {
     const val AdminReports = "admin_reports"
     const val AdminBannedUsers = "admin_banned_users"
     const val AdminUnbanRequests = "admin_unban_requests"
+    const val BannedScreen = "banned_screen"
 
 }

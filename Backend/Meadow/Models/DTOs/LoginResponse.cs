@@ -5,5 +5,6 @@
         public long Id { get; set; }
         public string Jwt { get; set; }
         public string Role { get; set; } = "User";
+        public bool isBanned { get; set; } = false;
     }
 }
