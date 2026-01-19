@@ -19,7 +19,8 @@ data class LoginUiState(
     val password: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val isLoggedIn: Boolean = false
+    val isLoggedIn: Boolean = false,
+    val isBanned: Boolean = false
 )
 
 class LoginViewModel(
@@ -77,10 +78,24 @@ class LoginViewModel(
                         Log.e("LOGIN", "  ⚠️ Greška pri pokretanju location tracking-a: ${e.message}")
                     }
 
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isLoggedIn = true
-                    )
+                    if(response.body()!!.isBanned)
+                    {
+                        prefsManager.saveBan("yes");
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            isBanned = true
+                        )
+                    }
+                    else {
+                        prefsManager.saveBan("no");
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isLoggedIn = true
+                        )
+                    }
+
+
 
                 } else if (response.code() == 401) {
                     _uiState.value = _uiState.value.copy(

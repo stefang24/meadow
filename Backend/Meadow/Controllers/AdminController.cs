@@ -329,6 +329,7 @@ namespace Meadow.Controllers
                 // Update user
                 request.User.IsBanned = false;
                 request.User.BannedAt = null;
+                request.User.ReportCount = 0;
 
                 _logger.LogInformation("Admin {AdminId} unbanned user {UserId}", adminId, request.UserId);
             }

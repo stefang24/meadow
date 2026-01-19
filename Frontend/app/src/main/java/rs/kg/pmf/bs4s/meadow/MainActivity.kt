@@ -224,19 +224,18 @@ class MainActivity : ComponentActivity() {
                         MapScreen(navController)
                     }
 
-//                    composable(Routes.Home) {
-//                        MainScreen(
-//                            searchViewModelFactory = searchViewModelFactory,
-//                            homeViewModelFactory = homeViewModelFactory  // ADD THIS
-//                        )
-//                    }
+                    composable(Routes.BannedScreen){
+                        BannedAccountScreen({
+                            prefsManager.clearAll();
+                            navController.navigate(Routes.Login)
+                        })
+                    }
 
-
+                }
                 }
             }
         }
-    }
-
+    
     // Override za handling permission rezultata
     override fun onRequestPermissionsResult(
         requestCode: Int,

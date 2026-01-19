@@ -74,6 +74,16 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, homeViewModelFact
     }
 
     DisposableEffect(Unit) {
+
+        val isBanned = prefsManager.getBan()
+        if (isBanned == "yes") {
+            chatManager.disconnect()
+            prefsManager.clearAll()
+            logOutNav.navigate(Routes.Login) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+
         onDispose {
             chatManager.disconnect()
         }
