@@ -15,6 +15,8 @@ class SharedPreferencesManager(context: Context) {
 
     private val BAN_KEY = "banned"
 
+    private val FCM_KEY = "fcm"
+
     private val sharedPrefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -77,6 +79,16 @@ class SharedPreferencesManager(context: Context) {
         return sharedPrefs.getString(BAN_KEY, "no") ?: "no"
     }
 
+    /** FCM **/
+    fun saveFcmToken(token: String) {
+        sharedPrefs.edit().putString(FCM_KEY, token).apply()
+    }
+
+    fun getFcmToken(): String {
+        return sharedPrefs.getString(FCM_KEY, "") ?: ""
+    }
+
+
     /** CLEAR ALL (logout) **/
     fun clearAll() {
         sharedPrefs.edit()
@@ -85,6 +97,7 @@ class SharedPreferencesManager(context: Context) {
             .remove(REFRESH_TOKEN_KEY)
             .remove(ROLE_KEY)
             .remove(BAN_KEY)
+            .remove(FCM_KEY)
             .apply()
     }
 }

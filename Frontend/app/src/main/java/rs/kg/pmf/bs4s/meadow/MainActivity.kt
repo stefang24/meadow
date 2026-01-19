@@ -5,12 +5,15 @@ import MainScreen
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -59,12 +62,14 @@ import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.pages.*
 import rs.kg.pmf.bs4s.meadow.managers.LocationManager // ✅ DODATO
-
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 //const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/" //Deploy
 //const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026" //Deploy
-//const val BASE_URL = "http://10.0.2.2:5051/" //Base
-const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
+const val BASE_URL = "http://10.0.2.2:5051/" //Base
+//const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
 
 const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
@@ -95,7 +100,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         RetrofitClient.init(this)
         val prefsManager = SharedPreferencesManager(this)
-
+        initializeFCM()
         val registrationFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(RegistrationViewModel::class.java)) {
@@ -235,7 +240,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    
+
     // Override za handling permission rezultata
     override fun onRequestPermissionsResult(
         requestCode: Int,
@@ -381,6 +386,66 @@ class MainActivity : ComponentActivity() {
             Log.e(TAG, "❌ Greška pri refresh-ovanju tokena", e)
             false
         }
+    }
+
+    private fun initializeFCM() {
+        val prefsManager = SharedPreferencesManager(this)
+
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            if (!task.isSuccessful) {
+                Log.w("FCM", "Fetching FCM token failed", task.exception)
+                return@addOnCompleteListener
+            }
+
+            val token = task.result
+            Log.d("FCM", "FCM Token: $token")
+
+            prefsManager.saveFcmToken(token)
+
+            val userId = prefsManager.getUserId()
+            val jwtToken = prefsManager.getJwtToken()
+
+            if (userId != 0L && jwtToken != null) {
+                sendTokenToServer(token)
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestNotificationPermission()
+        }
+    }
+
+    public fun sendTokenToServer(fcmToken: String) {
+
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val response = RetrofitClient.notificationService.registerFcmToken(
+                    mapOf("fcmToken" to fcmToken)
+                )
+                if (response.isSuccessful) {
+                    Log.d("FCM", "Token sent to server successfully")
+                } else {
+                    Log.e("FCM", "Failed to send token: ${response.code()}")
+                }
+            } catch (e: Exception) {
+                Log.e("FCM", "Error sending token: ${e.message}")
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun requestNotificationPermission() {
+        val permissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { isGranted ->
+            if (isGranted) {
+                Log.d("FCM", "Notification permission granted")
+            } else {
+                Log.d("FCM", "Notification permission denied")
+            }
+        }
+
+        permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @Composable

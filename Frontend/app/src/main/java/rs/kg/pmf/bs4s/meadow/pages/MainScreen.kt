@@ -1,3 +1,4 @@
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -19,6 +20,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.SearchScreen
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -27,6 +30,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
 import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
 import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
@@ -35,6 +42,7 @@ import rs.kg.pmf.bs4s.meadow.BASE_URL
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
 import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.Login
@@ -96,6 +104,8 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, homeViewModelFact
     if (currentRoute != null) {
         Log.d(TAG, "Trenutna ruta: $currentRoute")
     }
+
+
 
     Scaffold(
         bottomBar = {
