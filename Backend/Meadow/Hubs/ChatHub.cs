@@ -161,13 +161,7 @@ namespace Meadow.Hubs
                 recipientId,
                 title: sender.FirstName + " " + sender.LastName,
                 body: messageContent,     
-                data: new Dictionary<string, string>
-                {
-                        { "type", "chat_message" },
-                        { "senderId", senderUserId! },
-                        { "senderName", senderName },
-                        { "timestamp", DateTime.UtcNow.ToString("o") }
-                }
+                data: null
             );
         }
 
@@ -245,16 +239,7 @@ namespace Meadow.Hubs
                     participants,
                     title: notificationTitle,
                     body: notificationBody,
-                    data: new Dictionary<string, string>
-                    {
-                        { "type", "chat_message" },
-                        { "chatId", chatId.ToString() },
-                        { "chatType", "Group" },
-                        { "senderId", senderId.ToString() },
-                        { "senderName", senderName },
-                        { "groupName", chat?.ChatName ?? "" },
-                        { "timestamp", DateTime.UtcNow.ToString("o") }
-                    }
+                    data: null
                 );
 
                 _logger.LogInformation(

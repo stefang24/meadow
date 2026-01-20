@@ -108,6 +108,11 @@ namespace Meadow.Services
                 var message = new Message
                 {
                     Token = fcmToken,
+                    Notification = new Notification
+                    {
+                        Title = title,
+                        Body = body
+                    },
                     Data = messageData,
                     Android = new AndroidConfig
                     {
@@ -115,7 +120,8 @@ namespace Meadow.Services
                         Notification = new AndroidNotification
                         {
                             Sound = "default",
-                            ChannelId = "meadow_chat_channel"
+                            ChannelId = "meadow_chat_channel",
+                            Tag = null
                         }
                     }
                 };
