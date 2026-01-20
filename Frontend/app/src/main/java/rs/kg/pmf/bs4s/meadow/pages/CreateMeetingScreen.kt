@@ -136,16 +136,16 @@ fun CreateMeetingScreen(
                 TimeCard(label = "Do", time = endTime, modifier = Modifier.weight(1f)) { showEndTimePicker = true }
             }
 
-            // 4. VRSTA AKTIVNOSTI
-            Column {
-                Text("Kategorija", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(8.dp))
-                DropdownMenuBox(
-                    items = viewModel.activityTypes,
-                    selectedId = selectedActivityId,
-                    onSelected = { selectedActivityId = it }
-                )
-            }
+//            // 4. VRSTA AKTIVNOSTI
+//            Column {
+//                Text("Kategorija", style = MaterialTheme.typography.labelLarge)
+//                Spacer(Modifier.height(8.dp))
+//                DropdownMenuBox(
+//                    items = viewModel.activityTypes,
+//                    selectedId = selectedActivityId,
+//                    onSelected = { selectedActivityId = it }
+//                )
+//            }
 
             // 5. GRUPA I BROJ OSOBA
             Column {
@@ -184,9 +184,19 @@ fun CreateMeetingScreen(
             // 7. LOKACIJA (Switch za Online)
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (isOnline) "Online sastanak 🎥" else "Uživo sastanak 📍")
-                        Switch(checked = isOnline, onCheckedChange = { isOnline = it })
+                    var isOnline by remember { mutableStateOf(false) }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !isOnline,
+                            onClick = { isOnline = false },
+                            label = { Text("Uživo 📍") }
+                        )
+                        FilterChip(
+                            selected = isOnline,
+                            onClick = { isOnline = true },
+                            label = { Text("Online 🎥") }
+                        )
                     }
                     Spacer(Modifier.height(12.dp))
                     if (isOnline) {
