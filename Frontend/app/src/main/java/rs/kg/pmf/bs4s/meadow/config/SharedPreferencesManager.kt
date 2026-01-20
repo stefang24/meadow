@@ -97,7 +97,6 @@ class SharedPreferencesManager(context: Context) {
             .remove(REFRESH_TOKEN_KEY)
             .remove(ROLE_KEY)
             .remove(BAN_KEY)
-            .remove(FCM_KEY)
             .apply()
     }
 }

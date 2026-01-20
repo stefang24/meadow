@@ -214,7 +214,7 @@ fun ChatScreen(
                                 },
                             contentScale = ContentScale.Crop,
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Column {
                             Text(
                                 text = chatName,
@@ -225,7 +225,7 @@ fun ChatScreen(
                                 Text(
                                     text = "${typingUsers.values.first()} piše...",
                                     fontSize = 12.sp,
-                                    color = Color.Gray
+                                    color = Color.White
                                 )
                             }
                         }
