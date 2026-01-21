@@ -13,11 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +48,7 @@ import rs.kg.pmf.bs4s.meadow.config.AcademicEmailDomains
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.ui.theme.PurplePrimary
 import rs.kg.pmf.bs4s.meadow.ui.theme.OffWhite
+
 @Composable
 fun RegistrationScreen(
     navController: NavController,
@@ -58,10 +59,51 @@ fun RegistrationScreen(
     val loading by viewModel.loading
     val error by viewModel.error
     val success by viewModel.success
+    val shouldNavigateToLogin by viewModel.shouldNavigateToLogin
 
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
     var isPasswordVisible by remember { mutableStateOf(false) }
+
+    // AlertDialog za navigaciju na login
+    if (shouldNavigateToLogin) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissLoginDialog() },
+            title = {
+                Text(
+                    "Nalog već postoji",
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Text(
+                    "Ovaj email je već registrovan i verifikovan. Želite li da se prijavite?",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.dismissLoginDialog()
+                        navController.navigate(Routes.Login) {
+                            popUpTo(Routes.Registration) {
+                                inclusive = true
+                            }
+                        }
+                    }
+                ) {
+                    Text("Prijavi se", color = PurplePrimary)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.dismissLoginDialog() }
+                ) {
+                    Text("Otkaži", color = Color.Gray)
+                }
+            }
+        )
+    }
 
     Scaffold(
         containerColor = OffWhite
@@ -124,10 +166,10 @@ fun RegistrationScreen(
                 Text(
                     text = emailError!!,
                     color = Color.Red,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
+                        .padding(top = 4.dp, start = 4.dp)
                 )
             }
 
@@ -162,10 +204,10 @@ fun RegistrationScreen(
                 Text(
                     text = passwordError!!,
                     color = Color.Red,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
+                        .padding(top = 4.dp, start = 4.dp)
                 )
             }
 
@@ -178,7 +220,7 @@ fun RegistrationScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
+                        .padding(top = 4.dp, start = 4.dp)
                 )
             }
 
@@ -189,7 +231,7 @@ fun RegistrationScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
+                        .padding(top = 4.dp, start = 4.dp)
                 )
             }
 
@@ -205,15 +247,24 @@ fun RegistrationScreen(
                 onClick = {
                     focusManager.clearFocus()
 
+                    // Email validacija (kao na backu)
                     emailError = when {
-                        viewModel.email.isBlank() -> "Unesite email"
+                        viewModel.email.isBlank() -> "Email je obavezan"
+                        !viewModel.email.contains("@") -> "Email mora sadržati @"
+                        !isValidEmailFormat(viewModel.email) -> "Nevažeći format email adrese"
                         !isAcademicEmail(viewModel.email) -> "Email mora biti akademskog domena (.ac.rs / .edu.rs)"
+                        viewModel.email.length > 100 -> "Email ne sme biti duži od 100 karaktera"
                         else -> null
                     }
 
+                    // Password validacija (kao na backu)
                     passwordError = when {
-                        viewModel.password.isBlank() -> "Unesite lozinku"
-                        viewModel.password.length <= 3 -> "Lozinka mora biti duža od 3 karaktera"
+                        viewModel.password.isBlank() -> "Lozinka je obavezna"
+                        viewModel.password.length < 6 -> "Lozinka mora imati najmanje 6 karaktera"
+                        viewModel.password.length > 50 -> "Lozinka ne sme biti duža od 50 karaktera"
+                        !hasUpperCase(viewModel.password) -> "Lozinka mora sadržati najmanje jedno veliko slovo"
+                        !hasLowerCase(viewModel.password) -> "Lozinka mora sadržati najmanje jedno malo slovo"
+                        !hasDigit(viewModel.password) -> "Lozinka mora sadržati najmanje jednu cifru"
                         else -> null
                     }
 
@@ -267,9 +318,28 @@ fun RegistrationScreen(
     }
 }
 
+// Email validacija
+fun isValidEmailFormat(email: String): Boolean {
+    val emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$".toRegex()
+    return emailRegex.matches(email.trim())
+}
+
 fun isAcademicEmail(email: String): Boolean {
     val parts = email.lowercase().trim().split("@")
     if (parts.size != 2) return false
     val domain = parts[1]
     return AcademicEmailDomains.list.any { domain == it || domain.endsWith(".$it") }
+}
+
+// Password validacije
+fun hasUpperCase(password: String): Boolean {
+    return password.any { it.isUpperCase() }
+}
+
+fun hasLowerCase(password: String): Boolean {
+    return password.any { it.isLowerCase() }
+}
+
+fun hasDigit(password: String): Boolean {
+    return password.any { it.isDigit() }
 }
