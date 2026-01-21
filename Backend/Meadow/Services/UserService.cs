@@ -229,9 +229,23 @@ namespace Meadow.Services
 
         public async Task<UserResponseDto?> InsertNewUserAsync(UserInsertRequestDto user)
         {
-            var exists = await _repository.EmailExistsAsync(user.Email);
-            if (exists)
-                throw new Exception("EMAIL_EXISTS");
+            // Proveri da li email postoji
+            var existingUser = await _repository.GetUserByEmailWithVerificationStatusAsync(user.Email);
+
+            if (existingUser != null)
+            {
+                // Ako je korisnik već VERIFIKOVAN, ne dozvoli duplikat
+                if (existingUser.Verified)
+                {
+                    Console.WriteLine($"[UserService] ❌ Email {user.Email} već postoji i VERIFIKOVAN je!");
+                    throw new Exception("EMAIL_EXISTS");
+                }
+
+                // Ako korisnik NIJE verifikovan, obriši stari nalog
+                Console.WriteLine($"[UserService] 🔄 Email {user.Email} postoji ali NIJE verifikovan. Brišem stari nalog...");
+                await _repository.DeleteUserAsync(existingUser);
+                Console.WriteLine($"[UserService] ✅ Stari neverifikovani nalog obrisan. Nastavljam sa registracijom...");
+            }
 
             var userEntity = _mapper.Map<User>(user);
 
@@ -254,6 +268,7 @@ namespace Meadow.Services
                     verificationUrl: verifyUrl
                 );
 
+                Console.WriteLine($"[UserService] ✅ Novi korisnik registrovan: {userEntity.Email}");
                 return _mapper.Map<UserResponseDto>(insertedUser);
             }
 

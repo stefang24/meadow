@@ -414,5 +414,148 @@ namespace Meadow.Repositories
         {
             return degrees * Math.PI / 180.0;
         }
+        public async Task DeleteUserAsync(User user)
+        {
+            Console.WriteLine($"[UserRepository] 🗑️ Starting deletion of unverified user: {user.Email} (ID: {user.Id})");
+
+            try
+            {
+                // 1. Obriši MessageReadReceipts
+                var readReceipts = await _context.Set<MessageReadReceipt>()
+                    .Where(r => r.UserId == user.Id)
+                    .ToListAsync();
+                if (readReceipts.Any())
+                {
+                    _context.RemoveRange(readReceipts);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {readReceipts.Count} MessageReadReceipts");
+                }
+
+                // 2. Obriši Messages koje je korisnik poslao
+                var messages = await _context.Messages
+                    .Where(m => m.SenderId == user.Id)
+                    .ToListAsync();
+                if (messages.Any())
+                {
+                    _context.Messages.RemoveRange(messages);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {messages.Count} Messages");
+                }
+
+                // 3. Obriši ChatParticipants
+                var chatParticipants = await _context.Set<ChatParticipant>()
+                    .Where(cp => cp.UserId == user.Id)
+                    .ToListAsync();
+                if (chatParticipants.Any())
+                {
+                    _context.RemoveRange(chatParticipants);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {chatParticipants.Count} ChatParticipants");
+                }
+
+                // 4. Obriši UserConnections
+                var connections = await _context.Set<UserConnection>()
+                    .Where(uc => uc.UserId == user.Id)
+                    .ToListAsync();
+                if (connections.Any())
+                {
+                    _context.RemoveRange(connections);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {connections.Count} UserConnections");
+                }
+
+                // 5. Obriši UserInterests
+                var userInterests = await _context.UserInterests
+                    .Where(ui => ui.UserId == user.Id)
+                    .ToListAsync();
+                if (userInterests.Any())
+                {
+                    _context.UserInterests.RemoveRange(userInterests);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {userInterests.Count} UserInterests");
+                }
+
+                // 6. Obriši UserBlocks (i kao Blocker i kao Blocked)
+                var blocksAsBlocker = await _context.Set<UserBlock>()
+                    .Where(ub => ub.BlockerId == user.Id)
+                    .ToListAsync();
+                var blocksAsBlocked = await _context.Set<UserBlock>()
+                    .Where(ub => ub.BlockedId == user.Id)
+                    .ToListAsync();
+
+                if (blocksAsBlocker.Any() || blocksAsBlocked.Any())
+                {
+                    _context.RemoveRange(blocksAsBlocker);
+                    _context.RemoveRange(blocksAsBlocked);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {blocksAsBlocker.Count + blocksAsBlocked.Count} UserBlocks");
+                }
+
+                // 7. Obriši UserReports (i kao Reporter i kao ReportedUser)
+                var reportsAsReporter = await _context.Set<UserReport>()
+                    .Where(ur => ur.ReporterId == user.Id)
+                    .ToListAsync();
+                var reportsAsReported = await _context.Set<UserReport>()
+                    .Where(ur => ur.ReportedUserId == user.Id)
+                    .ToListAsync();
+
+                if (reportsAsReporter.Any() || reportsAsReported.Any())
+                {
+                    _context.RemoveRange(reportsAsReporter);
+                    _context.RemoveRange(reportsAsReported);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {reportsAsReporter.Count + reportsAsReported.Count} UserReports");
+                }
+
+                // 8. Obriši UnbanRequests
+                var unbanRequests = await _context.Set<UnbanRequest>()
+                    .Where(ur => ur.UserId == user.Id)
+                    .ToListAsync();
+                if (unbanRequests.Any())
+                {
+                    _context.RemoveRange(unbanRequests);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {unbanRequests.Count} UnbanRequests");
+                }
+
+                // 9. Obriši UserBans
+                var userBans = await _context.Set<UserBan>()
+                    .Where(ub => ub.UserId == user.Id)
+                    .ToListAsync();
+                if (userBans.Any())
+                {
+                    _context.RemoveRange(userBans);
+                    Console.WriteLine($"[UserRepository] 🗑️ Deleted {userBans.Count} UserBans");
+                }
+
+                // 10. Obriši profilnu sliku sa diska (ako postoji)
+                if (!string.IsNullOrEmpty(user.Picture))
+                {
+                    try
+                    {
+                        // Assuming _webHostEnvironment is injected or you need to pass the path
+                        var picturePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", user.Picture.TrimStart('/'));
+                        if (File.Exists(picturePath))
+                        {
+                            File.Delete(picturePath);
+                            Console.WriteLine($"[UserRepository] 🗑️ Deleted profile picture: {user.Picture}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserRepository] ⚠️ Failed to delete profile picture: {ex.Message}");
+                    }
+                }
+
+                // 11. Konačno obriši User-a
+                _context.Users.Remove(user);
+                var deletedRows = await _context.SaveChangesAsync();
+
+                Console.WriteLine($"[UserRepository] ✅ User and all related data deleted successfully ({deletedRows} total changes)");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[UserRepository] ❌ Error during user deletion: {ex.Message}");
+                Console.WriteLine($"[UserRepository] StackTrace: {ex.StackTrace}");
+                throw;
+            }
+        }
+        public async Task<User?> GetUserByEmailWithVerificationStatusAsync(string email)
+        {
+            return await _context.Users
+                .FirstOrDefaultAsync(x => x.Email == email);
+        }
     }
 }
