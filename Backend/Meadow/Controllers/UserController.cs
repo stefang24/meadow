@@ -102,7 +102,7 @@ namespace Meadow.Controllers
                 return StatusCode(500, new { error = "Došlo je do interne greške servera prilikom obrade pretrage." });
             }
         }
-        
+
 
         [HttpPost("insertuser")]
         public async Task<IActionResult> InsertNewUser([FromBody] UserInsertRequestDto user)
@@ -307,6 +307,7 @@ namespace Meadow.Controllers
         //        verifyWorks = verify
         //    });
         //}
+      
         [HttpPost("forgot-password")]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDto dto)
         {
@@ -314,15 +315,51 @@ namespace Meadow.Controllers
             return Ok(new { message = result.Message });
         }
 
+        [HttpGet("reset-password-redirect")]
+        public IActionResult ResetPasswordRedirect([FromQuery] string token)
+        {
+            string appScheme = "meadowapp";
+
+            if (string.IsNullOrEmpty(token))
+            {
+                Console.WriteLine(" Reset password redirect - token je prazan");
+                var errorMsg = Uri.EscapeDataString("Neispravan token za resetovanje lozinke.");
+                return Redirect($"{appScheme}://reset-password/failed?message={errorMsg}");
+            }
+
+            Console.WriteLine($" Reset password redirect - token primljen (dužina: {token.Length})");
+
+          
+            var escapedToken = Uri.EscapeDataString(token);
+
+            var deepLink = $"{appScheme}://reset-password/confirm?token={escapedToken}";
+            Console.WriteLine($" Redirecting to: {deepLink}");
+
+            return Redirect(deepLink);
+        }
+
+      
         [HttpPost("reset-password")]
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.Token) || string.IsNullOrWhiteSpace(dto.NewPassword))
+            {
+                return BadRequest(new { message = "Neispravan zahtev." });
+            }
+
+            Console.WriteLine($" Reset password request - token length: {dto.Token.Length}");
+
             var decodedToken = Uri.UnescapeDataString(dto.Token);
+
             var result = await _userService.ResetPasswordAsync(decodedToken, dto.NewPassword);
 
             if (!result.Success)
+            {
+                Console.WriteLine($" Reset password failed: {result.Message}");
                 return BadRequest(new { message = result.Message });
+            }
 
+            Console.WriteLine(" Password reset successful");
             return Ok(new { message = result.Message });
         }
 

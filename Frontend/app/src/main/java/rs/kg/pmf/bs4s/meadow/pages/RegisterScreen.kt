@@ -84,7 +84,7 @@ fun RegistrationScreen(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = "Molimo unesite vaše akademske\npodatke.",
+            text = "Molimo unesite Vaše akademske\npodatke.",
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(0.7f)

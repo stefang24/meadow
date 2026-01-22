@@ -39,7 +39,7 @@ namespace Meadow.Services
 
         public async Task<UserProfileDto?> GetUserByIdAsync(long id)
         {
-            var user =  await _repository.GetUserByIdAsync(id);
+            var user = await _repository.GetUserByIdAsync(id);
             if (user == null) return null;
 
             var userDto = new UserProfileDto
@@ -159,7 +159,7 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                var verifyUrl = $"http://192.168.1.11:5051/api/user/verify?token={encodedToken}";
+                var verifyUrl = $"http://192.168.0.8:5051/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,
@@ -241,6 +241,7 @@ namespace Meadow.Services
 
             return (true, "OK", newJwt, newRefresh);
         }
+
         public async Task<(bool Success, string Message)> ForgotPasswordAsync(string email)
         {
             const string okMsg = "Ako nalog postoji, email sa uputstvom je poslat.";
@@ -259,8 +260,7 @@ namespace Meadow.Services
 
             var encodedToken = Uri.EscapeDataString(user.PasswordResetToken);
 
-            var resetUrl = $"http://192.168.1.11:5051/reset-password?token={encodedToken}";
-
+            var resetUrl = $"http://192.168.0.8:5051/api/user/reset-password-redirect?token={encodedToken}";
 
             await _emailService.SendPasswordResetEmail(user.Email, resetUrl);
 
@@ -329,7 +329,7 @@ namespace Meadow.Services
 
             if (user == null)
                 return (false, "Pogrešan email ili lozinka.", null, null);
-            
+
             if (!user.Verified)
                 return (false, "Korisnik nije verifikovan.", null, null);
 
@@ -348,10 +348,10 @@ namespace Meadow.Services
 
             return (true, "OK", jwtToken, refreshToken);
         }
-     
 
 
-        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto) 
+
+        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto)
         {
             var (users, totalCount) = await _repository.SearchUsersAsync(searchDto);
             var userDtos = _mapper.Map<List<UserSearchResponseDto>>(users);
@@ -468,11 +468,11 @@ namespace Meadow.Services
                 if (!user.Verified)
                     return (false, "Korisnik nije verifikovan.", null, null);
 
-                
+
                 var jwtToken = GenerateJwtToken(user, _jwtSettings);
                 var refreshToken = GenerateRefreshToken();
 
-                
+
                 user.RefreshToken = refreshToken;
                 user.RefreshTokenCreated = DateTime.UtcNow;
                 user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
