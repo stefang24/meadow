@@ -52,9 +52,9 @@ builder.Services.AddSwaggerGen(c =>
         }
     });
 });
+
 ConfigProvider.Initialize(builder.Configuration);
 builder.Services.InitializeServices();
-
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",
@@ -94,7 +94,7 @@ builder.Services.AddAuthentication(options =>
         ValidIssuer = jwtSettings.Issuer,
         ValidAudience = jwtSettings.Audience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
-        ClockSkew = TimeSpan.Zero 
+        ClockSkew = TimeSpan.Zero
     };
 
     //  OPTIONAL: Add detailed logging to see what's happening
@@ -104,12 +104,12 @@ builder.Services.AddAuthentication(options =>
         {
             if (context.Exception.GetType() == typeof(SecurityTokenExpiredException))
             {
-                Console.WriteLine($" Token expired at: {DateTime.UtcNow}");
+                Console.WriteLine($"? Token expired at: {DateTime.UtcNow}");
                 Console.WriteLine($"   Exception: {context.Exception.Message}");
             }
             else
             {
-                Console.WriteLine($" Authentication failed: {context.Exception.Message}");
+                Console.WriteLine($"? Authentication failed: {context.Exception.Message}");
             }
             return Task.CompletedTask;
         },
@@ -120,7 +120,7 @@ builder.Services.AddAuthentication(options =>
             if (expClaim != null && long.TryParse(expClaim, out long exp))
             {
                 var expiryTime = DateTimeOffset.FromUnixTimeSeconds(exp).UtcDateTime;
-                Console.WriteLine($" Token validated successfully");
+                Console.WriteLine($"? Token validated successfully");
                 Console.WriteLine($"   Expires at: {expiryTime} UTC");
                 Console.WriteLine($"   Current time: {DateTime.UtcNow} UTC");
                 Console.WriteLine($"   Time until expiry: {(expiryTime - DateTime.UtcNow).TotalSeconds} seconds");
@@ -129,7 +129,7 @@ builder.Services.AddAuthentication(options =>
         },
         OnChallenge = context =>
         {
-            Console.WriteLine($" OnChallenge triggered");
+            Console.WriteLine($"? OnChallenge triggered");
             Console.WriteLine($"   Error: {context.Error}");
             Console.WriteLine($"   Error Description: {context.ErrorDescription}");
             return Task.CompletedTask;
@@ -151,8 +151,6 @@ builder.Services.AddAuthentication(options =>
     };
 });
 builder.Services.AddAuthorization();
-
-//ConfigProvider.Initialize(builder.Configuration);
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())

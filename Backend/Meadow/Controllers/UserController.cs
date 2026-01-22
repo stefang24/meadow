@@ -102,7 +102,7 @@ namespace Meadow.Controllers
                 return StatusCode(500, new { error = "Došlo je do interne greške servera prilikom obrade pretrage." });
             }
         }
-        
+
         [HttpPost("insertuser")]
         public async Task<IActionResult> InsertNewUser([FromBody] UserInsertRequestDto user)
         {
@@ -112,9 +112,14 @@ namespace Meadow.Controllers
 
                 if (result == null)
                 {
-                    return BadRequest("Neuspešna registracija (validacija ili DB problem).");
+                    return BadRequest(new { message = "Neuspešna registracija (validacija ili DB problem)." });
                 }
-                return Ok(result);
+
+                return Ok(new
+                {
+                    message = "Registracija uspešna! Proverite email za verifikaciju.",
+                    user = result
+                });
             }
             catch (Exception ex)
             {
@@ -123,9 +128,15 @@ namespace Meadow.Controllers
                     : ex.Message;
 
                 if (ex.Message == "EMAIL_EXISTS")
-                    return Conflict(new { message = "Email već postoji!" });
+                {
+                    return Conflict(new
+                    {
+                        message = "Ovaj email je već registrovan i verifikovan. Molimo prijavite se ili resetujte lozinku.",
+                        action = "LOGIN_OR_RESET" 
+                    });
+                }
 
-                return StatusCode(500, $"Server error: {errorMsg}");
+                return StatusCode(500, new { message = $"Server error: {errorMsg}" });
             }
         }
 
