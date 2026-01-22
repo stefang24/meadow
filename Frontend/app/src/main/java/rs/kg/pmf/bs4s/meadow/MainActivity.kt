@@ -60,15 +60,14 @@ import rs.kg.pmf.bs4s.meadow.Services.RecommendationService
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
-import rs.kg.pmf.bs4s.meadow.pages.*
-import rs.kg.pmf.bs4s.meadow.managers.LocationManager // ✅ DODATO
+import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 //const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/" //Deploy
 //const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026" //Deploy
-const val BASE_URL = "http://10.0.2.2:5051/" //Base
+const val BASE_URL = "http://192.168.0.26:5000/" //Base
 //const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
 
 const val BASE_IMAGE_URL = "http://192.168.0.26:5000"

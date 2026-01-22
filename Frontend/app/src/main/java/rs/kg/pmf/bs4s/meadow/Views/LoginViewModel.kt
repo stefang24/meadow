@@ -14,7 +14,7 @@ import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
 import rs.kg.pmf.bs4s.meadow.Services.ApiServiceSingleton
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.pages.Login
-import rs.kg.pmf.bs4s.meadow.managers.LocationManager // ✅ DODATO
+import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 data class LoginUiState(
