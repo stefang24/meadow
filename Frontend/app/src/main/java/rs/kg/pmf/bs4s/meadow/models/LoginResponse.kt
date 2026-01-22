@@ -5,4 +5,5 @@ data class LoginResponse (
     val id: Long,
     val role: String,
     val isBanned: Boolean
+    val refreshToken: String?
 )
