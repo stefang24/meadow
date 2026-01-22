@@ -13,10 +13,12 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.utils.ImageUtils
+import rs.kg.pmf.bs4s.meadow.managers.LocationManager
 
 data class University(val id: Int, val name: String)
 data class Faculty(val id: Int, val name: String)
@@ -391,6 +393,13 @@ class AcademicDetailsViewModel(
 
                         ImageUtils.clearTempFiles(context)
 
+                        try {
+                            LocationManager.onUserLoggedIn(context)
+                            Log.d("DTO_SUBMIT", "  ✅ Location tracking pokrenut!")
+                        } catch (e: Exception) {
+                            Log.e("DTO_SUBMIT", "  ⚠️ Greška: ${e.message}")
+                        }
+
                         onSuccess()
                     } else {
                         _error.value = "Greška: Backend nije vratio podatke."
@@ -398,13 +407,27 @@ class AcademicDetailsViewModel(
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    _error.value = "Greška: ${response.code()} - ${response.message()}"
+
+                    // Pokušaj da parsiraš JSON poruku sa backend-a
+                    val errorMessage = try {
+                        if (!errorBody.isNullOrEmpty()) {
+                            val json = JSONObject(errorBody)
+                            json.optString("message", "Nepoznata greška")
+                        } else {
+                            "Greška: ${response.code()} - ${response.message()}"
+                        }
+                    } catch (e: Exception) {
+                        "Greška: ${response.code()} - ${response.message()}"
+                    }
+
+                    _error.value = errorMessage
 
                     Log.e("DTO_SUBMIT", "")
                     Log.e("DTO_SUBMIT", "❌ GREŠKA PRI SLANJU!")
                     Log.e("DTO_SUBMIT", "  ├─ Status Code: ${response.code()}")
                     Log.e("DTO_SUBMIT", "  ├─ Message: ${response.message()}")
-                    Log.e("DTO_SUBMIT", "  └─ Error Body: $errorBody")
+                    Log.e("DTO_SUBMIT", "  ├─ Error Body: $errorBody")
+                    Log.e("DTO_SUBMIT", "  └─ Parsed Message: $errorMessage")
                     Log.e("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
                 }
 

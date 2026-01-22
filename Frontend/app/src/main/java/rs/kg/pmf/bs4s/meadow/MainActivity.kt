@@ -3,13 +3,17 @@ package rs.kg.pmf.bs4s.meadow
 import ApiService
 import MainScreen
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -38,6 +43,8 @@ import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.Services.SearchService
 import rs.kg.pmf.bs4s.meadow.Services.UserSearchApi
 import rs.kg.pmf.bs4s.meadow.Services.UserService
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationService
 import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.ApiViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
@@ -45,6 +52,7 @@ import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
@@ -53,9 +61,18 @@ import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.*
 import rs.kg.pmf.bs4s.meadow.repository.MeetingsRepository
+import rs.kg.pmf.bs4s.meadow.managers.LocationManager
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
-const val BASE_URL = "http://192.168.0.8:5051/"
-const val BASE_IMAGE_URL = "http://192.168.0.8:5051"
+//const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/" //Deploy
+//const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026" //Deploy
+const val BASE_URL = "http://10.0.2.2:5051/" //Base
+//const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
+//const val BASE_URL = "http://192.168.0.8:5051/"
+//const val BASE_IMAGE_URL = "http://192.168.0.8:5051"
+const val BASE_IMAGE_URL = "http://192.168.0.26:5000"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -85,9 +102,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         RetrofitClient.init(this)
         val prefsManager = SharedPreferencesManager(this)
-
-        Log.d(TAG, "🚀 onCreate called")
-
+        initializeFCM()
+        
         val registrationFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(RegistrationViewModel::class.java)) {
@@ -132,6 +148,17 @@ class MainActivity : ComponentActivity() {
             var startDestination by remember { mutableStateOf<String?>(null) }
             var isCheckingAuth by remember { mutableStateOf(true) }
 
+            // Create authenticated recommendation service
+            val recommendationApi = remember {
+                RetrofitClient.recommendationService
+            }
+            val recommendationService = remember {
+                RecommendationService(recommendationApi)
+            }
+            val homeViewModelFactory = remember {
+                HomeViewModelFactory(recommendationService)
+            }
+
             LaunchedEffect(Unit) {
                 Log.d(TAG, "🔄 LaunchedEffect - Determining start destination")
                 Log.d(TAG, "  verificationToken: $verificationToken")
@@ -145,6 +172,10 @@ class MainActivity : ComponentActivity() {
 
                 Log.d(TAG, "🎯 Start destination determined: $startDestination")
                 isCheckingAuth = false
+
+                if (startDestination == Routes.Home || startDestination == Routes.AcademicDetails) {
+                    handleLocationPermissionsAndTracking()
+                }
             }
 
             LaunchedEffect(resetPasswordToken) {
@@ -181,22 +212,24 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.Home) {
                         MainScreen(
                             searchViewModelFactory = searchViewModelFactory,
-                            meetingsViewModelFactory = meetingsViewModelFactory
+                            meetingsViewModelFactory = meetingsViewModelFactory,
+                            homeViewModelFactory = homeViewModelFactory,
+                            navController
                         )
                     }
 
                     composable(Routes.Registration) {
                         RegistrationScreen(navController, registrationViewModel)
                     }
-
+                    
                     composable(Routes.Map) {
                         MapScreen(navController)
                     }
-
+                    
                     composable(Routes.Login) {
-                        val loginFactory = LoginViewModelFactory(prefsManager)
-                        val loginViewModel: LoginViewModel =
-                            androidx.lifecycle.viewmodel.compose.viewModel(factory = loginFactory)
+                        val loginFactory =
+                            LoginViewModelFactory(prefsManager, context = this@MainActivity)
+                        val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
                         Login(navController = navController, viewModel = loginViewModel)
                     }
 
@@ -260,17 +293,27 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+
+                    composable(Routes.BannedScreen){
+                        BannedAccountScreen({
+                            prefsManager.clearAll();
+                            navController.navigate(Routes.Login)
+                        })
+                    }
                 }
             }
         }
     }
 
+    // Override za handling permission rezultata
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Prosleđujemo LocationManager-u da handluje rezultat
+        LocationManager.handlePermissionResult(requestCode, grantResults, this)
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -509,6 +552,65 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun initializeFCM() {
+        val prefsManager = SharedPreferencesManager(this)
+
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            if (!task.isSuccessful) {
+                Log.w("FCM", "Fetching FCM token failed", task.exception)
+                return@addOnCompleteListener
+            }
+
+            val token = task.result
+            Log.d("FCM", "FCM Token: $token")
+
+            prefsManager.saveFcmToken(token)
+
+            val userId = prefsManager.getUserId()
+            val jwtToken = prefsManager.getJwtToken()
+
+            if (userId != 0L && jwtToken != null) {
+                sendTokenToServer(token)
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestNotificationPermission()
+        }
+    }
+
+    public fun sendTokenToServer(fcmToken: String) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val response = RetrofitClient.notificationService.registerFcmToken(
+                    mapOf("fcmToken" to fcmToken)
+                )
+                if (response.isSuccessful) {
+                    Log.d("FCM", "Token sent to server successfully")
+                } else {
+                    Log.e("FCM", "Failed to send token: ${response.code()}")
+                }
+            } catch (e: Exception) {
+                Log.e("FCM", "Error sending token: ${e.message}")
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun requestNotificationPermission() {
+        val permissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { isGranted ->
+            if (isGranted) {
+                Log.d("FCM", "Notification permission granted")
+            } else {
+                Log.d("FCM", "Notification permission denied")
+            }
+        }
+
+        permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     @Composable
     private fun VerificationExchangeScreen(
         token: String,
@@ -553,11 +655,21 @@ class MainActivity : ComponentActivity() {
 
                 onExchangeSuccess()
 
-
             } catch (e: Exception) {
                 Log.e(TAG, "❌ Exchange error", e)
                 onExchangeFailed()
             }
+        }
+    }
+
+    // Nova funkcija za upravljanje dozvolama i tracking-om
+    private fun handleLocationPermissionsAndTracking() {
+        if (LocationManager.hasLocationPermissions(this)) {
+            Log.d("MainActivity", "✅ Dozvole za lokaciju već postoje - pokrećem tracking")
+            LocationManager.startLocationTracking(this)
+        } else {
+            Log.d("MainActivity", "📋 Tražim dozvole za lokaciju")
+            LocationManager.requestLocationPermissions(this)
         }
     }
 }

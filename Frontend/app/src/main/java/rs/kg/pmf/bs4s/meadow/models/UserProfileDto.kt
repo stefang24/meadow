@@ -15,4 +15,5 @@ data class UserProfileDto(
     var universityName: String,
     val userInterests: List<Long>,
     var facultyStudyProgramId: Long,
+    val role: String,
 )

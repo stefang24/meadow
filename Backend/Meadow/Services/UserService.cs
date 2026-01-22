@@ -3,6 +3,7 @@ using Meadow.Models.Configuration;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
 using Meadow.Repositories;
+using Meadow.Services.ExternalSystems.MLService;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -21,14 +22,22 @@ namespace Meadow.Services
         private readonly IEmailService _emailService;
         private readonly JwtSettings _jwtSettings;
         private readonly IWebHostEnvironment _webHostEnvironment;
+        private readonly IMLService _mlService;
 
-        public UserService(UserRepository repository, IWebHostEnvironment webHostEnvironment, IMapper mapper, IEmailService emailService, IOptions<JwtSettings> jwtSettings)
+        public UserService(
+            UserRepository repository,
+            IWebHostEnvironment webHostEnvironment,
+            IMapper mapper,
+            IEmailService emailService,
+            IOptions<JwtSettings> jwtSettings,
+            IMLService mlService)
         {
             _webHostEnvironment = webHostEnvironment;
             _repository = repository;
             _mapper = mapper;
             _emailService = emailService;
             _jwtSettings = jwtSettings.Value;
+            _mlService = mlService;
         }
 
         public async Task<List<User>> GetAllUsersAsync()
@@ -56,18 +65,72 @@ namespace Meadow.Services
                 ProgramName = user.FacultyStudyProgram.StudyProgram.Name,
                 FacultyName = user.FacultyStudyProgram.Faculty.Name,
                 UniversityName = user.FacultyStudyProgram.Faculty.University.Name,
-                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList()
+                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList(),
+                Role = user.Role == null ? "User" : user.Role
             };
             return userDto;
         }
 
         public async Task<String> UpdateProfileAsync(UserProfileDto dto)
         {
-            return await _repository.UpdateProfileAsync(dto);
+            var result = await _repository.UpdateProfileAsync(dto);
+
+            // If update was successful AND interests were provided, regenerate embeddings
+            if (result == "Profil je ažuriran")
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(500); // Small delay to ensure DB commit
+                        var success = await _mlService.GenerateUserEmbeddingAsync(dto.Id);
+                        if (success)
+                        {
+                            Console.WriteLine($"[UserService] Successfully regenerated embeddings after profile update for user {dto.Id}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"[UserService] Failed to regenerate embeddings after profile update for user {dto.Id}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserService] Error regenerating embeddings after profile update: {ex.Message}");
+                    }
+                });
+            }
+
+            return result;
         }
 
         public async Task<string> UploadProfilePictureAsync(long userId, IFormFile file)
         {
+            // CV MODERATION - Koristi MLService
+            try
+            {
+                var moderationResult = await _mlService.AnalyzeImageAsync(file);
+
+                if (moderationResult == null)
+                {
+                    Console.WriteLine($"[UserService] CV moderation service unavailable for user {userId}");
+                    return "ERROR: Servis za proveru slike nije dostupan. Molimo pokušajte ponovo.";
+                }
+
+                if (!moderationResult.IsApproved)
+                {
+                    var rejectionMessage = moderationResult.RejectionMessage ?? "Slika nije prošla proveru.";
+                    Console.WriteLine($"[UserService] Image rejected for user {userId}. Reason: {moderationResult.Reason}");
+                    return $"REJECTED: {rejectionMessage}";
+                }
+
+                Console.WriteLine($"[UserService] Image approved for user {userId}. Scores - Faces: {moderationResult.Scores?.Faces}, Confidence: {moderationResult.Scores?.FaceConfidence}, NSFW: {moderationResult.Scores?.Nsfw}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[UserService] Error during image moderation for user {userId}: {ex.Message}");
+                return "ERROR: Greška pri proveri slike. Molimo pokušajte ponovo.";
+            }
+
             var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
             if (!Directory.Exists(uploadsFolder))
             {
@@ -96,7 +159,7 @@ namespace Meadow.Services
                     }
                     catch (Exception ex)
                     {
-                        return "Error";
+                        Console.WriteLine($"[UserService] Greška pri brisanju stare slike: {ex.Message}");
                     }
                 }
             }
@@ -131,7 +194,34 @@ namespace Meadow.Services
 
         public async Task<string> UpdateInterestsAsync(UpdateInterestDto dto)
         {
-            return await _repository.UpdateInterestsAsync(dto);
+            var result = await _repository.UpdateInterestsAsync(dto);
+
+            // Regenerate embeddings after interest update (fire-and-forget)
+            if (result == "Azurirana interesovanja")
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(500); // Small delay to ensure DB commit
+                        var success = await _mlService.GenerateUserEmbeddingAsync(dto.UserId);
+                        if (success)
+                        {
+                            Console.WriteLine($"[UserService] Successfully regenerated embeddings for user {dto.UserId}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"[UserService] Failed to regenerate embeddings for user {dto.UserId}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserService] Error regenerating embeddings: {ex.Message}");
+                    }
+                });
+            }
+
+            return result;
         }
 
         public async Task<User?> GetUserByEmailAsync(string email)
@@ -141,9 +231,23 @@ namespace Meadow.Services
 
         public async Task<UserResponseDto?> InsertNewUserAsync(UserInsertRequestDto user)
         {
-            var exists = await _repository.EmailExistsAsync(user.Email);
-            if (exists)
-                throw new Exception("EMAIL_EXISTS");
+            // Proveri da li email postoji
+            var existingUser = await _repository.GetUserByEmailWithVerificationStatusAsync(user.Email);
+
+            if (existingUser != null)
+            {
+                // Ako je korisnik već VERIFIKOVAN, ne dozvoli duplikat
+                if (existingUser.Verified)
+                {
+                    Console.WriteLine($"[UserService] ❌ Email {user.Email} već postoji i VERIFIKOVAN je!");
+                    throw new Exception("EMAIL_EXISTS");
+                }
+
+                // Ako korisnik NIJE verifikovan, obriši stari nalog
+                Console.WriteLine($"[UserService] 🔄 Email {user.Email} postoji ali NIJE verifikovan. Brišem stari nalog...");
+                await _repository.DeleteUserAsync(existingUser);
+                Console.WriteLine($"[UserService] ✅ Stari neverifikovani nalog obrisan. Nastavljam sa registracijom...");
+            }
 
             var userEntity = _mapper.Map<User>(user);
 
@@ -166,6 +270,7 @@ namespace Meadow.Services
                     verificationUrl: verifyUrl
                 );
 
+                Console.WriteLine($"[UserService] ✅ Novi korisnik registrovan: {userEntity.Email}");
                 return _mapper.Map<UserResponseDto>(insertedUser);
             }
 
@@ -299,13 +404,14 @@ namespace Meadow.Services
             {
                 Subject = new ClaimsIdentity(new Claim[]
                 {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            new Claim("verified", user.Verified.ToString().ToLower()),
-            new Claim("profileCompleted", profileCompleted.ToString().ToLower()),
-            new Claim("firstName", user.FirstName ?? ""),
-            new Claim("lastName", user.LastName ?? "")
+                    new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                    new Claim(JwtRegisteredClaimNames.Email, user.Email),
+                    new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                    new Claim("verified", user.Verified.ToString().ToLower()),
+                    new Claim("profileCompleted", profileCompleted.ToString().ToLower()),
+                    new Claim("firstName", user.FirstName ?? ""),
+                    new Claim("lastName", user.LastName ?? ""),
+                    new Claim(ClaimTypes.Role, user.Role)
                 }),
                 Expires = DateTime.UtcNow.AddMinutes(jwtSettings.ExpiryMinutes),
                 Issuer = jwtSettings.Issuer,
@@ -322,34 +428,33 @@ namespace Meadow.Services
             var randomBytes = RandomNumberGenerator.GetBytes(64);
             return Convert.ToBase64String(randomBytes);
         }
-        public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)>
-        LoginAsync(LoginRequestDto request)
+
+        public async Task<LoginResponse> LoginAsync(LoginRequestDto request)
         {
-            var user = await _repository.GetUserByEmailAsync(request.Email);
+            var existingUser = await _repository.GetByEmailAsync(request.Email);
 
             if (user == null)
-                return (false, "Pogrešan email ili lozinka.", null, null);
+                return null;
 
             if (!user.Verified)
-                return (false, "Korisnik nije verifikovan.", null, null);
+                return null;
+            if (existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
+            {
+                bool banned = existingUser.IsBanned;
+                var jwtToken = GenerateJwtToken(user, _jwtSettings);
+                var refreshToken = GenerateRefreshToken();
 
-            bool passwordOk = BCrypt.Net.BCrypt.Verify(request.Password, user.Password);
-            if (!passwordOk)
-                return (false, "Pogrešan email ili lozinka.", null, null);
+                user.RefreshToken = refreshToken;
+                user.RefreshTokenCreated = DateTime.UtcNow;
+                user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
 
-            var jwtToken = GenerateJwtToken(user, _jwtSettings);
-            var refreshToken = GenerateRefreshToken();
+                await _repository.UpdateUserAsync(user);
+                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role  = existingUser.Role, isBanned = banned };
+            }
+            return null;
 
-            user.RefreshToken = refreshToken;
-            user.RefreshTokenCreated = DateTime.UtcNow;
-            user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
-
-            await _repository.UpdateUserAsync(user);
-
-            return (true, "OK", jwtToken, refreshToken);
+            
         }
-
-
 
         public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto)
         {
@@ -401,6 +506,32 @@ namespace Meadow.Services
                 string? profileImagePath = null;
                 if (image != null && image.Length > 0)
                 {
+                    // CV MODERATION - Koristi MLService
+                    try
+                    {
+                        var moderationResult = await _mlService.AnalyzeImageAsync(image);
+
+                        if (moderationResult == null)
+                        {
+                            return (false, "Servis za proveru slike nije dostupan. Molimo pokušajte ponovo.", null);
+                        }
+
+                        if (!moderationResult.IsApproved)
+                        {
+                            var rejectionMessage = moderationResult.RejectionMessage ?? "Slika nije prošla proveru.";
+                            Console.WriteLine($"[UserService] Image rejected in SubmitAcademicDetails for user {userId}. Reason: {moderationResult.Reason}");
+                            return (false, rejectionMessage, null);
+                        }
+
+                        Console.WriteLine($"[UserService] Image approved in SubmitAcademicDetails for user {userId}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserService] Error during CV moderation in SubmitAcademicDetails: {ex.Message}");
+                        return (false, "Greška pri proveri slike. Molimo pokušajte ponovo.", null);
+                    }
+
+                    // Save image
                     var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
                     if (!Directory.Exists(uploadsFolder))
                     {
@@ -449,6 +580,28 @@ namespace Meadow.Services
 
                 await _repository.SaveChangesAsync();
 
+                // Generate embeddings for new user profile (fire-and-forget)
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(1000);
+                        var success = await _mlService.GenerateUserEmbeddingAsync(userId);
+                        if (success)
+                        {
+                            Console.WriteLine($"[UserService] Successfully generated embeddings for user {userId}");
+                        }
+                        else
+                        {
+                            Console.WriteLine($"[UserService] Failed to generate embeddings for user {userId}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[UserService] Error generating embeddings: {ex.Message}");
+                    }
+                });
+
                 return (true, "Uspešno sačuvano.", profileImagePath);
             }
             catch (Exception ex)
@@ -456,6 +609,7 @@ namespace Meadow.Services
                 return (false, $"Greška pri čuvanju: {ex.Message}", null);
             }
         }
+
         public async Task<(bool Success, string Message, string? JwtToken, string? RefreshToken)> GenerateTokensAfterProfileUpdateAsync(long userId)
         {
             try
@@ -468,10 +622,8 @@ namespace Meadow.Services
                 if (!user.Verified)
                     return (false, "Korisnik nije verifikovan.", null, null);
 
-
                 var jwtToken = GenerateJwtToken(user, _jwtSettings);
                 var refreshToken = GenerateRefreshToken();
-
 
                 user.RefreshToken = refreshToken;
                 user.RefreshTokenCreated = DateTime.UtcNow;
@@ -485,6 +637,171 @@ namespace Meadow.Services
             {
                 return (false, $"Greška pri generisanju tokena: {ex.Message}", null, null);
             }
+        }
+
+        public async Task<LocationUpdateResponseDto> UpdateUserLocationAsync(long userId, LocationUpdateRequestDto request)
+        {
+            try
+            {
+                var timestamp = DateTimeOffset.FromUnixTimeMilliseconds(request.Timestamp).UtcDateTime;
+
+                var success = await _repository.UpdateUserLocationAsync(
+                    userId,
+                    request.Latitude,
+                    request.Longitude,
+                    timestamp
+                );
+
+                if (!success)
+                {
+                    return new LocationUpdateResponseDto
+                    {
+                        Success = false,
+                        Message = "Korisnik nije pronađen.",
+                        UserId = userId
+                    };
+                }
+
+                return new LocationUpdateResponseDto
+                {
+                    Success = true,
+                    Message = "Lokacija uspešno ažurirana.",
+                    LastUpdate = timestamp.ToString("yyyy-MM-dd HH:mm:ss"),
+                    UserId = userId
+                };
+            }
+            catch (Exception ex)
+            {
+                return new LocationUpdateResponseDto
+                {
+                    Success = false,
+                    Message = $"Greška pri ažuriranju lokacije: {ex.Message}",
+                    UserId = userId
+                };
+            }
+        }
+
+        public async Task<NearbyUsersResponseDto> GetNearbyUsersAsync(long currentUserId, NearbyUsersFilterDto? filters = null)
+        {
+            try
+            {
+                var currentUser = await _repository.GetOnlyUserByIdAsync(currentUserId);
+
+                if (currentUser == null)
+                {
+                    return new NearbyUsersResponseDto
+                    {
+                        Success = false,
+                        Message = "Korisnik nije pronađen.",
+                        Users = new List<NearbyUserDto>(),
+                        TotalCount = 0
+                    };
+                }
+
+                if (!currentUser.Latitude.HasValue || !currentUser.Longitude.HasValue)
+                {
+                    return new NearbyUsersResponseDto
+                    {
+                        Success = false,
+                        Message = "Vaša lokacija nije dostupna. Molimo omogućite praćenje lokacije.",
+                        Users = new List<NearbyUserDto>(),
+                        TotalCount = 0
+                    };
+                }
+
+                // Pass filters to repository
+                var nearbyUsers = await _repository.GetNearbyUsersAsync(currentUserId, 1.0, filters);
+
+                // Generate metadata from FILTERED results
+                var filterMetadata = GenerateFilterMetadata(nearbyUsers);
+
+                return new NearbyUsersResponseDto
+                {
+                    Success = true,
+                    Message = $"Pronađeno {nearbyUsers.Count} korisnika u blizini.",
+                    Users = nearbyUsers,
+                    TotalCount = nearbyUsers.Count,
+                    FilterMetadata = filterMetadata
+                };
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Greška u GetNearbyUsersAsync: {ex.Message}");
+                return new NearbyUsersResponseDto
+                {
+                    Success = false,
+                    Message = $"Server greška: {ex.Message}",
+                    Users = new List<NearbyUserDto>(),
+                    TotalCount = 0
+                };
+            }
+        }
+
+        private NearbyUsersFilterMetadata GenerateFilterMetadata(List<NearbyUserDto> users)
+        {
+            var metadata = new NearbyUsersFilterMetadata();
+
+            metadata.AvailableCities = users
+                .Where(u => !string.IsNullOrEmpty(u.City))
+                .Select(u => u.City!)
+                .Distinct()
+                .OrderBy(c => c)
+                .ToList();
+
+            metadata.AvailableGenders = users
+                .Where(u => !string.IsNullOrEmpty(u.Gender))
+                .Select(u => u.Gender!)
+                .Distinct()
+                .OrderBy(g => g)
+                .ToList();
+
+            metadata.AvailableStudyLevels = users
+                .Where(u => !string.IsNullOrEmpty(u.StudyLevel))
+                .Select(u => u.StudyLevel!)
+                .Distinct()
+                .OrderBy(s => s)
+                .ToList();
+
+            metadata.AvailableUniversities = users
+                .Where(u => u.UniversityId.HasValue && !string.IsNullOrEmpty(u.UniversityName))
+                .GroupBy(u => new { u.UniversityId, u.UniversityName })
+                .Select(g => new FilterUniversityDto
+                {
+                    Id = g.Key.UniversityId!.Value,
+                    Name = g.Key.UniversityName!,
+                    UserCount = g.Count()
+                })
+                .OrderBy(u => u.Name)
+                .ToList();
+
+            metadata.AvailableFaculties = users
+                .Where(u => u.FacultyId.HasValue && !string.IsNullOrEmpty(u.FacultyName))
+                .GroupBy(u => new { u.FacultyId, u.FacultyName, u.UniversityId })
+                .Select(g => new FilterFacultyDto
+                {
+                    Id = g.Key.FacultyId!.Value,
+                    Name = g.Key.FacultyName!,
+                    UniversityId = g.Key.UniversityId!.Value,
+                    UserCount = g.Count()
+                })
+                .OrderBy(f => f.Name)
+                .ToList();
+
+            metadata.AvailableInterests = users
+                .SelectMany(u => u.Interests)
+                .GroupBy(i => new { i.InterestId, i.Name, i.Category })
+                .Select(g => new FilterInterestDto
+                {
+                    Id = g.Key.InterestId,
+                    Name = g.Key.Name,
+                    Category = g.Key.Category,
+                    UserCount = g.Count()
+                })
+                .OrderBy(i => i.Category)
+                .ThenBy(i => i.Name)
+                .ToList();
+
+            return metadata;
         }
     }
 }

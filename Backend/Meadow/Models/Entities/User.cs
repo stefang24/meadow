@@ -28,4 +28,21 @@ public class User
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetTokenExpires { get; set; }
 
+    public string Role { get; set; } = "User";
+    public bool IsBanned { get; set; } = false;
+    public DateTime? BannedAt { get; set; }
+    public int ReportCount { get; set; } = 0;
+
+    // Navigation properties
+    public virtual ICollection<UserBlock> BlockedUsers { get; set; }
+    public virtual ICollection<UserBlock> BlockedByUsers { get; set; }
+    public virtual ICollection<UserReport> ReportsMade { get; set; }
+    public virtual ICollection<UserReport> ReportsReceived { get; set; }
+    public virtual ICollection<UserBan> Bans { get; set; }
+    public virtual ICollection<UnbanRequest> UnbanRequests { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public DateTime? LastLocationUpdate { get; set; }
+    public double? OffsetLatitude { get; set; }
+    public double? OffsetLongitude { get; set; }
 }

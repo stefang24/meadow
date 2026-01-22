@@ -16,5 +16,6 @@
         public string UniversityName { get; set; }
         public List<long> UserInterests { get; set; } = new List<long>();
         public long FacultyStudyProgramId { get; set; }
+        public string Role { get; set; } = "User";
     }
 }

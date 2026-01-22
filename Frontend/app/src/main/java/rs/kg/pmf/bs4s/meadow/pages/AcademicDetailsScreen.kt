@@ -116,43 +116,6 @@ fun AcademicDetailsScreen(
             )
         }
 
-        AnimatedVisibility(
-            visible = error != null,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFFFEEBEE)
-                ),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.Error,
-                        contentDescription = null,
-                        tint = Color(0xFFD32F2F),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = error ?: "",
-                        color = Color(0xFFD32F2F),
-                        fontSize = 13.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
         OutlinedTextField(
             value = viewModel.firstName.value,
             onValueChange = { viewModel.firstName.value = it },
@@ -265,6 +228,43 @@ fun AcademicDetailsScreen(
             onImageSelected = { uri -> viewModel.selectImage(uri) },
             modifier = Modifier.padding(bottom = 16.dp)
         )
+
+        AnimatedVisibility(
+            visible = error != null,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFFEEBEE)
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Error,
+                        contentDescription = null,
+                        tint = Color(0xFFD32F2F),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = error ?: "",
+                        color = Color(0xFFD32F2F),
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
 
         Text(
             text = "💡 Fotografija se koristi za verifikaciju profila i poboljšanje korisničkog iskustva",

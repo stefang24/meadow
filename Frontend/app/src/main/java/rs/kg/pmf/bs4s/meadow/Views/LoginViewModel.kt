@@ -1,9 +1,12 @@
 package rs.kg.pmf.bs4s.meadow.Views
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -12,16 +15,21 @@ import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.managers.LocationManager // ✅ DODATO
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 data class LoginUiState(
     val email: String = "",
     val password: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val isLoggedIn: Boolean = false
+    val isLoggedIn: Boolean = false,
+    val isBanned: Boolean = false
 )
 class LoginViewModel(
-    private val prefs: SharedPreferencesManager
+    private val prefsManager: SharedPreferencesManager,
+    private val context: Context
 ) : ViewModel() {
 
     private val userService = RetrofitClient.serviceWithoutAuth
@@ -62,30 +70,42 @@ class LoginViewModel(
                 )
 
                 if (response.isSuccessful) {
-                    val body = response.body()
-                    val jwt = body?.jwtToken
-                    val refresh = body?.refreshToken
+                    prefsManager.saveJwtToken(response.body()!!.jwt)
+                    prefsManager.saveUserId(response.body()!!.id)
+                    prefsManager.saveUserRole(response.body()!!.role)
+                    prefsManager.saveRefreshToken(response.body()!!.refreshToken)
+                    val fcmToken = prefsManager.getFcmToken()
+                    if (fcmToken != null) {
+                        sendTokenToServer(fcmToken)
+                    }
+                    Log.d("", response.body()!!.jwt)
+                    Log.d("LOGIN", "📍 LOCATION TRACKING:")
+                    try {
+                        LocationManager.onUserLoggedIn(context)
+                        Log.d("LOGIN", "  ✅ Location tracking pokrenut uspešno!")
+                    } catch (e: Exception) {
+                        Log.e("LOGIN", "  ⚠️ Greška pri pokretanju location tracking-a: ${e.message}")
+                    }
 
-                    if (jwt.isNullOrBlank()) {
+                    if(response.body()!!.isBanned)
+                    {
+                        prefsManager.saveBan("yes");
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            errorMessage = "Login uspeo, ali token nije stigao."
+                            isLoggedIn = true,
+                            isBanned = true
                         )
-                        return@launch
+                    }
+                    else {
+                        prefsManager.saveBan("no");
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isLoggedIn = true
+                        )
                     }
 
-                    prefs.saveJwtToken(jwt)
 
-                    if (!refresh.isNullOrBlank()) {
-                        prefs.saveRefreshToken(refresh)
-                    } else {
-                        prefs.clearRefreshToken()
-                    }
 
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isLoggedIn = true
-                    )
                 } else if (response.code() == 401) {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
@@ -108,14 +128,33 @@ class LoginViewModel(
     }
 }
 class LoginViewModelFactory(
-    private val prefsManager: SharedPreferencesManager
+    private val prefsManager: SharedPreferencesManager,
+    private val context: Context
 ) : ViewModelProvider.Factory {
 
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LoginViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return LoginViewModel(prefsManager) as T
+            return LoginViewModel(prefsManager, context) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
+    }
+}
+
+public fun sendTokenToServer(fcmToken: String) {
+
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            val response = RetrofitClient.notificationService.registerFcmToken(
+                mapOf("fcmToken" to fcmToken)
+            )
+            if (response.isSuccessful) {
+                Log.d("FCM", "Token sent to server successfully")
+            } else {
+                Log.e("FCM", "Failed to send token: ${response.code()}")
+            }
+        } catch (e: Exception) {
+            Log.e("FCM", "Error sending token: ${e.message}")
+        }
     }
 }

@@ -11,6 +11,12 @@ class SharedPreferencesManager(context: Context) {
     private val JWT_TOKEN_KEY = "jwt_token"
     private val REFRESH_TOKEN_KEY = "refresh_token"
 
+    private val ROLE_KEY = "user_role"
+
+    private val BAN_KEY = "banned"
+
+    private val FCM_KEY = "fcm"
+
     private val sharedPrefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -25,6 +31,16 @@ class SharedPreferencesManager(context: Context) {
 
     fun clearUserId() {
         sharedPrefs.edit().remove(USER_ID_KEY).apply()
+    }
+
+    /** ROLE **/
+
+    fun saveUserRole(role: String) {
+        sharedPrefs.edit().putString(ROLE_KEY, role).apply()
+    }
+
+    fun getUserRole(): String {
+        return sharedPrefs.getString(ROLE_KEY, "User") ?: "User"
     }
 
     /** JWT TOKEN **/
@@ -53,12 +69,34 @@ class SharedPreferencesManager(context: Context) {
         sharedPrefs.edit().remove(REFRESH_TOKEN_KEY).apply()
     }
 
+    /** BAN KEY yes/no **/
+
+    fun saveBan(banned: String) {
+        sharedPrefs.edit().putString(BAN_KEY, banned).apply()
+    }
+
+    fun getBan(): String {
+        return sharedPrefs.getString(BAN_KEY, "no") ?: "no"
+    }
+
+    /** FCM **/
+    fun saveFcmToken(token: String) {
+        sharedPrefs.edit().putString(FCM_KEY, token).apply()
+    }
+
+    fun getFcmToken(): String {
+        return sharedPrefs.getString(FCM_KEY, "") ?: ""
+    }
+
+
     /** CLEAR ALL (logout) **/
     fun clearAll() {
         sharedPrefs.edit()
             .remove(USER_ID_KEY)
             .remove(JWT_TOKEN_KEY)
             .remove(REFRESH_TOKEN_KEY)
+            .remove(ROLE_KEY)
+            .remove(BAN_KEY)
             .apply()
     }
 }

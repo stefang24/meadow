@@ -8,11 +8,16 @@ import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.BASE_URL
 import rs.kg.pmf.bs4s.meadow.Services.ChatApiService
 import rs.kg.pmf.bs4s.meadow.Services.UserService
+import rs.kg.pmf.bs4s.meadow.Services.LocationService
+import rs.kg.pmf.bs4s.meadow.Services.AcademicService
+import rs.kg.pmf.bs4s.meadow.Services.NotificationApiService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
 import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.Services.LookupApi
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
+import rs.kg.pmf.bs4s.meadow.Services.SecurityApiService
 
 object RetrofitClient {
 
@@ -26,6 +31,13 @@ object RetrofitClient {
     private lateinit var lookupApiImpl: LookupApi
 
     private lateinit var meetingsApiImpl: MeetingsApi
+    private lateinit var locationServiceImpl: LocationService
+
+    private lateinit var securityApiService : SecurityApiService
+
+    private lateinit var recommendationApiService: RecommendationApi
+
+    private lateinit var notificationApiService: NotificationApiService
 
     @Synchronized
     fun init(context: Context) {
@@ -62,19 +74,20 @@ object RetrofitClient {
             .build()
 
         userServiceImpl = mainRetrofit.create(UserService::class.java)
-        Log.d(TAG, "RetrofitClient inicijalizovan sa UserService-om")
-
         chatApiService = mainRetrofit.create(ChatApiService::class.java)
         meetingsApiImpl = mainRetrofit.create(MeetingsApi::class.java)
         lookupApiImpl = mainRetrofit.create(LookupApi::class.java)
 
 
+        recommendationApiService = mainRetrofit.create(RecommendationApi::class.java)
+        securityApiService = mainRetrofit.create(SecurityApiService::class.java)
+        locationServiceImpl = mainRetrofit.create(LocationService::class.java)
+        notificationApiService = mainRetrofit.create(NotificationApiService::class.java)
+
+        Log.d(TAG, "RetrofitClient inicijalizovan sa svim servisima")
     }
 
-    /**
-     * Koristi ovo za sve standardne API pozive (npr. getUserById).
-     * Automatski dodaje Authorization zaglavlje.
-     */
+//    dodaje authorized
     val service: UserService
         get() = if (::userServiceImpl.isInitialized) userServiceImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
@@ -83,8 +96,23 @@ object RetrofitClient {
         get() = if (::chatApiService.isInitialized) chatApiService
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
+    val securityService: SecurityApiService
+        get() = if (::securityApiService.isInitialized) securityApiService
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    val notificationService: NotificationApiService
+        get() = if (::notificationApiService.isInitialized) notificationApiService
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
     /**
-     * Koristi ovo ISKLJUČIVO za Login i Registraciju.
+      Location Service za slanje lokacije
+     */
+    val locationService: LocationService
+        get() = if (::locationServiceImpl.isInitialized) locationServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    /**
+     * bez autorized
      */
     val serviceWithoutAuth: UserService
         get() = if (::authUserServiceImpl.isInitialized) authUserServiceImpl
@@ -101,4 +129,8 @@ object RetrofitClient {
         get() = if (::meetingsApiImpl.isInitialized) meetingsApiImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
+
+    val recommendationService: RecommendationApi
+        get() = if (::recommendationApiService.isInitialized) recommendationApiService
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 }

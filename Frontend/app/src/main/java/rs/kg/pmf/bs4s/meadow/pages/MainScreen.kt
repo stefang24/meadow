@@ -1,3 +1,4 @@
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -19,13 +20,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.SearchScreen
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
 import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
 import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
@@ -46,12 +54,22 @@ import rs.kg.pmf.bs4s.meadow.Views.EditMeetingViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.EditMeetingScreen
 import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
+
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
+import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
+import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminReportsScreen
+import rs.kg.pmf.bs4s.meadow.pages.admin.AdminUnbanRequestsScreen
 
 const val TAG = "NavigationDebug"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(searchViewModelFactory: SearchViewModelFactory, meetingsViewModelFactory: MeetingsViewModelFactory) {
+fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewModelFactory: MeetingsViewModelFactory,homeViewModelFactory: HomeViewModelFactory, logOutNav : NavController ) {
     val navController = rememberNavController()
     val context = LocalContext.current
 
@@ -81,6 +99,16 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, meetingsViewModel
     }
 
     DisposableEffect(Unit) {
+
+        val isBanned = prefsManager.getBan()
+        if (isBanned == "yes") {
+            chatManager.disconnect()
+            prefsManager.clearAll()
+            logOutNav.navigate(Routes.Login) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+
         onDispose {
             chatManager.disconnect()
         }
@@ -94,6 +122,8 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, meetingsViewModel
         Log.d(TAG, "Trenutna ruta: $currentRoute")
     }
 
+
+
     Scaffold(
         bottomBar = {
             BottomBar(navController = navController)
@@ -104,7 +134,13 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, meetingsViewModel
             startDestination = Routes.Home,
             modifier = Modifier.padding(paddingValues)
         ) {
-            composable(Routes.Home) { HomeScreen() }
+            //composable(Routes.Home) { HomeScreen() }
+            composable(Routes.Home) {
+                HomeScreen(
+                    navController = navController,
+                    factory = homeViewModelFactory  // PASS THE FACTORY
+                )
+            }
             composable(Routes.Search) {
                 SearchScreen(
                     navController = navController,
@@ -128,12 +164,19 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, meetingsViewModel
             composable(Routes.Interests) {
                 InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
             }
-            composable(Routes.Profil) {
-                ProfileScreen(navController, onInterestsClick = {
-                    navController.navigate(Routes.Interests)
-                }, onChatClick = {
-                    navController.navigate(Routes.ChatList)
-                })
+            composable(
+                route = Routes.Profil + "/{userId}",
+                arguments = listOf(navArgument("userId") { type = NavType.LongType })
+            ) { backStackEntry ->
+                val userId = backStackEntry.arguments?.getLong("userId") ?: prefsManager.getUserId()
+                ProfileScreen(navController,
+                    userId
+                    , onInterestsClick = {
+                        navController.navigate(Routes.Interests)
+                    }, onChatClick = {
+                        navController.navigate(Routes.ChatList)
+                    },
+                    logOutNav = logOutNav)
             }
             composable(Routes.ChatList) {
                 ChatListScreen(
@@ -202,6 +245,26 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, meetingsViewModel
                         navController.popBackStack()
                     }
                 )
+            }
+
+            composable(Routes.BlockedUsers) {
+                BlockedUsersScreen(navController)
+            }
+
+            composable(Routes.AdminDashboard) {
+                AdminDashboardScreen(navController)
+            }
+
+            composable(Routes.AdminReports) {
+                AdminReportsScreen(navController)
+            }
+
+            composable(Routes.AdminUnbanRequests) {
+                AdminUnbanRequestsScreen(navController)
+            }
+
+            composable(Routes.AdminBannedUsers) {
+                AdminBannedUsersScreen(navController)
             }
 
             composable(

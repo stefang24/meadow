@@ -39,9 +39,20 @@ fun Login(
 
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
-            navController.navigate(Routes.Home) {
-                popUpTo(Routes.Login) { inclusive = true }  // da se ne vrati na login back dugmetom
+            if(uiState.isBanned)
+            {
+                navController.navigate(Routes.BannedScreen) {
+                    popUpTo(Routes.Login) { inclusive = true }  // da se ne vrati na login back dugmetom
+                }
             }
+            else {
+
+                navController.navigate(Routes.Home) {
+                    popUpTo(Routes.Login) { inclusive = true }  // da se ne vrati na login back dugmetom
+                }
+
+            }
+
         }
     }
 

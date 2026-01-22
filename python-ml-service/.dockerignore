@@ -1,47 +1,44 @@
-# Ignore virtual environment
+# --- CRITICAL AI MODEL CACHE ---
+model_cache/
+.cache/
+data/
+
+# --- PYTHON & VENV ---
 venv/
+.venv/
 env/
 ENV/
-.venv/
-
-# Ignore Python cache
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
 
-# Ignore distribution / packaging
+# --- BUILD & DIST ---
 dist/
 build/
 *.egg-info/
 *.egg
 
-# Ignore IDE files
+# --- IDE & SYSTEM ---
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
-
-# Ignore git
 .git/
 .gitignore
 .gitattributes
-
-# Ignore environment files
+*.swp
+*.swo
+*~
 .env
 .env.local
 
-# Ignore logs
+# --- LOGS & TESTS ---
 *.log
-
-# Ignore test files
 tests/
 pytest_cache/
 .coverage
 htmlcov/
 
-# Ignore documentation
+# --- DOCS ---
 README.md
 *.md

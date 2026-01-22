@@ -53,8 +53,13 @@ import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import kotlin.math.log
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Report
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.components.BlockUserDialog
+import rs.kg.pmf.bs4s.meadow.components.ReportUserDialog
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 
@@ -63,7 +68,7 @@ import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, onChatClick: () -> Unit, viewModel: ApiViewModel = viewModel(factory = ApiViewModelFactory),) {
+fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -> Unit, onChatClick: () -> Unit, viewModel: ApiViewModel = viewModel(factory = ApiViewModelFactory), logOutNav: NavController? = null) {
 
 
     val context = LocalContext.current
@@ -71,10 +76,11 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
     val prefsManager = remember { SharedPreferencesManager(context) }
 
     LaunchedEffect(key1 = Unit) {
-        viewModel.fetchUserProfile(prefsManager.getUserId())
+        viewModel.fetchUserProfile(id)
     }
 
-
+    var showReportDialog by remember { mutableStateOf(false) }
+    var showBlockDialog by remember { mutableStateOf(false) }
 
     val userProfile by viewModel.userProfile.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -148,17 +154,50 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Moj Profil") },
+            TopAppBar(title = {
+                if(id == prefsManager.getUserId())
+                {
+                    Text("Moj Profil")
+                }
+
+                else
+                    Text("Profil")            },
                 actions = {
-                    IconButton(
-                        onClick = onChatClick
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Chat,
-                            contentDescription = "Chat",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                    if(id == prefsManager.getUserId())
+                    {
+                        IconButton(
+                            onClick ={ navController.navigate(Routes.BlockedUsers)}
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Block,
+                                contentDescription = "Block",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if(prefsManager.getUserRole() == "Admin")
+                        {
+                            IconButton(
+                                onClick = { navController.navigate(Routes.AdminDashboard)}
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AdminPanelSettings,
+                                    contentDescription = "Admin",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onChatClick
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Chat,
+                                contentDescription = "Chat",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
+
                 }
             )
         }
@@ -205,26 +244,77 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
                     ) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Column (horizontalAlignment = Alignment.CenterHorizontally){
-                            ProfileImageSection(
-                                profileImageUrl = profileImageUrl,
-                                selectedImageUri = selectedImageUri,
-                                onImageClick = {
-                                    imagePickerLauncher.launch("image/*")
+
+                            if(id == prefsManager.getUserId())
+                            {
+                                ProfileImageSection(
+                                    profileImageUrl = profileImageUrl,
+                                    selectedImageUri = selectedImageUri,
+                                    onImageClick = {
+                                        imagePickerLauncher.launch("image/*")
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(24.dp))
+                                if(selectedImageUri != null)
+                                {
+                                    Button(
+                                        onClick = { viewModel.updateProfileImage(context, selectedImageUri)
+                                                  selectedImageUri = null},
+                                        modifier = Modifier
+                                            .height(40.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Yellow,
+                                            contentColor = Black
+                                        ), border = BorderStroke(2.dp, Black)
+                                    ) {
+                                        Text("Azuriraj sliku")
+                                    }
                                 }
-                            )
-                            Spacer(modifier = Modifier.height(24.dp))
-                            Button(
-                                onClick = { viewModel.updateProfileImage(context, selectedImageUri) },
-                                modifier = Modifier
-                                    .height(40.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Yellow,
-                                    contentColor = Black
-                                ), border = BorderStroke(2.dp, Black)
-                            ) {
-                                Text("Azuriraj sliku")
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            else {
+                                ProfileImageSection(
+                                    profileImageUrl = profileImageUrl,
+                                    selectedImageUri = selectedImageUri,
+                                    onImageClick = {
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                FlowRow(modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    IconButton(onClick = { showReportDialog = true }) {
+                                        Icon(Icons.Default.Report, "Report")
+                                    }
+
+                                    IconButton(onClick = { showBlockDialog = true }) {
+                                        Icon(Icons.Default.Block, "Block")
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+                                if (showReportDialog) {
+                                    ReportUserDialog(
+                                        userId = userProfile!!.id,
+                                        userName = userProfile!!.firstName + " " + userProfile!!.lastName,
+                                        onDismiss = { showReportDialog = false },
+                                        onReportSuccess = {
+                                            // Show success message
+                                        }
+                                    )
+                                }
+
+                                if (showBlockDialog) {
+                                    BlockUserDialog(
+                                        userId = userProfile!!.id,
+                                        userName = userProfile!!.firstName + " " + userProfile!!.lastName,
+                                        onDismiss = { showBlockDialog = false },
+                                        onBlockSuccess = {
+                                            // Navigate back or refresh
+                                        }
+                                    )
+                                }
+                            }
+
 
                             Text(
                                 text = userProfile!!.firstName + " " +userProfile!!.lastName,
@@ -237,13 +327,17 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
                                 modifier = Modifier.padding(bottom = 12.dp)
                             )
 
-                            Button(onClick = onInterestsClick,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PurplePrimary,
-                                    contentColor = OffWhite
-                                ), border = BorderStroke(2.dp, Black)) {
-                                Text("Moji interesi")
+                            if(id == prefsManager.getUserId())
+                            {
+                                Button(onClick = onInterestsClick,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PurplePrimary,
+                                        contentColor = OffWhite
+                                    ), border = BorderStroke(2.dp, Black)) {
+                                    Text("Moji interesi")
+                                }
                             }
+
 
                             Spacer(modifier = Modifier.height(24.dp))
 
@@ -256,41 +350,48 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
                                 color = Yellow
                             )
                         }
-                        Button(
-                            onClick = { isEditing = !isEditing },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp)
-                                .height(50.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PurplePrimary,
-                                contentColor = OffWhite
-                            ), border = BorderStroke(2.dp, Black)
-                        ) {
-                            Text("Izmeni profil")
-                        }
-                        Button(
-                            onClick = { isPassword = !isPassword },
-                            modifier = Modifier
-                                .height(40.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PurplePrimary,
-                                contentColor = OffWhite
-                            ), border = BorderStroke(2.dp, Black)
-                        ) {
-                            Text("Izmeni šifru")
-                        }
+                        if(id == prefsManager.getUserId())
+                        {
+                            Button(
+                                onClick = { isEditing = !isEditing },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp)
+                                    .height(50.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PurplePrimary,
+                                    contentColor = OffWhite
+                                ), border = BorderStroke(2.dp, Black)
+                            ) {
+                                Text("Izmeni profil")
+                            }
+                            Button(
+                                onClick = { isPassword = !isPassword },
+                                modifier = Modifier
+                                    .height(40.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PurplePrimary,
+                                    contentColor = OffWhite
+                                ), border = BorderStroke(2.dp, Black)
+                            ) {
+                                Text("Izmeni šifru")
+                            }
 
-                        Button(
-                            onClick = { prefsManager.clearAll() },
-                            modifier = Modifier
-                                .height(40.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Yellow,
-                                contentColor = Black
-                            ), border = BorderStroke(2.dp, Black)
-                        ) {
-                            Text("Logout")
+                            Button(
+                                onClick = { prefsManager.clearAll()
+                                          logOutNav!!.navigate(Routes.Login){
+                                              popUpTo(0) { inclusive = true }
+                                              launchSingleTop = true
+                                          }},
+                                modifier = Modifier
+                                    .height(40.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Yellow,
+                                    contentColor = Black
+                                ), border = BorderStroke(2.dp, Black)
+                            ) {
+                                Text("Logout")
+                            }
                         }
                     }
                 }
@@ -515,7 +616,7 @@ fun ProfileScreen(navController: NavController, onInterestsClick: () -> Unit, on
                         }
 
                         val dto = ChangePasswordDto(
-                            userId = 1,
+                            userId = id,
                             currentPassword = currentPassword,
                             newPassword = newPassword
                         )
