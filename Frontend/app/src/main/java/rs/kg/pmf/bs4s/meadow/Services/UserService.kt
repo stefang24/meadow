@@ -49,7 +49,7 @@ interface UserService {
     @POST("api/user/login")
     suspend fun login(
         @Body request: LoginRequestDto
-    ): Response<LoginResponseDto>
+    ): Response<LoginResponse>
 
     @GET("api/user/test")
     suspend fun testJwt(): retrofit2.Response<Unit>

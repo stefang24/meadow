@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.models.LoginRequestDto
-import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
