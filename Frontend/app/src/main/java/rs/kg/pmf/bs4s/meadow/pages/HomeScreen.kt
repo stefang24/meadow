@@ -1,5 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,11 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -33,6 +38,7 @@ import rs.kg.pmf.bs4s.meadow.models.RecommendedUserDto
 import rs.kg.pmf.bs4s.meadow.models.RecommendedUserInterestDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.config.Routes
 
 @Composable
 fun HomeScreen(
@@ -41,6 +47,24 @@ fun HomeScreen(
 ) {
     val viewModel: HomeViewModel = viewModel(factory = factory)
     val uiState by viewModel.uiState.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // ✅ This will trigger every time the screen becomes visible (including navigation back)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                Log.d("HomeScreen", "🔄 Screen RESUMED - refreshing recommendations")
+                viewModel.loadRecommendations()
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            Log.d("HomeScreen", "👋 Removing lifecycle observer")
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -283,7 +307,8 @@ private fun RecommendationsList(
                 RecommendationCard(
                     user = user,
                     onViewProfile = {
-                        // TODO: Navigate to user detail screen
+                        // ✅ Navigate to user profile
+                        navController.navigate("${Routes.Profil}/${user.id}")
                     },
                     onSendInvite = {
                         // TODO: Open chat or send invite
@@ -292,21 +317,41 @@ private fun RecommendationsList(
             }
         }
 
-        // Refresh FAB with icon
+        // FAB buttons (Map and Refresh)
         if (!isRefreshing) {
-            FloatingActionButton(
-                onClick = onRefresh,
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(16.dp),
-                containerColor = PurplePrimary,
-                contentColor = Color.White
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "Refresh",
-                    modifier = Modifier.size(24.dp)
-                )
+                // Map button
+                FloatingActionButton(
+                    onClick = {
+                        navController.navigate(Routes.Map)
+                    },
+                    containerColor = YellowAccent,
+                    contentColor = Black
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Place,
+                        contentDescription = "Map",
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                // Refresh button
+                FloatingActionButton(
+                    onClick = onRefresh,
+                    containerColor = PurplePrimary,
+                    contentColor = Color.White
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh",
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
 
@@ -363,7 +408,7 @@ private fun RecommendationCard(
                         )
                 ) {
                     AsyncImage(
-                        model = user.picture,
+                        model = BASE_IMAGE_URL + user.picture,
                         contentDescription = "Profile picture",
                         modifier = Modifier
                             .fillMaxSize()
@@ -463,7 +508,7 @@ private fun RecommendationCard(
                 InterestTagsFlowRow(interests = user.interests)
             }
 
-            // Action buttons - Fixed to remove white gap
+            // Action buttons
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

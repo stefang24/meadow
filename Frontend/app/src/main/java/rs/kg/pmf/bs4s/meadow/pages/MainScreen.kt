@@ -46,6 +46,7 @@ import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
 import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.pages.MapScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminReportsScreen
@@ -154,6 +155,10 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory, homeViewModelFact
                     navController = navController,
                     chatManager = chatManager
                 )
+            }
+
+            composable(Routes.Map) {
+                MapScreen(navController)
             }
 
             composable(Routes.BlockedUsers) {

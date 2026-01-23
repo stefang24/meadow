@@ -25,5 +25,6 @@
         public static string AuthUsername => Config["MLService:AuthUsername"] ?? throw new InvalidOperationException("MLService:AuthUsername not found in configuration.");
         public static string AuthPassword => Config["MLService:AuthPassword"] ?? throw new InvalidOperationException("MLService:AuthPassword not found in configuration.");
         public static string ContentType => Config["MLService:ContentType"] ?? throw new InvalidOperationException("MLService:ContentType not found in configuration.");
+        public static string AppBaseUrl => Config["AppSettings:BaseUrl"] ?? "http://localhost:5000";
     }
 }

@@ -13,6 +13,8 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 //builder.WebHost.UseUrls("http://0.0.0.0:10035");
+//builder.WebHost.UseUrls("http://0.0.0.0:10026");
+builder.WebHost.UseUrls("http://0.0.0.0:80");
 
 // Add services to the container.
 builder.Services.AddControllers();
@@ -168,7 +170,7 @@ using (var scope = app.Services.CreateScope())
     catch (Exception ex)
     {
         var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "Došlo je do greške prilikom migracije baze podataka.");
+        logger.LogError(ex, "Doï¿½lo je do greï¿½ke prilikom migracije baze podataka.");
 
         throw;
     }
