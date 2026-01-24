@@ -141,27 +141,4 @@ public class LookupController : ControllerBase
             return StatusCode(500, "Došlo je do greške prilikom dohvatanja polova.");
         }
     }
-        
-
-    [HttpGet("activity-types")]
-    public async Task<IActionResult> GetActivityTypes()
-    {
-        try
-        {
-            var data = await _context.ActivityTypes
-                .Select(a => new LookupDto
-                {
-                    Id = a.Id,
-                    Name = a.Name
-                })
-                .ToListAsync();
-
-            return Ok(data);
-        }
-        catch (Exception ex)
-        {
-            return StatusCode(500, "Greška pri dohvatanju tipova aktivnosti.");
-        }
-    }
-
 }

@@ -2,7 +2,6 @@ package rs.kg.pmf.bs4s.meadow.models
 
 data class CreateMeetingRequest(
     val title: String,
-    val activityTypeId: Long?,
     val meetingType: Int,
     val preferredGender: Int?,
     val participantsCount: Int,

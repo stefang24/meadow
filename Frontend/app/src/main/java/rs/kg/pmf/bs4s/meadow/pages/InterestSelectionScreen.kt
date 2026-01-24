@@ -13,9 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import rs.kg.pmf.bs4s.meadow.Services.ApiServiceSingleton
 import rs.kg.pmf.bs4s.meadow.Views.InterestsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.InterestsViewModelFactory
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.ui.theme.Black
 import rs.kg.pmf.bs4s.meadow.ui.theme.Yellow
@@ -27,7 +27,7 @@ fun InterestSelectionScreen(
     onBack: () -> Unit
 ) {
     val factory = remember {
-        InterestsViewModelFactory(ApiServiceSingleton.apiService)
+        InterestsViewModelFactory(RetrofitClient.apiService)
     }
     val viewModel: InterestsViewModel = viewModel(factory = factory)
 

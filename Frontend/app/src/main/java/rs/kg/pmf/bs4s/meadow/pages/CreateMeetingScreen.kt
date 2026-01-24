@@ -252,7 +252,6 @@ fun CreateMeetingScreen(
                         viewModel.createMeeting(
                             CreateMeetingRequest(
                                 title = title,
-                                activityTypeId = selectedActivityId,
                                 meetingType = meetingType,
                                 preferredGender = preferredGender,
                                 participantsCount = if (meetingType == 0) 2 else participants,

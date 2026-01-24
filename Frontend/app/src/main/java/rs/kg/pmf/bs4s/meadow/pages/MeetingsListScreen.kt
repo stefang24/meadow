@@ -3,8 +3,15 @@ package rs.kg.pmf.bs4s.meadow.pages
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 data class MeetingUiModel(
     val id: Long,
@@ -20,6 +27,28 @@ fun MeetingsListScreen(
     onCreateMeetingClick: () -> Unit,
     onMeetingClick: (Long) -> Unit
 ) {
+
+    var meetingsApi : MeetingsApi = RetrofitClient.meetingsApi
+    var meetings2 by remember { mutableStateOf<List<MeetingUiModel>>(emptyList()) }
+
+    LaunchedEffect(key1 = Unit) {
+        try {
+            val response = meetingsApi.getMeetings()
+            if (response.isSuccessful && response.body() != null) {
+                meetings2 = response.body()!!.map { meeting ->
+                    MeetingUiModel(
+                        id = meeting.id,
+                        title = meeting.title,
+                        activity = meeting.activityTypeId.toString(),
+                        time = "${meeting.startTime} – ${meeting.endTime}",
+                        tags = emptyList()
+                    )
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -42,10 +71,10 @@ fun MeetingsListScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        if (meetings.isEmpty()) {
+        if (meetings2.isEmpty()) {
             Text("Nema dostupnih sastanaka")
         } else {
-            meetings.forEach { meeting ->
+            meetings2.forEach { meeting ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()

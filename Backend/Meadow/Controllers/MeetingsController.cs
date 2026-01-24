@@ -40,7 +40,6 @@ public class MeetingsController : ControllerBase
         var meeting = new Meeting
         {
             Title = request.Title,
-            ActivityTypeId = request.ActivityTypeId,
             MeetingType = request.MeetingType,
             PreferredGender = request.PreferredGender ?? 0,
             ParticipantsCount = request.ParticipantsCount,
@@ -62,7 +61,6 @@ public class MeetingsController : ControllerBase
             });
         }
 
-        // Kreator se automatski dodaje kao učesnik
         meeting.Participants.Add(new MeetingParticipant
         {
             UserId = creatorUserId,
@@ -99,7 +97,6 @@ public class MeetingsController : ControllerBase
         }
 
         meeting.Title = request.Title;
-        meeting.ActivityTypeId = request.ActivityTypeId;
         meeting.MeetingType = request.MeetingType;
         meeting.PreferredGender = request.PreferredGender ?? 0;
         meeting.ParticipantsCount = request.ParticipantsCount;
@@ -222,7 +219,6 @@ public class MeetingsController : ControllerBase
         {
             Id = meeting.Id,
             Title = meeting.Title,
-            ActivityTypeId = meeting.ActivityTypeId,
             MeetingType = meeting.MeetingType,
             PreferredGender = meeting.PreferredGender,
             ParticipantsCount = meeting.ParticipantsCount,
@@ -263,7 +259,6 @@ public class MeetingsController : ControllerBase
             {
                 Id = meeting.Id,
                 Title = meeting.Title,
-                ActivityTypeId = meeting.ActivityTypeId,
                 MeetingType = meeting.MeetingType,
                 PreferredGender = meeting.PreferredGender,
                 ParticipantsCount = meeting.ParticipantsCount,

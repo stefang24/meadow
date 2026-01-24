@@ -26,8 +26,6 @@ public partial class MeadowDbContext : DbContext
     public DbSet<MeetingInterest> MeetingInterests { get; set; }
     public DbSet<MeetingParticipant> MeetingParticipant { get; set; }
 
-    public DbSet<ActivityType> ActivityTypes { get; set; } = default!;
-
     public DbSet<UserDevice> UserDevices { get; set; }
     public virtual DbSet<AllowedEmailDomain> AllowedEmailDomains { get; set; }// ovde sam stavio virtual zbog lazy loadinga :)
 
@@ -45,6 +43,19 @@ public partial class MeadowDbContext : DbContext
 
         modelBuilder.Entity<UserInterest>()
             .HasKey(ui => new { ui.UserId, ui.InterestId });
+
+        modelBuilder.Entity<AllowedEmailDomain>().HasData(
+                new AllowedEmailDomain
+                {
+                    Id = 1,
+                    Domain = "ac.rs"
+                },
+                new AllowedEmailDomain
+                {
+                    Id = 2,
+                    Domain = "edu.rs"
+                }
+        );
 
         modelBuilder.Entity<UserInterest>()
             .HasOne(ui => ui.User)
@@ -84,6 +95,20 @@ public partial class MeadowDbContext : DbContext
                 .HasForeignKey(mp => mp.UserId);
         });
 
+        modelBuilder.Entity<Meeting>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+
+            entity.HasOne(m => m.Creator)
+                .WithMany()
+                .HasForeignKey(m => m.CreatorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(m => m.FacultyStudyProgram)
+                .WithMany()
+                .HasForeignKey(m => m.FacultyStudyProgramId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
 
         modelBuilder.Entity<User>()
             .HasOne(u => u.FacultyStudyProgram)

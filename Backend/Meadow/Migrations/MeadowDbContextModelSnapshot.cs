@@ -22,23 +22,6 @@ namespace Meadow.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("ActivityType", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("ActivityTypes");
-                });
-
             modelBuilder.Entity("Meadow.Models.Entities.AllowedEmailDomain", b =>
                 {
                     b.Property<int>("Id")
@@ -54,6 +37,18 @@ namespace Meadow.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("AllowedEmailDomains");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Domain = "ac.rs"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Domain = "edu.rs"
+                        });
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Chat", b =>
@@ -213,9 +208,6 @@ namespace Meadow.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<long>("CreatorId")
-                        .HasColumnType("bigint");
-
                     b.Property<long>("CreatorUserId")
                         .HasColumnType("bigint");
 
@@ -255,9 +247,7 @@ namespace Meadow.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ActivityTypeId");
-
-                    b.HasIndex("CreatorId");
+                    b.HasIndex("CreatorUserId");
 
                     b.HasIndex("FacultyStudyProgramId");
 
@@ -875,23 +865,16 @@ namespace Meadow.Migrations
 
             modelBuilder.Entity("Meadow.Models.Entities.Meeting", b =>
                 {
-                    b.HasOne("ActivityType", "ActivityType")
-                        .WithMany()
-                        .HasForeignKey("ActivityTypeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("Meadow.Models.Entities.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatorId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("CreatorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("Meadow.Models.Entities.FacultyStudyProgram", "FacultyStudyProgram")
                         .WithMany()
-                        .HasForeignKey("FacultyStudyProgramId");
-
-                    b.Navigation("ActivityType");
+                        .HasForeignKey("FacultyStudyProgramId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Creator");
 

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Meadow.Migrations
 {
     [DbContext(typeof(MeadowDbContext))]
-    [Migration("20260119215139_AddUserDevices")]
-    partial class AddUserDevices
+    [Migration("20260124140833_initialFix")]
+    partial class initialFix
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,6 +24,23 @@ namespace Meadow.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("ActivityType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ActivityTypes");
+                });
 
             modelBuilder.Entity("Meadow.Models.Entities.AllowedEmailDomain", b =>
                 {
@@ -40,6 +57,18 @@ namespace Meadow.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("AllowedEmailDomains");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Domain = "ac.rs"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Domain = "edu.rs"
+                        });
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Chat", b =>
@@ -183,6 +212,115 @@ namespace Meadow.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Interests");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.Meeting", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ActivityTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("CreatorId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CreatorUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<TimeSpan>("EndTime")
+                        .HasColumnType("interval");
+
+                    b.Property<long?>("FacultyStudyProgramId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsOnline")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Location")
+                        .HasColumnType("text");
+
+                    b.Property<int>("MeetingType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OnlineMeetingLink")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ParticipantsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PreferredGender")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeSpan>("StartTime")
+                        .HasColumnType("interval");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityTypeId");
+
+                    b.HasIndex("CreatorId");
+
+                    b.HasIndex("FacultyStudyProgramId");
+
+                    b.ToTable("Meetings");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.MeetingInterest", b =>
+                {
+                    b.Property<long>("MeetingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InterestId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("MeetingId", "InterestId");
+
+                    b.HasIndex("InterestId");
+
+                    b.ToTable("MeetingInterests");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.MeetingParticipant", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("MeetingId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MeetingId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MeetingParticipant");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Message", b =>
@@ -413,6 +551,12 @@ namespace Meadow.Migrations
                     b.Property<string>("Password")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("PasswordResetToken")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("PasswordResetTokenExpires")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Picture")
                         .HasColumnType("text");
@@ -744,6 +888,69 @@ namespace Meadow.Migrations
                     b.Navigation("StudyProgram");
                 });
 
+            modelBuilder.Entity("Meadow.Models.Entities.Meeting", b =>
+                {
+                    b.HasOne("ActivityType", "ActivityType")
+                        .WithMany()
+                        .HasForeignKey("ActivityTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.User", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.FacultyStudyProgram", "FacultyStudyProgram")
+                        .WithMany()
+                        .HasForeignKey("FacultyStudyProgramId");
+
+                    b.Navigation("ActivityType");
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("FacultyStudyProgram");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.MeetingInterest", b =>
+                {
+                    b.HasOne("Meadow.Models.Entities.Interest", "Interest")
+                        .WithMany()
+                        .HasForeignKey("InterestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.Meeting", "Meeting")
+                        .WithMany("MeetingInterests")
+                        .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Interest");
+
+                    b.Navigation("Meeting");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.MeetingParticipant", b =>
+                {
+                    b.HasOne("Meadow.Models.Entities.Meeting", "Meeting")
+                        .WithMany("Participants")
+                        .HasForeignKey("MeetingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Meadow.Models.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Meeting");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Meadow.Models.Entities.Message", b =>
                 {
                     b.HasOne("Meadow.Models.Entities.Chat", "Chat")
@@ -955,6 +1162,13 @@ namespace Meadow.Migrations
             modelBuilder.Entity("Meadow.Models.Entities.Interest", b =>
                 {
                     b.Navigation("UserInterests");
+                });
+
+            modelBuilder.Entity("Meadow.Models.Entities.Meeting", b =>
+                {
+                    b.Navigation("MeetingInterests");
+
+                    b.Navigation("Participants");
                 });
 
             modelBuilder.Entity("Meadow.Models.Entities.Message", b =>

@@ -94,16 +94,18 @@ class MainActivity : ComponentActivity() {
     private var verificationTokenState = mutableStateOf<String?>(null)
     private var resetPasswordTokenState = mutableStateOf<String?>(null)
 
-    val meetingsApi: MeetingsApi = retrofit.create(MeetingsApi::class.java)
-    val meetingsRepository = MeetingsRepository(meetingsApi)
-    val meetingsViewModelFactory = MeetingsViewModelFactory(meetingsRepository)
+
+    var meetingsRepository : MeetingsRepository? = null;
+    var meetingsViewModelFactory: Any = 1;
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RetrofitClient.init(this)
         val prefsManager = SharedPreferencesManager(this)
         initializeFCM()
-        
+        val meetingsApi: MeetingsApi = RetrofitClient.meetingsApi
+        meetingsRepository = MeetingsRepository(meetingsApi)
+        meetingsViewModelFactory = MeetingsViewModelFactory(meetingsRepository!!)
         val registrationFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(RegistrationViewModel::class.java)) {
@@ -212,7 +214,7 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.Home) {
                         MainScreen(
                             searchViewModelFactory = searchViewModelFactory,
-                            meetingsViewModelFactory = meetingsViewModelFactory,
+                            meetingsViewModelFactory = meetingsViewModelFactory as MeetingsViewModelFactory,
                             homeViewModelFactory = homeViewModelFactory,
                             navController
                         )

@@ -7,17 +7,20 @@ import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.Services.LookupApi
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.models.CreateMeetingRequest
+import rs.kg.pmf.bs4s.meadow.models.Interest
 import rs.kg.pmf.bs4s.meadow.models.LookupDto
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 class CreateMeetingViewModel(
     private val meetingsApi: MeetingsApi,
     private val lookupApi: LookupApi
 ) : ViewModel() {
 
+    private val apiService = RetrofitClient.apiService
     var activityTypes by mutableStateOf<List<LookupDto>>(emptyList())
         private set
 
-    var interests by mutableStateOf<List<LookupDto>>(emptyList())
+    var interests by mutableStateOf<List<Interest>>(emptyList())
         private set
 
     var isLoading by mutableStateOf(false)
@@ -36,8 +39,7 @@ class CreateMeetingViewModel(
     private fun loadLookups() {
         viewModelScope.launch {
             try {
-                activityTypes = lookupApi.getActivityTypes()
-                interests = lookupApi.getInterestsSimple()
+                interests = apiService.getAllInterests()
             } catch (e: Exception) {
                 error = "Greška pri učitavanju podataka"
             }
