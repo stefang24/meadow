@@ -7,6 +7,7 @@ from app.models.schemas import (
 from app.services.embedding_generator import embedding_generator
 from app.database import db
 from typing import List
+import numpy as np
 
 router = APIRouter()
 
@@ -60,6 +61,38 @@ async def fetch_user_profile(user_id: int) -> UserProfile:
     user_data["interests"] = interests
     
     return UserProfile(**user_data)
+
+def _is_zero_vector(embedding) -> bool:
+    """Check if embedding is a zero vector or None"""
+    if embedding is None:
+        return True
+    
+    try:
+        # Handle different data types from PostgreSQL
+        if isinstance(embedding, str):
+            # Parse string representation: '[0.1, 0.2, ...]'
+            embedding = embedding.strip('[]').split(',')
+            embedding_array = np.array([float(x) for x in embedding], dtype=np.float32)
+        elif isinstance(embedding, list):
+            embedding_array = np.array(embedding, dtype=np.float32)
+        elif isinstance(embedding, bytes):
+            embedding_array = np.frombuffer(embedding, dtype=np.float32)
+        else:
+            print(f"[EmbeddingStatus] Unknown embedding type: {type(embedding)}")
+            return True
+        
+        # Check if all values are zero (with small tolerance for floating point)
+        is_zero = np.allclose(embedding_array, 0, atol=1e-8)
+        
+        if is_zero:
+            print(f"[EmbeddingStatus] Detected zero vector")
+        
+        return is_zero
+    except Exception as e:
+        print(f"[EmbeddingStatus] Error checking zero vector: {e}")
+        import traceback
+        print(f"[EmbeddingStatus] Traceback: {traceback.format_exc()}")
+        return True
 
 @router.post("/generate/{user_id}", response_model=GenerateEmbeddingResponse)
 async def generate_single_user_embedding(user_id: int):
@@ -159,6 +192,7 @@ async def get_embedding_status(user_id: int):
     query = """
     SELECT 
         user_id,
+        interest_embedding,
         embedding_version,
         created_at,
         updated_at
@@ -173,6 +207,20 @@ async def get_embedding_status(user_id: int):
             "user_id": user_id,
             "has_embeddings": False,
             "message": "No embeddings found for this user"
+        }
+    
+    # ✅ FIX: Check if embedding is all zeros
+    interest_embedding = row["interest_embedding"]
+    
+    if _is_zero_vector(interest_embedding):
+        print(f"[EmbeddingStatus] User {user_id} has zero vector - no interests")
+        return {
+            "user_id": user_id,
+            "has_embeddings": False,
+            "embedding_version": row["embedding_version"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "message": "User has no interests selected"
         }
     
     return {

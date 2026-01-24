@@ -29,10 +29,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.models.InterestLookupDto
 import rs.kg.pmf.bs4s.meadow.models.UserSearchResponseDto
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModel
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 
 @Composable
@@ -136,7 +138,7 @@ fun SearchScreen(
         ) {
             items(uiState.searchResults, key = { it.id }) { user ->
                 UserResultCard(user = user, onClick = {
-                    // TODO: Navigate to user profile
+                    navController.navigate("${Routes.Profil}/${user.id}")
                 })
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -216,7 +218,7 @@ fun UserResultCard(user: UserSearchResponseDto, onClick: () -> Unit) {
                         )
                 ) {
                     AsyncImage(
-                        model = user.picture,
+                        model = BASE_IMAGE_URL + user.picture,
                         contentDescription = "Profile picture",
                         modifier = Modifier
                             .fillMaxSize()

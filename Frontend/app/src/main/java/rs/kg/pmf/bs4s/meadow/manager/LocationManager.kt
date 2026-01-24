@@ -1,4 +1,4 @@
-package rs.kg.pmf.bs4s.meadow.managers
+package rs.kg.pmf.bs4s.meadow.manager
 
 import android.Manifest
 import android.app.Activity

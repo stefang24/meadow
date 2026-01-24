@@ -15,7 +15,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.pages.Login
-import rs.kg.pmf.bs4s.meadow.managers.LocationManager // ✅ DODATO
+import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 data class LoginUiState(

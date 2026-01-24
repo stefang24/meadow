@@ -61,7 +61,7 @@ import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.*
 import rs.kg.pmf.bs4s.meadow.repository.MeetingsRepository
-import rs.kg.pmf.bs4s.meadow.managers.LocationManager
+import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

@@ -68,14 +68,37 @@ fun AcademicDetailsScreen(
     val selectedImageUri by viewModel.selectedImageUri
 
     val cities = listOf("Beograd", "Novi Sad", "Kragujevac", "Niš", "Subotica")
-    val studyLevels = listOf("OAS1–OAS6", "MAS1–MAS2", "DAS1–DAS3")
+
+    // OLD IMPLEMENTATION (INCORRECT - saved ranges instead of individual levels):
+    // val studyLevels = listOf("OAS1–OAS6", "MAS1–MAS2", "DAS1–DAS3")
+
+    // NEW IMPLEMENTATION (CORRECT - matches Python microservice format):
+    val studyLevels = listOf(
+        "OAS1", "OAS2", "OAS3", "OAS4", "OAS5", "OAS6",
+        "MAS1", "MAS2",
+        "DAS1", "DAS2", "DAS3"
+    )
+
     val genders = listOf("Muški", "Ženski", "Ne želim da navedem")
 
+    // OLD IMPLEMENTATION (used ranges to determine years):
+    // val studyYears = remember(viewModel.selectedLevel.value) {
+    //     when (viewModel.selectedLevel.value) {
+    //         "OAS1–OAS6" -> listOf("1", "2", "3", "4", "5", "6")
+    //         "MAS1–MAS2" -> listOf("1", "2")
+    //         "DAS1–DAS3" -> listOf("1", "2", "3")
+    //         else -> emptyList()
+    //     }
+    // }
+
+    // NEW IMPLEMENTATION (extracts year from level code):
     val studyYears = remember(viewModel.selectedLevel.value) {
-        when (viewModel.selectedLevel.value) {
-            "OAS1–OAS6" -> listOf("1", "2", "3", "4", "5", "6")
-            "MAS1–MAS2" -> listOf("1", "2")
-            "DAS1–DAS3" -> listOf("1", "2", "3")
+        val level = viewModel.selectedLevel.value
+        when {
+            level == null -> emptyList()
+            level.startsWith("OAS") -> listOf("1", "2", "3", "4", "5", "6")
+            level.startsWith("MAS") -> listOf("1", "2")
+            level.startsWith("DAS") -> listOf("1", "2", "3")
             else -> emptyList()
         }
     }
