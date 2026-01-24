@@ -20,8 +20,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.SearchScreen
 import android.provider.Settings
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -30,10 +28,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import com.google.firebase.messaging.FirebaseMessaging
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
 import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
 import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
@@ -57,7 +51,6 @@ import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
 import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
-import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.MapScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
@@ -71,7 +64,6 @@ const val TAG = "NavigationDebug"
 fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewModelFactory: MeetingsViewModelFactory,homeViewModelFactory: HomeViewModelFactory, logOutNav : NavController ) {
     val navController = rememberNavController()
     val context = LocalContext.current
-
     val prefsManager = remember { SharedPreferencesManager(context) }
     val meetingsApi = RetrofitClient.meetingsApi
     val meetingsViewModel: MeetingsViewModel = viewModel(factory = meetingsViewModelFactory)
@@ -98,7 +90,6 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
     }
 
     DisposableEffect(Unit) {
-
         val isBanned = prefsManager.getBan()
         if (isBanned == "yes") {
             chatManager.disconnect()
@@ -113,33 +104,24 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
         }
     }
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-
-    val currentRoute = currentDestination?.route
-    if (currentRoute != null) {
-        Log.d(TAG, "Trenutna ruta: $currentRoute")
-    }
-
-
-
     Scaffold(
         bottomBar = {
+            // ⭐ ALWAYS SHOW BOTTOM BAR
             BottomBar(navController = navController)
         }
     ) { paddingValues ->
         NavHost(
             navController = navController,
-            startDestination = Routes.Home,
+            startDestination = Routes.HomeTab,
             modifier = Modifier.padding(paddingValues)
         ) {
-            //composable(Routes.Home) { HomeScreen() }
-            composable(Routes.Home) {
+            composable(Routes.HomeTab) {
                 HomeScreen(
                     navController = navController,
-                    factory = homeViewModelFactory  // PASS THE FACTORY
+                    factory = homeViewModelFactory
                 )
             }
+
             composable(Routes.Search) {
                 SearchScreen(
                     navController = navController,
@@ -163,20 +145,42 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
             composable(Routes.Interests) {
                 InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
             }
+            composable(Routes.InvitationsTab) {
+                Text("Pozivnice Screen")
+            }
+
+            composable(Routes.EventsTab) {
+                Text("Događaji Screen")
+            }
+
+            composable(Routes.Interests) {
+                InterestSelectionScreen(
+                    prefsManager.getUserId(),
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            // ⭐ Profile route - handles ANY user profile
             composable(
-                route = Routes.Profil + "/{userId}",
+                route = "${Routes.ProfileBase}/{userId}",
                 arguments = listOf(navArgument("userId") { type = NavType.LongType })
             ) { backStackEntry ->
-                val userId = backStackEntry.arguments?.getLong("userId") ?: prefsManager.getUserId()
-                ProfileScreen(navController,
-                    userId
-                    , onInterestsClick = {
+                val userId = backStackEntry.arguments?.getLong("userId")
+                    ?: prefsManager.getUserId()
+
+                ProfileScreen(
+                    navController,
+                    userId,
+                    onInterestsClick = {
                         navController.navigate(Routes.Interests)
-                    }, onChatClick = {
+                    },
+                    onChatClick = {
                         navController.navigate(Routes.ChatList)
                     },
-                    logOutNav = logOutNav)
+                    logOutNav = logOutNav
+                )
             }
+
             composable(Routes.ChatList) {
                 ChatListScreen(
                     navController = navController,
@@ -311,26 +315,5 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 )
             }
         }
-    }
-}
-
-@Composable
-fun HomeScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.meadow_logo),
-            contentDescription = "Meadow Logo",
-            modifier = Modifier
-                .width(150.dp)
-                .height(150.dp)
-                .align(Alignment.CenterHorizontally)
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text("Dobrodošli na home")
     }
 }

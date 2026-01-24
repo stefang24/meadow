@@ -228,11 +228,12 @@ class MainActivity : ComponentActivity() {
             } else {
                 NavHost(navController = navController, startDestination = startDestination!!) {
                     composable(Routes.Home) {
+                        // ⭐ This goes to MainScreen, which has the bottom nav
                         MainScreen(
                             searchViewModelFactory = searchViewModelFactory,
                             meetingsViewModelFactory = meetingsViewModelFactory as MeetingsViewModelFactory,
                             homeViewModelFactory = homeViewModelFactory,
-                            navController
+                            navController  // ⭐ Pass the outer navController for logout
                         )
                     }
 
@@ -245,8 +246,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable(Routes.Login) {
-                        val loginFactory =
-                            LoginViewModelFactory(prefsManager, context = this@MainActivity)
+                        val loginFactory = LoginViewModelFactory(prefsManager, context = this@MainActivity)
                         val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
                         Login(navController = navController, viewModel = loginViewModel)
                     }
@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    composable(Routes.BannedScreen){
+                    composable(Routes.BannedScreen) {
                         BannedAccountScreen({
                             prefsManager.clearAll()
                             navController.navigate(Routes.Login)

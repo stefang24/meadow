@@ -40,8 +40,8 @@ services:
     networks:
       - meadow-network
     restart: unless-stopped
-    volumes:
-      - ./python-ml-service/app:/app/app:ro
+    # volumes:
+    #   - ./python-ml-service/app:/app/app:ro
 
   # .NET Backend API
   dotnet-api:
