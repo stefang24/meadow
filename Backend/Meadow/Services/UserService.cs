@@ -46,7 +46,16 @@ namespace Meadow.Services
 
         public async Task<UserProfileDto?> GetUserByIdAsync(long id)
         {
+            Console.WriteLine($"UZIMAM ID {id} asd\n");
+
             var user = await _repository.GetUserByIdAsync(id);
+
+            // Check if user exists
+            if (user == null)
+            {
+                return null;
+            }
+
             var userDto = new UserProfileDto
             {
                 Id = user.Id,
@@ -58,12 +67,19 @@ namespace Meadow.Services
                 City = user.City,
                 StudyLevel = user.StudyLevel,
                 Gender = user.Gender,
-                ProgramName = user.FacultyStudyProgram.StudyProgram.Name,
-                FacultyName = user.FacultyStudyProgram.Faculty.Name,
-                UniversityName = user.FacultyStudyProgram.Faculty.University.Name,
-                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList(),
-                Role = user.Role == null ? "User" : user.Role
+
+                // Safely access nested navigation properties with null checks
+                ProgramName = user.FacultyStudyProgram?.StudyProgram?.Name,
+                FacultyName = user.FacultyStudyProgram?.Faculty?.Name,
+                UniversityName = user.FacultyStudyProgram?.Faculty?.University?.Name,
+
+                // Safely handle UserInterests collection
+                UserInterests = user.UserInterests?.Select(i => i.InterestId).ToList() ?? new List<long>(),
+
+                // Handle null Role with null-coalescing operator
+                Role = user.Role ?? "User"
             };
+
             return userDto;
         }
 

@@ -781,22 +781,26 @@ fun StudentDetailCard(
 
                 Spacer(Modifier.width(16.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${student.firstName ?: ""} ${student.lastName ?: ""}",
+                        text = "${student.firstName ?: ""} ${student.lastName ?: ""}".trim(),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
+                        fontSize = 18.sp,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
                         text = "${student.distanceInMeters.toInt()}m od vas",
                         fontSize = 14.sp,
-                        color = Color.Gray
+                        color = Color.Gray,
+                        maxLines = 1
                     )
                     student.universityName?.let {
                         Text(
                             text = it,
                             fontSize = 12.sp,
-                            color = Color.Gray
+                            color = Color.Gray,
+                            maxLines = 2
                         )
                     }
                 }
@@ -811,25 +815,60 @@ fun StudentDetailCard(
                     color = Color.Gray
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(
+                // Prikazujemo do 6 interesovanja u 2 reda po 3
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    student.interests.take(3).forEach { interest ->
-                        SuggestionChip(
-                            onClick = {},
-                            label = { Text(interest.name, fontSize = 11.sp) },
-                            colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = PurplePrimary.copy(alpha = 0.1f),
-                                labelColor = PurplePrimary
+                    // Prvi red - do 3 interesovanja
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        student.interests.take(3).forEach { interest ->
+                            SuggestionChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        text = interest.name,
+                                        fontSize = 11.sp,
+                                        maxLines = 1
+                                    )
+                                },
+                                colors = SuggestionChipDefaults.suggestionChipColors(
+                                    containerColor = PurplePrimary.copy(alpha = 0.1f),
+                                    labelColor = PurplePrimary
+                                )
                             )
-                        )
+                        }
                     }
+                    // Drugi red - sledeća 3 ili +broj
                     if (student.interests.size > 3) {
-                        SuggestionChip(
-                            onClick = {},
-                            label = { Text("+${student.interests.size - 3}", fontSize = 11.sp) }
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            student.interests.drop(3).take(3).forEach { interest ->
+                                SuggestionChip(
+                                    onClick = {},
+                                    label = {
+                                        Text(
+                                            text = interest.name,
+                                            fontSize = 11.sp,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = SuggestionChipDefaults.suggestionChipColors(
+                                        containerColor = PurplePrimary.copy(alpha = 0.1f),
+                                        labelColor = PurplePrimary
+                                    )
+                                )
+                            }
+                            if (student.interests.size > 6) {
+                                SuggestionChip(
+                                    onClick = {},
+                                    label = { Text("+${student.interests.size - 6}", fontSize = 11.sp) }
+                                )
+                            }
+                        }
                     }
                 }
             }
