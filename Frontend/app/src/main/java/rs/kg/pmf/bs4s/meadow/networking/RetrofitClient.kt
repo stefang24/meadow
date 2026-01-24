@@ -1,5 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.networking
 
+import ApiService
 import android.content.Context
 import android.util.Log
 import okhttp3.OkHttpClient
@@ -28,6 +29,8 @@ object RetrofitClient {
     private lateinit var academicServiceImpl: AcademicService
     private lateinit var chatApiService : ChatApiService
     private lateinit var lookupApiImpl: LookupApi
+
+    private lateinit var apiServiceImpl: ApiService
 
     private lateinit var meetingsApiImpl: MeetingsApi
     private lateinit var locationServiceImpl: LocationService
@@ -74,9 +77,9 @@ object RetrofitClient {
 
         userServiceImpl = mainRetrofit.create(UserService::class.java)
         chatApiService = mainRetrofit.create(ChatApiService::class.java)
+        apiServiceImpl = mainRetrofit.create(ApiService::class.java)
         meetingsApiImpl = mainRetrofit.create(MeetingsApi::class.java)
         lookupApiImpl = mainRetrofit.create(LookupApi::class.java)
-
 
         recommendationApiService = mainRetrofit.create(RecommendationApi::class.java)
         securityApiService = mainRetrofit.create(SecurityApiService::class.java)
@@ -89,6 +92,10 @@ object RetrofitClient {
 //    dodaje authorized
     val service: UserService
         get() = if (::userServiceImpl.isInitialized) userServiceImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    val apiService: ApiService
+        get() = if (::apiServiceImpl.isInitialized) apiServiceImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
     val chatService: ChatApiService
