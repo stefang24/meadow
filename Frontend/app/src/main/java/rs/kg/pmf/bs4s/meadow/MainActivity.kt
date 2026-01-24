@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -43,36 +42,40 @@ import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.Services.SearchService
 import rs.kg.pmf.bs4s.meadow.Services.UserSearchApi
 import rs.kg.pmf.bs4s.meadow.Services.UserService
-import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
-import rs.kg.pmf.bs4s.meadow.Services.RecommendationService
 import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.ApiViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
+import rs.kg.pmf.bs4s.meadow.pages.Login
+import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
+import rs.kg.pmf.bs4s.meadow.pages.Verification
+import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
+import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
+import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
+import rs.kg.pmf.bs4s.meadow.pages.*
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
+import rs.kg.pmf.bs4s.meadow.repository.MeetingsRepository
+import androidx.lifecycle.viewmodel.compose.viewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
-import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
-import rs.kg.pmf.bs4s.meadow.Views.RegistrationViewModel
-import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
+import rs.kg.pmf.bs4s.meadow.Services.RecommendationService
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
-import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
-import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
-import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
-import rs.kg.pmf.bs4s.meadow.models.VerifyRequestDto
-import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.*
-import rs.kg.pmf.bs4s.meadow.repository.MeetingsRepository
 import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-//const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10026/" //Deploy
-//const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10026" //Deploy
-const val BASE_URL = "http://10.0.2.2:5051/" //Base
-//const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
-//const val BASE_URL = "http://192.168.0.8:5051/"
-//const val BASE_IMAGE_URL = "http://192.168.0.8:5051"
-const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
+//const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10036/" //Deploy
+//const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10036" //Deploy
+//const val BASE_URL = "http://10.0.2.2:5051/" //Base
+const val BASE_URL = "http://192.168.0.26:5051/" // Za docker
+
+const val BASE_IMAGE_URL = "http://192.168.0.26:5051"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -82,15 +85,19 @@ val retrofit: Retrofit = Retrofit.Builder()
 val userService: UserService = retrofit.create(UserService::class.java)
 val userSearchApi: UserSearchApi = retrofit.create(UserSearchApi::class.java)
 val lookupApi: LookupApi = retrofit.create(LookupApi::class.java)
+
 val searchService: SearchService = SearchService(userSearchApi, lookupApi)
+
 val searchViewModelFactory = SearchViewModelFactory(searchService)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)
+
 val apiService: ApiService = retrofit.create(ApiService::class.java)
 private const val TAG = "MAIN_ACTIVITY"
 val ApiViewModelFactory = ApiViewModelFactory(apiService)
 
 class MainActivity : ComponentActivity() {
 
+    // Odvojeni state-ovi za verification i reset password
     private var verificationTokenState = mutableStateOf<String?>(null)
     private var resetPasswordTokenState = mutableStateOf<String?>(null)
 
@@ -99,6 +106,7 @@ class MainActivity : ComponentActivity() {
     var meetingsViewModelFactory: Any = 1;
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
         RetrofitClient.init(this)
         val prefsManager = SharedPreferencesManager(this)
@@ -134,6 +142,7 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
+        // Izvlačenje tokena iz initijalnog intenta
         val intentData = extractDataFromIntent(intent)
         verificationTokenState.value = intentData.verificationToken
         resetPasswordTokenState.value = intentData.resetPasswordToken
@@ -180,6 +189,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Praćenje promena resetPasswordToken-a
             LaunchedEffect(resetPasswordToken) {
                 if (resetPasswordToken != null && !isCheckingAuth && startDestination != null) {
                     Log.d(TAG, "🔄 Reset password token changed, navigating to ResetPassword")
@@ -189,11 +199,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Praćenje promena verificationToken-a
             LaunchedEffect(verificationToken) {
                 if (verificationToken != null && !isCheckingAuth && startDestination != null) {
-                    Log.d(TAG, "🔄 Verification token changed, navigating to Verification")
-                    navController.navigate(Routes.Verification) {
-                        popUpTo(0) { inclusive = true }
+                    // ✅ Navigiraj samo ako NISMO već na Verification screenu
+                    if (navController.currentDestination?.route != Routes.Verification) {
+                        Log.d(TAG, "🔄 Verification token changed, navigating to Verification")
+                        navController.navigate(Routes.Verification) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    } else {
+                        Log.d(TAG, "ℹ️ Already on Verification screen, skipping navigation")
                     }
                 }
             }
@@ -223,11 +239,11 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.Registration) {
                         RegistrationScreen(navController, registrationViewModel)
                     }
-                    
+
                     composable(Routes.Map) {
                         MapScreen(navController)
                     }
-                    
+
                     composable(Routes.Login) {
                         val loginFactory =
                             LoginViewModelFactory(prefsManager, context = this@MainActivity)
@@ -238,24 +254,43 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.Verification) {
                         val token = verificationTokenState.value
 
+                        // ✅ Automatski resetuj token kada napustiš ovaj screen
+                        DisposableEffect(Unit) {
+                            onDispose {
+                                Log.d(TAG, "🧹 Verification screen disposed, clearing token")
+                                verificationTokenState.value = null
+                            }
+                        }
+
                         if (!token.isNullOrEmpty()) {
+                            var exchangeResult by remember { mutableStateOf<Boolean?>(null) }
+
                             VerificationExchangeScreen(
                                 token = token,
-                                navController = navController,
-                                onExchangeSuccess = {
-                                    verificationTokenState.value = null
-                                    navController.navigate(Routes.AcademicDetails) {
-                                        popUpTo(Routes.Login) { inclusive = true }
-                                    }
-                                },
-                                onExchangeFailed = {
-                                    verificationTokenState.value = null
-                                    navController.navigate(Routes.Login) {
-                                        popUpTo(Routes.Login) { inclusive = true }
-                                    }
+                                onExchangeComplete = { success ->
+                                    exchangeResult = success
                                 },
                                 prefsManager = prefsManager
                             )
+
+                            // ✅ Samo navigiraj - token će se automatski resetovati u onDispose
+                            LaunchedEffect(exchangeResult) {
+                                when (exchangeResult) {
+                                    true -> {
+                                        Log.d(TAG, "✅ Verification successful, navigating to AcademicDetails")
+                                        navController.navigate(Routes.AcademicDetails) {
+                                            popUpTo(0) { inclusive = true }
+                                        }
+                                    }
+                                    false -> {
+                                        Log.e(TAG, "❌ Verification failed, navigating to Login")
+                                        navController.navigate(Routes.Login) {
+                                            popUpTo(0) { inclusive = true }
+                                        }
+                                    }
+                                    null -> { /* još uvek čeka */ }
+                                }
+                            }
                         } else {
                             Verification(navController)
                         }
@@ -298,7 +333,7 @@ class MainActivity : ComponentActivity() {
 
                     composable(Routes.BannedScreen){
                         BannedAccountScreen({
-                            prefsManager.clearAll();
+                            prefsManager.clearAll()
                             navController.navigate(Routes.Login)
                         })
                     }
@@ -314,7 +349,6 @@ class MainActivity : ComponentActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        // Prosleđujemo LocationManager-u da handluje rezultat
         LocationManager.handlePermissionResult(requestCode, grantResults, this)
     }
 
@@ -370,6 +404,7 @@ class MainActivity : ComponentActivity() {
         Log.d(TAG, "    Host: $host")
         Log.d(TAG, "    Path: $path")
 
+        // Parsiranje meadowapp:// scheme-a
         if (scheme == "meadowapp") {
             when (host) {
                 "reset-password" -> {
@@ -430,6 +465,26 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Fallback na staru logiku (za kompatibilnost)
+        val queryToken = data.getQueryParameter("token")
+        if (!queryToken.isNullOrEmpty()) {
+            Log.d(TAG, "  📧 Found token in query parameter (fallback)")
+            return IntentData(verificationToken = queryToken)
+        }
+
+        val fragment = data.fragment
+        if (!fragment.isNullOrEmpty()) {
+            val fragParams = fragment.split("&").mapNotNull {
+                val parts = it.split("=")
+                if (parts.size == 2) parts[0] to parts[1] else null
+            }.toMap()
+            val fragToken = fragParams["token"] ?: fragParams["jwt"] ?: fragParams["access_token"]
+            if (!fragToken.isNullOrEmpty()) {
+                Log.d(TAG, "  📧 Found token in fragment (fallback)")
+                return IntentData(verificationToken = fragToken)
+            }
+        }
+
         Log.d(TAG, "  ❌ No valid deep link found")
         return IntentData()
     }
@@ -443,16 +498,19 @@ class MainActivity : ComponentActivity() {
         Log.d(TAG, "  resetPasswordToken: $resetPasswordToken")
         Log.d(TAG, "  verificationToken: $verificationToken")
 
+        // Reset password ima prioritet
         if (resetPasswordToken != null) {
             Log.d(TAG, "  🔑 Reset password token detected → ResetPassword")
             return Routes.ResetPassword
         }
 
+        // Zatim verification
         if (verificationToken != null) {
             Log.d(TAG, "  📧 Verification token detected → Verification")
             return Routes.Verification
         }
 
+        // Provera JWT tokena
         val jwtToken = prefsManager.getJwtToken()
         if (jwtToken == null) {
             Log.d(TAG, "  ❌ No JWT token → Login")
@@ -613,12 +671,11 @@ class MainActivity : ComponentActivity() {
         permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    // ✅ NOVA FUNKCIJA: Jednostavniji callback bez navigacije
     @Composable
     private fun VerificationExchangeScreen(
         token: String,
-        navController: NavController,
-        onExchangeSuccess: () -> Unit,
-        onExchangeFailed: () -> Unit,
+        onExchangeComplete: (Boolean) -> Unit, // ✅ Samo vraća success/failure
         prefsManager: SharedPreferencesManager
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -647,24 +704,21 @@ class MainActivity : ComponentActivity() {
                 if (!result.jwtToken.isNullOrEmpty() && !result.refreshToken.isNullOrEmpty()) {
                     prefsManager.saveJwtToken(result.jwtToken)
                     prefsManager.saveRefreshToken(result.refreshToken)
-
                     Log.d(TAG, "💾 Tokens saved to SharedPreferences")
+
+                    onExchangeComplete(true) // ✅ Uspeh
                 } else {
                     Log.e(TAG, "❌ Tokens are NULL or empty")
-                    onExchangeFailed()
-                    return@LaunchedEffect
+                    onExchangeComplete(false) // ✅ Neuspeh
                 }
-
-                onExchangeSuccess()
 
             } catch (e: Exception) {
                 Log.e(TAG, "❌ Exchange error", e)
-                onExchangeFailed()
+                onExchangeComplete(false) // ✅ Neuspeh
             }
         }
     }
 
-    // Nova funkcija za upravljanje dozvolama i tracking-om
     private fun handleLocationPermissionsAndTracking() {
         if (LocationManager.hasLocationPermissions(this)) {
             Log.d("MainActivity", "✅ Dozvole za lokaciju već postoje - pokrećem tracking")
