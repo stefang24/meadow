@@ -128,8 +128,8 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                     factory = searchViewModelFactory
                 )
             }
-            composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
-            composable("Destinations.EVENTS_ROUTE") {
+
+            composable(Routes.EventsTab) {
                 MeetingsListScreen(
                     meetings = meetings, // <--- SADA PROSLEĐUJEŠ LISTU KOJA JE NEDOSTAJALA
                     onCreateMeetingClick = {
@@ -141,16 +141,8 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 )
             }
 
-
-            composable(Routes.Interests) {
-                InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
-            }
             composable(Routes.InvitationsTab) {
                 Text("Pozivnice Screen")
-            }
-
-            composable(Routes.EventsTab) {
-                Text("Događaji Screen")
             }
 
             composable(Routes.Interests) {
