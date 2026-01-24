@@ -68,9 +68,9 @@ import kotlinx.coroutines.launch
 //const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10036/" //Deploy
 //const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10036" //Deploy
 //const val BASE_URL = "http://10.0.2.2:5051/" //Base
-const val BASE_URL = "http://192.168.0.26:5000/" // Za docker
+const val BASE_URL = "http://10.0.2.2:5000/" // Za docker
 
-const val BASE_IMAGE_URL = "http://192.168.0.26:5050"
+const val BASE_IMAGE_URL = "http://10.0.2.2:5050"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -175,31 +175,30 @@ class MainActivity : ComponentActivity() {
             } else {
                 NavHost(navController = navController, startDestination = startDestination!!) {
                     composable(Routes.Home) {
+                        // ⭐ This goes to MainScreen, which has the bottom nav
                         MainScreen(
                             searchViewModelFactory = searchViewModelFactory,
                             homeViewModelFactory = homeViewModelFactory,
-                            navController
+                            navController  // ⭐ Pass the outer navController for logout
                         )
                     }
-//                    composable(Routes.Home) {
-//                        MainScreen(searchViewModelFactory = searchViewModelFactory, navController)
-//                    }
 
                     composable(Routes.Registration) {
                         RegistrationScreen(navController, registrationViewModel)
                     }
+
                     composable(Routes.Map) {
                         MapScreen(navController)
                     }
+
                     composable(Routes.Login) {
-                        val loginFactory =
-                            LoginViewModelFactory(prefsManager, context = this@MainActivity)
+                        val loginFactory = LoginViewModelFactory(prefsManager, context = this@MainActivity)
                         val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
                         Login(navController = navController, viewModel = loginViewModel)
                     }
+
                     composable(Routes.Verification) {
                         val token = tokenToExchangeState.value
-
                         if (!token.isNullOrEmpty()) {
                             VerificationExchangeScreen(
                                 token = token,
@@ -221,20 +220,19 @@ class MainActivity : ComponentActivity() {
                             Verification(navController)
                         }
                     }
+
                     composable(Routes.AcademicDetails) {
                         AcademicDetailsScreen(navController, academicViewModel)
                     }
-                    composable(Routes.Map) {
-                        MapScreen(navController)
-                    }
 
-                    composable(Routes.BannedScreen){
+                    composable(Routes.BannedScreen) {
                         BannedAccountScreen({
-                            prefsManager.clearAll();
+                            prefsManager.clearAll()
                             navController.navigate(Routes.Login)
                         })
                     }
 
+                    // ⭐ NO Profile route here anymore!
                 }
                 }
             }

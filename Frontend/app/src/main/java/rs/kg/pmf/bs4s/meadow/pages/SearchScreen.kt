@@ -138,7 +138,7 @@ fun SearchScreen(
         ) {
             items(uiState.searchResults, key = { it.id }) { user ->
                 UserResultCard(user = user, onClick = {
-                    navController.navigate("${Routes.Profil}/${user.id}")
+                    navController.navigate(Routes.profile(user.id))
                 })
                 Spacer(modifier = Modifier.height(12.dp))
             }

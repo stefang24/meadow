@@ -308,7 +308,7 @@ private fun RecommendationsList(
                     user = user,
                     onViewProfile = {
                         // ✅ Navigate to user profile
-                        navController.navigate("${Routes.Profil}/${user.id}")
+                        navController.navigate(Routes.profile(user.id))
                     },
                     onSendInvite = {
                         // TODO: Open chat or send invite

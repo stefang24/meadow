@@ -210,7 +210,7 @@ fun ChatScreen(
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .clickable {
-                                    navController.navigate("${Routes.Profil}/$recipientUserId")
+                                    navController.navigate(Routes.profile(recipientUserId))
                                 },
                             contentScale = ContentScale.Crop,
                         )
