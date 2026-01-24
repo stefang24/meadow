@@ -60,7 +60,10 @@ namespace Meadow.Repositories
 
         public async Task<List<Interest>> GetAllInterestsAsync()
         {
-            return await _context.Interests.ToListAsync();
+            return await _context.Interests
+                .Include(u => u.UserInterests)
+                .Include(m => m.MeetingInterests)
+                .ToListAsync();
         }
 
         public async Task<string> UpdateInterestsAsync(UpdateInterestDto dto)
@@ -231,11 +234,11 @@ namespace Meadow.Repositories
 
             return new Tuple<List<User>, int>(users, totalCount);
         }
-        public async Task<User?> GetUserByPasswordResetTokenAsync(string token)
+
+         public async Task<User?> GetUserByPasswordResetTokenAsync(string token)
         {
             return await _context.Users.FirstOrDefaultAsync(u => u.PasswordResetToken == token);
         }
-
         public async Task<bool> UpdateUserLocationAsync(long userId, double latitude, double longitude, DateTime timestamp)
         {
             try

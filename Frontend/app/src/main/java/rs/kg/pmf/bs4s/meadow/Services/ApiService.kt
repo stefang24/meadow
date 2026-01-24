@@ -10,6 +10,7 @@ import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
 import rs.kg.pmf.bs4s.meadow.models.Faculty
 import rs.kg.pmf.bs4s.meadow.models.FacultyStudyProgram
 import rs.kg.pmf.bs4s.meadow.models.Interest
+import rs.kg.pmf.bs4s.meadow.models.InterestDto
 import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
 import rs.kg.pmf.bs4s.meadow.models.UpdateInterestDto
@@ -55,13 +56,17 @@ interface ApiService {
 
     @PUT(value = "api/user/change-password")
     suspend fun changePassword(
-    @Body dto: ChangePasswordDto
+        @Body dto: ChangePasswordDto
     ): String
 
-
+    // Original endpoint - returns Interest entities
     @GET("api/user/all-interests")
-    suspend fun getAllInterests(
-    ): List<Interest>
+    suspend fun getAllInterests(): List<Interest>
+
+    // New endpoint for meetings - returns InterestDto with iconUrl
+    // This is the same endpoint, but with different response type mapping
+    @GET("api/user/all-interests")
+    suspend fun getAllInterestsDto(): List<InterestDto>
 
     @PUT(value = "api/user/update-interests")
     suspend fun updateInterests(
@@ -70,5 +75,4 @@ interface ApiService {
 
     @POST("api/user/insertuser")
     suspend fun insertUser(@Body user: UserRegistration): UserRegistrationResponse
-
 }

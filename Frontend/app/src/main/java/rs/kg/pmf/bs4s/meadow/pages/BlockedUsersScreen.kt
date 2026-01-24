@@ -201,7 +201,11 @@ fun BlockedUserItem(
         ) {
             // User avatar
             AsyncImage(
-                model = BASE_IMAGE_URL + user.picture,
+                model = if (user.picture?.startsWith("http") == true) {
+                    user.picture
+                } else {
+                    BASE_IMAGE_URL + user.picture
+                },
                 contentDescription = "Avatar",
                 modifier = Modifier
                     .size(56.dp)

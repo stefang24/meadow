@@ -46,9 +46,9 @@ import rs.kg.pmf.bs4s.meadow.pages.MeetingDetailsScreen
 import rs.kg.pmf.bs4s.meadow.pages.MeetingsListScreen
 import rs.kg.pmf.bs4s.meadow.Views.EditMeetingViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.EditMeetingScreen
-import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModel
-import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModel
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
 import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.MapScreen
@@ -56,18 +56,26 @@ import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminReportsScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminUnbanRequestsScreen
+import rs.kg.pmf.bs4s.meadow.Views.InvitationsViewModelFactory
+import rs.kg.pmf.bs4s.meadow.pages.InvitationsScreen
 
 const val TAG = "NavigationDebug"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewModelFactory: MeetingsViewModelFactory,homeViewModelFactory: HomeViewModelFactory, logOutNav : NavController ) {
+fun MainScreen(
+    searchViewModelFactory: SearchViewModelFactory,
+    meetingsViewModelFactory: MeetingsListViewModelFactory,
+    homeViewModelFactory: HomeViewModelFactory,
+    logOutNav: NavController
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val prefsManager = remember { SharedPreferencesManager(context) }
     val meetingsApi = RetrofitClient.meetingsApi
-    val meetingsViewModel: MeetingsViewModel = viewModel(factory = meetingsViewModelFactory)
-    val meetings by meetingsViewModel.meetings
+    val meetingListViewModel: MeetingsListViewModel = viewModel(factory = meetingsViewModelFactory)
+    val apiService : ApiService = RetrofitClient.apiService
+    val meetings by meetingListViewModel.uiState
 
     val chatManager = remember {
         ChatManager(BASE_URL) {
@@ -106,7 +114,6 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
 
     Scaffold(
         bottomBar = {
-            // ⭐ ALWAYS SHOW BOTTOM BAR
             BottomBar(navController = navController)
         }
     ) { paddingValues ->
@@ -131,7 +138,7 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
 
             composable(Routes.EventsTab) {
                 MeetingsListScreen(
-                    meetings = meetings, // <--- SADA PROSLEĐUJEŠ LISTU KOJA JE NEDOSTAJALA
+                    viewModelFactory = meetingsViewModelFactory,
                     onCreateMeetingClick = {
                         navController.navigate("create_meeting")
                     },
@@ -142,7 +149,12 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
             }
 
             composable(Routes.InvitationsTab) {
-                Text("Pozivnice Screen")
+                InvitationsScreen(
+                    viewModelFactory = InvitationsViewModelFactory(meetingsApi),
+                    onMeetingClick = { meetingId ->
+                        navController.navigate("meeting_details/$meetingId")
+                    }
+                )
             }
 
             composable(Routes.Interests) {
@@ -152,7 +164,6 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 )
             }
 
-            // ⭐ Profile route - handles ANY user profile
             composable(
                 route = "${Routes.ProfileBase}/{userId}",
                 arguments = listOf(navArgument("userId") { type = NavType.LongType })
@@ -179,13 +190,13 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                     chatManager = chatManager
                 )
             }
+
+            // ✅ FIXED: Create Meeting with proper factory
             composable("create_meeting") {
                 CreateMeetingScreen(
-                    viewModel = viewModel(
-                        factory = CreateMeetingViewModelFactory(
-                            meetingsApi = meetingsApi,
-                            lookupApi = lookupApi
-                        )
+                    viewModelFactory = CreateMeetingViewModelFactory(
+                        meetingsApi = meetingsApi,
+                        apiService = apiService
                     ),
                     onSuccess = {
                         navController.popBackStack()
@@ -195,6 +206,8 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                     }
                 )
             }
+
+            // ✅ FIXED: Meeting Details with onChatClick
             composable(
                 route = "meeting_details/{meetingId}",
                 arguments = listOf(
@@ -204,19 +217,24 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 val meetingId = backStackEntry.arguments?.getLong("meetingId") ?: 0L
 
                 MeetingDetailsScreen(
-                    viewModel = viewModel(
-                        factory = MeetingDetailsViewModelFactory(
-                            meetingsApi = meetingsApi,
-                            lookupApi = lookupApi,
-                            meetingId = meetingId
-                        )
+                    viewModelFactory = MeetingDetailsViewModelFactory(
+                        meetingsApi = meetingsApi,
+                        meetingId = meetingId
                     ),
                     onBackClick = { navController.popBackStack() },
                     onEditClick = {
                         navController.navigate("edit_meeting/$meetingId")
+                    },
+                    onChatClick = { chatId ->
+                        // Navigate to group chat for the meeting
+                        navController.navigate(
+                            "chat/$chatId?chatName=Meeting Chat&chatType=Group&recipientUserId=0&chatImage="
+                        )
                     }
                 )
             }
+
+            // ✅ FIXED: Edit Meeting with proper factory
             composable(
                 route = "edit_meeting/{meetingId}",
                 arguments = listOf(
@@ -226,12 +244,10 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 val meetingId = backStackEntry.arguments?.getLong("meetingId") ?: 0L
 
                 EditMeetingScreen(
-                    viewModel = viewModel(
-                        factory = EditMeetingViewModelFactory(
-                            meetingsApi = meetingsApi,
-                            lookupApi = lookupApi,
-                            meetingId = meetingId
-                        )
+                    viewModelFactory = EditMeetingViewModelFactory(
+                        meetingsApi = meetingsApi,
+                        apiService = apiService,
+                        meetingId = meetingId
                     ),
                     onSuccess = {
                         navController.popBackStack()

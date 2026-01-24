@@ -408,7 +408,11 @@ private fun RecommendationCard(
                         )
                 ) {
                     AsyncImage(
-                        model = BASE_IMAGE_URL + user.picture,
+                        model = if (user.picture?.startsWith("http") == true) {
+                            user.picture
+                        } else {
+                            BASE_IMAGE_URL + user.picture
+                        },
                         contentDescription = "Profile picture",
                         modifier = Modifier
                             .fillMaxSize()

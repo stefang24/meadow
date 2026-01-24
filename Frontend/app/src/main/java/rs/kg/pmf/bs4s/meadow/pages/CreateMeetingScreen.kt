@@ -1,7 +1,12 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -9,86 +14,124 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.Views.CreateMeetingViewModel
+import rs.kg.pmf.bs4s.meadow.Views.CreateMeetingViewModelFactory
 import rs.kg.pmf.bs4s.meadow.models.CreateMeetingRequest
+import rs.kg.pmf.bs4s.meadow.models.MatchedUserDto
+import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateMeetingScreen(
-    viewModel: CreateMeetingViewModel,
+    viewModelFactory: CreateMeetingViewModelFactory,
     onSuccess: () -> Unit,
     onBackClick: () -> Unit
 ) {
+    val viewModel: CreateMeetingViewModel = viewModel(factory = viewModelFactory)
+    val uiState by viewModel.uiState
+
     var title by remember { mutableStateOf("") }
-    var selectedActivityId by remember { mutableStateOf<Long?>(null) }
-
-    var meetingType by remember { mutableStateOf(0) } // 0: 1 na 1, 1: Grupa
-    var participants by remember { mutableStateOf(3) }
-    var preferredGender by remember { mutableStateOf(0) }
-
+    var meetingFormat by remember { mutableStateOf(1) } // 0 = 1-on-1, 1 = Group
+    var participantsCount by remember { mutableStateOf(4) }
+    var preferredGender by remember { mutableStateOf(0) } // 0 = Any, 1 = Male, 2 = Female
     var isOnline by remember { mutableStateOf(false) }
     var location by remember { mutableStateOf("") }
     var onlineLink by remember { mutableStateOf("") }
-
     var selectedInterests by remember { mutableStateOf(setOf<Long>()) }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var meetingVisibility by remember { mutableStateOf("Public") }
+    var selectedInvitees by remember { mutableStateOf(setOf<Long>()) }
+    var showUserPicker by remember { mutableStateOf(false) }
 
     val datePickerState = rememberDatePickerState()
     var showDatePicker by remember { mutableStateOf(false) }
-    var selectedDateText by remember { mutableStateOf("Izaberi datum") }
+    var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
 
     var startTime by remember { mutableStateOf("10:00") }
     var endTime by remember { mutableStateOf("12:00") }
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
 
-    if (viewModel.createdMeetingId != null) {
-        LaunchedEffect(Unit) { onSuccess() }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    // Navigate back on success
+    LaunchedEffect(uiState.createdMeetingId) {
+        if (uiState.createdMeetingId != null) {
+            viewModel.clearCreatedId()
+            onSuccess()
+        }
     }
 
+    // Date Picker Dialog
     if (showDatePicker) {
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let {
-                        val date = Instant.ofEpochMilli(it)
+                        selectedDate = Instant.ofEpochMilli(it)
                             .atZone(ZoneId.systemDefault())
                             .toLocalDate()
-                        selectedDateText = date.toString()
                     }
                     showDatePicker = false
                 }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Otkaži")
-                }
+                TextButton(onClick = { showDatePicker = false }) { Text("Otkaži") }
             }
         ) {
             DatePicker(state = datePickerState)
         }
     }
 
+    // Time Pickers
     if (showStartTimePicker) {
-        TimePickerSelectionDialog(
+        TimePickerDialog(
             onDismiss = { showStartTimePicker = false },
-            onConfirm = {
-                startTime = "%02d:%02d".format(it.hour, it.minute)
+            onConfirm = { hour, minute ->
+                startTime = "%02d:%02d".format(hour, minute)
                 showStartTimePicker = false
             }
         )
     }
 
     if (showEndTimePicker) {
-        TimePickerSelectionDialog(
+        TimePickerDialog(
             onDismiss = { showEndTimePicker = false },
-            onConfirm = {
-                endTime = "%02d:%02d".format(it.hour, it.minute)
+            onConfirm = { hour, minute ->
+                endTime = "%02d:%02d".format(hour, minute)
                 showEndTimePicker = false
+            }
+        )
+    }
+
+    // User Picker Dialog
+    if (showUserPicker) {
+        UserPickerDialog(
+            matchedUsers = uiState.matchedUsers,
+            selectedUserIds = selectedInvitees,
+            isLoading = uiState.loadingMatches,
+            onUserToggle = { userId ->
+                selectedInvitees = if (selectedInvitees.contains(userId)) {
+                    selectedInvitees - userId
+                } else {
+                    selectedInvitees + userId
+                }
+            },
+            onDismiss = { showUserPicker = false },
+            onConfirm = {
+                showUserPicker = false
             }
         )
     }
@@ -96,14 +139,18 @@ fun CreateMeetingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Novi sastanak") },
+                title = { Text("Novi sastanak", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Nazad")
+                        Icon(Icons.Default.ArrowBack, "Nazad")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = OffWhite
+                )
             )
-        }
+        },
+        containerColor = OffWhite
     ) { padding ->
 
         Column(
@@ -115,195 +162,596 @@ fun CreateMeetingScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
 
+            // Title
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it; validationError = null },
+                onValueChange = {
+                    title = it
+                    validationError = null
+                    viewModel.clearError()
+                },
                 label = { Text("Šta planiraš?") },
-                modifier = Modifier.fillMaxWidth()
+                placeholder = { Text("npr. Učenje za kolokvijum iz matematike") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                colors = TextFieldDefaults.colors(
+                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = Color.White,
+                    focusedIndicatorColor = PurplePrimary,
+                    cursorColor = PurplePrimary
+                )
             )
 
-            Column {
-                Text("Datum", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(8.dp))
-                OutlinedCard(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            // Date & Time
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Datum i vreme", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedCard(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.DateRange, null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(selectedDateText)
+                        Row(
+                            Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.DateRange, null, tint = PurplePrimary)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                selectedDate?.format(DateTimeFormatter.ofPattern("dd MMMM yyyy"))
+                                    ?: "Izaberi datum"
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TimeCard("Od", startTime, Modifier.weight(1f)) {
+                            showStartTimePicker = true
+                        }
+                        TimeCard("Do", endTime, Modifier.weight(1f)) {
+                            showEndTimePicker = true
+                        }
                     }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // Meeting Format
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp)
             ) {
-                TimeCard("Od", startTime, Modifier.weight(1f)) {
-                    showStartTimePicker = true
-                }
-                TimeCard("Do", endTime, Modifier.weight(1f)) {
-                    showEndTimePicker = true
-                }
-            }
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Tip sastanka", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
 
-            Column {
-                Text("Tip sastanka", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = meetingType == 0,
-                        onClick = { meetingType = 0 },
-                        label = { Text("1 na 1") }
-                    )
-                    FilterChip(
-                        selected = meetingType == 1,
-                        onClick = { meetingType = 1 },
-                        label = { Text("Grupa") }
-                    )
-                }
-
-                if (meetingType == 1) {
-                    Slider(
-                        value = participants.toFloat(),
-                        onValueChange = { participants = it.toInt() },
-                        valueRange = 3f..10f,
-                        steps = 6
-                    )
-                    Text("Broj učesnika: $participants")
-                }
-            }
-
-            Column {
-                Text("Interesovanja", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(8.dp))
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    viewModel.interests.forEach { interest ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = selectedInterests.contains(interest.id),
+                            selected = meetingFormat == 0,
                             onClick = {
-                                selectedInterests =
-                                    if (selectedInterests.contains(interest.id))
-                                        selectedInterests - interest.id
-                                    else
-                                        selectedInterests + interest.id
+                                meetingFormat = 0
+                                participantsCount = 2
+                                meetingVisibility = "Private"
                             },
-                            label = { Text(interest.name) }
+                            label = { Text("1 na 1") },
+                            leadingIcon = if (meetingFormat == 0) {
+                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
+                            } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PurplePrimary,
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                        FilterChip(
+                            selected = meetingFormat == 1,
+                            onClick = {
+                                meetingFormat = 1
+                                if (participantsCount < 3) participantsCount = 4
+                            },
+                            label = { Text("Grupa") },
+                            leadingIcon = if (meetingFormat == 1) {
+                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
+                            } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PurplePrimary,
+                                selectedLabelColor = Color.White
+                            )
                         )
                     }
-                }
-            }
 
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !isOnline,
-                        onClick = { isOnline = false },
-                        label = { Text("Uživo 📍") }
-                    )
-                    FilterChip(
-                        selected = isOnline,
-                        onClick = { isOnline = true },
-                        label = { Text("Online 🎥") }
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                if (isOnline) {
-                    OutlinedTextField(
-                        value = onlineLink,
-                        onValueChange = { onlineLink = it },
-                        label = { Text("Link (Zoom / Teams)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = location,
-                        onValueChange = { location = it },
-                        label = { Text("Lokacija") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            Button(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                enabled = !viewModel.isLoading,
-                onClick = {
-                    validationError = when {
-                        title.isBlank() -> "Unesite naziv"
-                        selectedDateText == "Izaberi datum" -> "Izaberite datum"
-                        !isOnline && location.isBlank() -> "Unesite lokaciju"
-                        isOnline && onlineLink.isBlank() -> "Unesite link"
-                        else -> null
-                    }
-
-                    if (validationError == null) {
-                        viewModel.createMeeting(
-                            CreateMeetingRequest(
-                                title = title,
-                                meetingType = meetingType,
-                                preferredGender = preferredGender,
-                                participantsCount = if (meetingType == 0) 2 else participants,
-                                startTime = "${selectedDateText}T$startTime:00",
-                                endTime = "${selectedDateText}T$endTime:00",
-                                isOnline = isOnline,
-                                location = if (isOnline) null else location,
-                                onlineMeetingLink = if (isOnline) onlineLink else null,
-                                facultyStudyProgramId = null,
-                                interestIds = selectedInterests.toList()
+                    if (meetingFormat == 1) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Broj učesnika: $participantsCount",
+                            fontSize = 14.sp,
+                            color = Color.Gray
+                        )
+                        Slider(
+                            value = participantsCount.toFloat(),
+                            onValueChange = { participantsCount = it.toInt() },
+                            valueRange = 3f..10f,
+                            steps = 6,
+                            colors = SliderDefaults.colors(
+                                thumbColor = PurplePrimary,
+                                activeTrackColor = PurplePrimary
                             )
                         )
                     }
                 }
-            ) {
-                if (viewModel.isLoading)
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                else
-                    Text("Objavi sastanak")
             }
 
+            // Visibility (for group meetings)
+            if (meetingFormat == 1) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Vidljivost", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Spacer(Modifier.height(12.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = meetingVisibility == "Public",
+                                onClick = { meetingVisibility = "Public" },
+                                label = { Text("Javno") },
+                                leadingIcon = if (meetingVisibility == "Public") {
+                                    { Icon(Icons.Default.Public, null, Modifier.size(18.dp)) }
+                                } else null,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PurplePrimary,
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                            FilterChip(
+                                selected = meetingVisibility == "Private",
+                                onClick = { meetingVisibility = "Private" },
+                                label = { Text("Privatno") },
+                                leadingIcon = if (meetingVisibility == "Private") {
+                                    { Icon(Icons.Default.Lock, null, Modifier.size(18.dp)) }
+                                } else null,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PurplePrimary,
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+
+                        if (meetingVisibility == "Private") {
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    // Search for matched users before showing picker
+                                    val request = buildMeetingRequest(
+                                        title, meetingFormat, participantsCount, preferredGender,
+                                        selectedDate, startTime, endTime, isOnline, location,
+                                        onlineLink, selectedInterests, meetingVisibility, emptyList()
+                                    )
+                                    viewModel.getMatchedUsers(request)
+                                    showUserPicker = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PurpleSecondary,
+                                    contentColor = Black
+                                )
+                            ) {
+                                Icon(Icons.Default.PersonSearch, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Pozovi korisnike (${selectedInvitees.size})")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Interests
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Interesovanja", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.interests.forEach { interest ->
+                            val isSelected = selectedInterests.contains(interest.id)
+                            val bgColor = if (isSelected) {
+                                if (interest.category == InterestTagColors.ACADEMIC_CATEGORY)
+                                    YellowAccent
+                                else
+                                    PurplePrimary
+                            } else {
+                                Color.LightGray
+                            }
+                            val textColor = if (isSelected) {
+                                if (interest.category == InterestTagColors.ACADEMIC_CATEGORY)
+                                    Black
+                                else
+                                    Color.White
+                            } else {
+                                Color.Gray
+                            }
+
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    selectedInterests =
+                                        if (isSelected) selectedInterests - interest.id
+                                        else selectedInterests + interest.id
+                                },
+                                label = { Text(interest.name, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = bgColor,
+                                    selectedLabelColor = textColor
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Location
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Lokacija", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !isOnline,
+                            onClick = { isOnline = false },
+                            label = { Text("Uživo") },
+                            leadingIcon = {
+                                Icon(Icons.Default.LocationOn, null, Modifier.size(18.dp))
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PurplePrimary,
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                        FilterChip(
+                            selected = isOnline,
+                            onClick = { isOnline = true },
+                            label = { Text("Online") },
+                            leadingIcon = {
+                                Icon(Icons.Default.Videocam, null, Modifier.size(18.dp))
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PurplePrimary,
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    if (isOnline) {
+                        OutlinedTextField(
+                            value = onlineLink,
+                            onValueChange = {
+                                onlineLink = it
+                                validationError = null
+                                viewModel.clearError()
+                            },
+                            label = { Text("Link (Zoom/Teams/Meet)") },
+                            placeholder = { Text("https://zoom.us/j/...") },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                unfocusedContainerColor = OffWhite,
+                                focusedContainerColor = OffWhite,
+                                focusedIndicatorColor = PurplePrimary
+                            )
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = location,
+                            onValueChange = {
+                                location = it
+                                validationError = null
+                                viewModel.clearError()
+                            },
+                            label = { Text("Lokacija") },
+                            placeholder = { Text("PMF čitaonica, Kafić Centar...") },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                unfocusedContainerColor = OffWhite,
+                                focusedContainerColor = OffWhite,
+                                focusedIndicatorColor = PurplePrimary
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Create Button
+            Button(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                enabled = !uiState.isLoading,
+                onClick = {
+                    validationError = when {
+                        title.isBlank() -> "Unesite naziv"
+                        selectedDate == null -> "Izaberite datum"
+                        !isOnline && location.isBlank() -> "Unesite lokaciju"
+                        isOnline && onlineLink.isBlank() -> "Unesite link"
+                        selectedInterests.isEmpty() -> "Izaberite bar jedno interesovanje"
+                        meetingVisibility == "Private" && selectedInvitees.isEmpty() ->
+                            "Pozovite bar jednog korisnika za privatni sastanak"
+                        else -> null
+                    }
+
+                    if (validationError == null) {
+                        val request = buildMeetingRequest(
+                            title, meetingFormat, participantsCount, preferredGender,
+                            selectedDate, startTime, endTime, isOnline, location,
+                            onlineLink, selectedInterests, meetingVisibility,
+                            selectedInvitees.toList()
+                        )
+                        viewModel.createMeeting(request)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PurplePrimary
+                ),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = Color.White
+                    )
+                } else {
+                    Icon(Icons.Default.CheckCircle, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Objavi sastanak", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // Error messages
             validationError?.let { ErrorCard(it) }
-            viewModel.error?.let { ErrorCard(it) }
+            uiState.error?.let { ErrorCard(it) }
         }
     }
 }
 
 @Composable
-fun TimeCard(label: String, time: String, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedCard(onClick = onClick, modifier = modifier) {
-        Column(Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall)
-            Text(time, style = MaterialTheme.typography.titleMedium)
+private fun TimeCard(label: String, time: String, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedCard(
+        onClick = onClick,
+        modifier = modifier,
+        colors = CardDefaults.outlinedCardColors(containerColor = OffWhite)
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+            Spacer(Modifier.height(4.dp))
+            Text(time, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimePickerSelectionDialog(onDismiss: () -> Unit, onConfirm: (TimePickerState) -> Unit) {
+private fun TimePickerDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (hour: Int, minute: Int) -> Unit
+) {
     val state = rememberTimePickerState()
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { onConfirm(state) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Otkaži") } },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(state.hour, state.minute) }) {
+                Text("OK", color = PurplePrimary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Otkaži")
+            }
+        },
         text = { TimePicker(state = state) }
     )
 }
 
 @Composable
-fun ErrorCard(message: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-        Text(message, modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+private fun UserPickerDialog(
+    matchedUsers: List<MatchedUserDto>,
+    selectedUserIds: Set<Long>,
+    isLoading: Boolean,
+    onUserToggle: (Long) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Potvrdi (${selectedUserIds.size})", color = PurplePrimary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Otkaži")
+            }
+        },
+        title = { Text("Pozovi korisnike") },
+        text = {
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = PurplePrimary)
+                }
+            } else if (matchedUsers.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Nema pronađenih korisnika", color = Color.Gray)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.height(400.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(matchedUsers) { user ->
+                        Card(
+                            onClick = { onUserToggle(user.userId) },
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (selectedUserIds.contains(user.userId))
+                                    PurpleSecondary
+                                else
+                                    Color.White
+                            ),
+                            border = if (selectedUserIds.contains(user.userId))
+                                null
+                            else
+                                CardDefaults.outlinedCardBorder()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    AsyncImage(
+                                        model = if (!user.picture.isNullOrEmpty())
+                                            "$BASE_IMAGE_URL${user.picture}"
+                                        else null,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(SoftPurple)
+                                    )
+                                    Column {
+                                        Text(
+                                            "${user.firstName} ${user.lastName}",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            "${user.commonInterestCount} zajednička interesovanja",
+                                            fontSize = 12.sp,
+                                            color = Color.Gray
+                                        )
+                                    }
+                                }
+                                if (selectedUserIds.contains(user.userId)) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        null,
+                                        tint = PurplePrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun ErrorCard(message: String) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Warning,
+                null,
+                tint = MaterialTheme.colorScheme.error
+            )
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+        }
     }
+}
+
+private fun buildMeetingRequest(
+    title: String,
+    meetingFormat: Int,
+    participantsCount: Int,
+    preferredGender: Int,
+    selectedDate: LocalDate?,
+    startTime: String,
+    endTime: String,
+    isOnline: Boolean,
+    location: String,
+    onlineLink: String,
+    selectedInterests: Set<Long>,
+    meetingVisibility: String,
+    invitedUserIds: List<Long>
+): CreateMeetingRequest {
+    return CreateMeetingRequest(
+        title = title,
+        meetingVisibility = meetingVisibility,
+        meetingFormat = meetingFormat,
+        preferredGender = if (preferredGender == 0) null else preferredGender,
+        participantsCount = if (meetingFormat == 0) 2 else participantsCount,
+        meetingDate = selectedDate?.toString() ?: LocalDate.now().toString(),
+        startTime = "$startTime:00",
+        endTime = "$endTime:00",
+        isOnline = isOnline,
+        location = if (isOnline) null else location,
+        onlineMeetingLink = if (isOnline) onlineLink else null,
+        facultyStudyProgramId = null,
+        interestIds = selectedInterests.toList(),
+        invitedUserIds = if (invitedUserIds.isEmpty()) null else invitedUserIds
+    )
 }
