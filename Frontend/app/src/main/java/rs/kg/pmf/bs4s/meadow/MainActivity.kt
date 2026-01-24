@@ -64,10 +64,11 @@ import rs.kg.pmf.bs4s.meadow.Services.RecommendationService
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.config.Routes
+import rs.kg.pmf.bs4s.meadow.pages.*
+import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import rs.kg.pmf.bs4s.meadow.managers.LocationManager
 
 //const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10036/" //Deploy
 //const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10036" //Deploy

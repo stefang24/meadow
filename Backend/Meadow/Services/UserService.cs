@@ -1,4 +1,5 @@
 using MapsterMapper;
+using Meadow.Common.ConfigProvider;
 using Meadow.Models.Configuration;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
@@ -48,6 +49,8 @@ namespace Meadow.Services
 
         public async Task<UserProfileDto?> GetUserByIdAsync(long id)
         {
+            Console.WriteLine($"UZIMAM ID {id} asd\n");
+
             var user = await _repository.GetUserByIdAsync(id);
             if (user == null) return null;
 
@@ -62,12 +65,19 @@ namespace Meadow.Services
                 City = user.City,
                 StudyLevel = user.StudyLevel,
                 Gender = user.Gender,
-                ProgramName = user.FacultyStudyProgram.StudyProgram.Name,
-                FacultyName = user.FacultyStudyProgram.Faculty.Name,
-                UniversityName = user.FacultyStudyProgram.Faculty.University.Name,
-                UserInterests = user.UserInterests.Select(i => i.InterestId).ToList(),
-                Role = user.Role == null ? "User" : user.Role
+
+                // Safely access nested navigation properties with null checks
+                ProgramName = user.FacultyStudyProgram?.StudyProgram?.Name,
+                FacultyName = user.FacultyStudyProgram?.Faculty?.Name,
+                UniversityName = user.FacultyStudyProgram?.Faculty?.University?.Name,
+
+                // Safely handle UserInterests collection
+                UserInterests = user.UserInterests?.Select(i => i.InterestId).ToList() ?? new List<long>(),
+
+                // Handle null Role with null-coalescing operator
+                Role = user.Role ?? "User"
             };
+
             return userDto;
         }
 
@@ -263,7 +273,10 @@ namespace Meadow.Services
             {
                 var encodedToken = Uri.EscapeDataString(userEntity.VerificationToken);
 
-                var verifyUrl = $"http://192.168.0.8:5051/api/user/verify?token={encodedToken}";
+                //var verifyUrl = $"http://192.168.0.26:5000/api/user/verify?token={encodedToken}";
+                //var verifyUrl = $"http://192.168.0.27:5051/api/user/verify?token={encodedToken}";
+
+                var verifyUrl = $"{ConfigProvider.AppBaseUrl}/api/user/verify?token={encodedToken}";
 
                 await _emailService.SendVerificationEmail(
                     recipientEmail: userEntity.Email,

@@ -19,6 +19,7 @@ import rs.kg.pmf.bs4s.meadow.models.Interest
 import rs.kg.pmf.bs4s.meadow.models.StudyProgram
 import rs.kg.pmf.bs4s.meadow.models.University
 import rs.kg.pmf.bs4s.meadow.models.UserProfileDto
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import java.io.File
 import java.io.FileOutputStream
 
@@ -26,7 +27,8 @@ class ApiViewModel(
 
 ) : ViewModel() {
 
-    private val apiService: ApiService
+    private val apiService = RetrofitClient.apiService
+
     private val _userProfile = MutableStateFlow<UserProfileDto?>(null)
     val userProfile: StateFlow<UserProfileDto?> = _userProfile
 
@@ -56,7 +58,6 @@ class ApiViewModel(
     private val TEST_USER_ID = 1
 
     init {
-        this.apiService = rs.kg.pmf.bs4s.meadow.apiService;
         getAllDetails()
     }
 

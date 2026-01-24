@@ -27,6 +27,7 @@ services:
     build:
       context: ./python-ml-service
       dockerfile: Dockerfile
+    image: jevticn/meadow-python-ml:latest # <-- Add your username here
     container_name: meadow-python-ml
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/meadow
@@ -40,7 +41,6 @@ services:
       - meadow-network
     restart: unless-stopped
     volumes:
-      # Mount code for development (hot reload)
       - ./python-ml-service/app:/app/app:ro
 
   # .NET Backend API
@@ -48,6 +48,7 @@ services:
     build:
       context: ./Backend/Meadow
       dockerfile: Dockerfile
+    image: jevticn/meadow-api:latest # <-- Add your username here
     container_name: meadow-api
     environment:
       - ASPNETCORE_ENVIRONMENT=Development

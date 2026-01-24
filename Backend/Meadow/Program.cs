@@ -13,6 +13,8 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 //builder.WebHost.UseUrls("http://0.0.0.0:10035");
+//builder.WebHost.UseUrls("http://0.0.0.0:10026");
+builder.WebHost.UseUrls("http://0.0.0.0:80");
 
 // Add services to the container.
 builder.Services.AddControllers();

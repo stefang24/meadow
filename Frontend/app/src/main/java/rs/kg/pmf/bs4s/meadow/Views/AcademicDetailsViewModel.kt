@@ -18,7 +18,7 @@ import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.utils.ImageUtils
-import rs.kg.pmf.bs4s.meadow.managers.LocationManager
+import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 
 data class University(val id: Int, val name: String)
 data class Faculty(val id: Int, val name: String)
