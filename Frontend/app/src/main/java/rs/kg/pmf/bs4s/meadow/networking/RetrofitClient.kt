@@ -13,7 +13,6 @@ import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.Services.NotificationApiService
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import java.util.concurrent.TimeUnit
-import rs.kg.pmf.bs4s.meadow.Services.AcademicService
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.Services.LookupApi
 import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
@@ -104,6 +103,10 @@ object RetrofitClient {
         get() = if (::notificationApiService.isInitialized) notificationApiService
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
 
+    val meetingsApi: MeetingsApi
+        get() = if (::meetingsApiImpl.isInitialized) meetingsApiImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
     /**
       Location Service za slanje lokacije
      */
@@ -124,11 +127,6 @@ object RetrofitClient {
     val lookupApi: LookupApi
         get() = if (::lookupApiImpl.isInitialized) lookupApiImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
-
-    val meetingsApi: MeetingsApi
-        get() = if (::meetingsApiImpl.isInitialized) meetingsApiImpl
-        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
-
 
     val recommendationService: RecommendationApi
         get() = if (::recommendationApiService.isInitialized) recommendationApiService

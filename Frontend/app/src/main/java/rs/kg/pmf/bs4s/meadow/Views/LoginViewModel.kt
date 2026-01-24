@@ -73,11 +73,14 @@ class LoginViewModel(
                     prefsManager.saveUserId(response.body()!!.id)
                     prefsManager.saveUserRole(response.body()!!.role)
                     prefsManager.saveRefreshToken(response.body()!!.refreshToken)
+
                     val fcmToken = prefsManager.getFcmToken()
                     if (fcmToken != null) {
                         sendTokenToServer(fcmToken)
                     }
                     Log.d("", response.body()!!.jwt)
+                    Log.d("", response.body()!!.id.toString())
+
                     Log.d("LOGIN", "📍 LOCATION TRACKING:")
                     try {
                         LocationManager.onUserLoggedIn(context)

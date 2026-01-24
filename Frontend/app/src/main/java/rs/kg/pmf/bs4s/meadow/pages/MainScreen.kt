@@ -55,8 +55,6 @@ import rs.kg.pmf.bs4s.meadow.pages.EditMeetingScreen
 import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
-
-import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
 import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.Login

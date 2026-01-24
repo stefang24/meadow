@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 [ApiController]
 [Route("api/meetings")]
-//[Authorize]
+[Authorize]
 public class MeetingsController : ControllerBase
 {
     private readonly MeadowDbContext _context;
@@ -241,6 +241,7 @@ public class MeetingsController : ControllerBase
 
         return Ok(response);
     }
+
     [HttpGet]
     public async Task<IActionResult> GetAllMeetings()
     {

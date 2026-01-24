@@ -196,17 +196,7 @@ namespace Meadow.Controllers
             {
                 var result = await _userService.LoginAsync(request);
 
-                if (!result.Success)
-                {
-                    return Unauthorized(new { message = result.Message });
-                }
-
-                return Ok(new
-                {
-                    message = result.Message,
-                    jwtToken = result.JwtToken,
-                    refreshToken = result.RefreshToken
-                });
+                return Ok(result);
             }
             catch (Exception ex)
             {

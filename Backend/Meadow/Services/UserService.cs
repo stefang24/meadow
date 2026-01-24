@@ -433,27 +433,33 @@ namespace Meadow.Services
         {
             var existingUser = await _repository.GetByEmailAsync(request.Email);
 
-            if (user == null)
+            if (existingUser == null)
                 return null;
 
-            if (!user.Verified)
+            if (!existingUser.Verified)
                 return null;
             if (existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
             {
                 bool banned = existingUser.IsBanned;
-                var jwtToken = GenerateJwtToken(user, _jwtSettings);
+                var jwtToken = GenerateJwtToken(existingUser, _jwtSettings);
                 var refreshToken = GenerateRefreshToken();
 
-                user.RefreshToken = refreshToken;
-                user.RefreshTokenCreated = DateTime.UtcNow;
-                user.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
+                existingUser.RefreshToken = refreshToken;
+                existingUser.RefreshTokenCreated = DateTime.UtcNow;
+                existingUser.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
 
-                await _repository.UpdateUserAsync(user);
-                return new LoginResponse { Id = existingUser.Id, Jwt = GenerateJwtToken(existingUser, _jwtSettings), Role  = existingUser.Role, isBanned = banned };
+                await _repository.UpdateUserAsync(existingUser);
+                return new LoginResponse { 
+                    Id = existingUser.Id, 
+                    Jwt = GenerateJwtToken(existingUser, _jwtSettings), 
+                    Role  = existingUser.Role, 
+                    isBanned = banned,
+                    RefreshToken = refreshToken,
+                    
+                };
             }
-            return null;
 
-            
+            return null;
         }
 
         public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto)
