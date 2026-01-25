@@ -5,5 +5,6 @@ data class Interest(
     val id: Long,
     val name: String,
     val category: String,
+    val iconUrl: String?,
     val userInterests: List<UserInterest> = emptyList()
 )
