@@ -339,6 +339,65 @@ fun CreateMeetingScreen(
                 }
             }
 
+            // Gender Preference (NEW)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Preferencija pola (opciono)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = preferredGender == 0,
+                            onClick = { preferredGender = 0 },
+                            label = { Text("Svejedno") },
+                            leadingIcon = if (preferredGender == 0) {
+                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
+                            } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PurplePrimary,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = preferredGender == 1,
+                            onClick = { preferredGender = 1 },
+                            label = { Text("Muški") },
+                            leadingIcon = if (preferredGender == 1) {
+                                { Icon(Icons.Default.Man, null, Modifier.size(18.dp)) }
+                            } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PurplePrimary,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = preferredGender == 2,
+                            onClick = { preferredGender = 2 },
+                            label = { Text("Ženski") },
+                            leadingIcon = if (preferredGender == 2) {
+                                { Icon(Icons.Default.Woman, null, Modifier.size(18.dp)) }
+                            } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PurplePrimary,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             // Interests
             Card(
                 modifier = Modifier
@@ -393,8 +452,8 @@ fun CreateMeetingScreen(
                 }
             }
 
-            // Visibility (for group meetings)
-            if (meetingFormat == 1) {
+            // Visibility and Invites - UPDATED to include 1-on-1
+            if (meetingFormat == 1 || (meetingFormat == 0 && meetingVisibility == "Private")) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -403,36 +462,43 @@ fun CreateMeetingScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Vidljivost", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(Modifier.height(12.dp))
+                        // Only show visibility toggle for group meetings
+                        if (meetingFormat == 1) {
+                            Text("Vidljivost", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Spacer(Modifier.height(12.dp))
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = meetingVisibility == "Public",
-                                onClick = { meetingVisibility = "Public" },
-                                label = { Text("Javno") },
-                                leadingIcon = if (meetingVisibility == "Public") {
-                                    { Icon(Icons.Default.Public, null, Modifier.size(18.dp)) }
-                                } else null,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PurplePrimary,
-                                    selectedLabelColor = Color.White
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = meetingVisibility == "Public",
+                                    onClick = { meetingVisibility = "Public" },
+                                    label = { Text("Javno") },
+                                    leadingIcon = if (meetingVisibility == "Public") {
+                                        { Icon(Icons.Default.Public, null, Modifier.size(18.dp)) }
+                                    } else null,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = PurplePrimary,
+                                        selectedLabelColor = Color.White
+                                    )
                                 )
-                            )
-                            FilterChip(
-                                selected = meetingVisibility == "Private",
-                                onClick = { meetingVisibility = "Private" },
-                                label = { Text("Privatno") },
-                                leadingIcon = if (meetingVisibility == "Private") {
-                                    { Icon(Icons.Default.Lock, null, Modifier.size(18.dp)) }
-                                } else null,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PurplePrimary,
-                                    selectedLabelColor = Color.White
+                                FilterChip(
+                                    selected = meetingVisibility == "Private",
+                                    onClick = { meetingVisibility = "Private" },
+                                    label = { Text("Privatno") },
+                                    leadingIcon = if (meetingVisibility == "Private") {
+                                        { Icon(Icons.Default.Lock, null, Modifier.size(18.dp)) }
+                                    } else null,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = PurplePrimary,
+                                        selectedLabelColor = Color.White
+                                    )
                                 )
-                            )
+                            }
+                        } else {
+                            // For 1-on-1, just show title
+                            Text("Pozivnice", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
 
+                        // Show invite button for private meetings (both group and 1-on-1)
                         if (meetingVisibility == "Private") {
                             Spacer(Modifier.height(12.dp))
                             Button(
@@ -454,7 +520,12 @@ fun CreateMeetingScreen(
                             ) {
                                 Icon(Icons.Default.PersonSearch, null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Pozovi korisnike (${selectedInvitees.size})")
+                                Text(
+                                    if (meetingFormat == 0)
+                                        "Pozovi korisnika (${selectedInvitees.size})"
+                                    else
+                                        "Pozovi korisnike (${selectedInvitees.size})"
+                                )
                             }
                         }
                     }
@@ -577,8 +648,12 @@ fun CreateMeetingScreen(
                         !isOnline && location.isBlank() -> "Unesite lokaciju"
                         isOnline && onlineLink.isBlank() -> "Unesite link"
                         selectedInterests.isEmpty() -> "Izaberite bar jedno interesovanje"
-                        meetingVisibility == "Private" && selectedInvitees.isEmpty() ->
-                            "Pozovite bar jednog korisnika za privatni sastanak"
+                        meetingVisibility == "Private" && selectedInvitees.isEmpty() -> {
+                            if (meetingFormat == 0)
+                                "Pozovite korisnika za privatni sastanak 1-na-1"
+                            else
+                                "Pozovite bar jednog korisnika za privatni sastanak"
+                        }
                         else -> null
                     }
 
@@ -764,14 +839,18 @@ private fun UserPickerDialogWithSearch(
                             Text(
                                 if (searchQuery.isBlank())
                                     "Nema pronađenih korisnika"
-
                                 else
                                     "Nema rezultata za \"$searchQuery\"",
                                 color = Color.Gray,
                                 textAlign = TextAlign.Center
                             )
-                            Text("Pokušaj da uneseš naslov i izabereš interese",
-                                color = Color.Gray, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Pokušaj da uneseš naslov i izabereš interese",
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 } else {
