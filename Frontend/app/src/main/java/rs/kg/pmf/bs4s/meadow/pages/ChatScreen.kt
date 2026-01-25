@@ -3,6 +3,7 @@ package rs.kg.pmf.bs4s.meadow.pages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -11,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,6 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.Services.ParticipantResponse
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
 import rs.kg.pmf.bs4s.meadow.repository.ChatRepository
@@ -77,6 +80,26 @@ fun ChatScreen(
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
     val imeHeight = with(density) { imeInsets.getBottom(density).toDp() }
+
+    var showMembersSheet by remember { mutableStateOf(false) }
+    var chatMembers by remember { mutableStateOf<List<ParticipantResponse>>(emptyList()) }
+    var membersLoading by remember { mutableStateOf(false) }
+
+    fun loadChatMembers() {
+        membersLoading = true
+        coroutineScope.launch {
+            try {
+                val result = repository.getChatDetails(chatId)
+                result.onSuccess { details ->
+                    chatMembers = details.participants
+                }
+            } catch (e: Exception) {
+                // Handle error
+            } finally {
+                membersLoading = false
+            }
+        }
+    }
 
     // Auto-scroll kada se tastatura otvori
     LaunchedEffect(imeHeight) {
@@ -198,7 +221,11 @@ fun ChatScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,) {
                         AsyncImage(
                             model = BASE_IMAGE_URL + chatImage,
                             contentDescription = "Chat Avatar",
@@ -229,6 +256,21 @@ fun ChatScreen(
                                     text = "${typingUsers.values.first()} piše...",
                                     fontSize = 12.sp,
                                     color = Color.White
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        if (chatType == "Group") {
+                            IconButton(
+                                onClick = {
+                                    showMembersSheet = true
+                                    loadChatMembers()
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Group,
+                                    contentDescription = "Members",
+                                    tint = Color.White
                                 )
                             }
                         }
@@ -398,6 +440,24 @@ fun ChatScreen(
                 }
             }
         }
+
+        if (showMembersSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showMembersSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                ChatMembersContent(
+                    chatName = chatName,
+                    members = chatMembers,
+                    isLoading = membersLoading,
+                    onMemberClick = { member ->
+                        showMembersSheet = false
+                        navController.navigate(Routes.profile(member.userId))
+                    },
+                    onDismiss = { showMembersSheet = false }
+                )
+            }
+        }
     }
 }
 
@@ -511,5 +571,150 @@ private fun formatMessageTime(timestamp: String): String {
         }
     } catch (e: Exception) {
         ""
+    }
+}
+
+// ================================================
+// MEMBERS BOTTOM SHEET CONTENT
+// ================================================
+@Composable
+fun ChatMembersContent(
+    chatName: String,
+    members: List<ParticipantResponse>,
+    isLoading: Boolean,
+    onMemberClick: (ParticipantResponse) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+    ) {
+        // Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = chatName,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${members.size} members",
+                    fontSize = 14.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+
+        Divider()
+
+        // Members List
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(members) { member ->
+                    MemberListItem(
+                        member = member,
+                        onClick = { onMemberClick(member) }
+                    )
+                    Divider()
+                }
+            }
+        }
+    }
+}
+
+// ================================================
+// MEMBER LIST ITEM
+// ================================================
+@Composable
+fun MemberListItem(
+    member: ParticipantResponse,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Member Avatar
+        Box {
+            AsyncImage(
+                model = BASE_IMAGE_URL + member.picture,
+                contentDescription = "${member.firstName} ${member.lastName}",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+
+            // Online indicator
+            if (member.isOnline) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(Color(0xFF4CAF50))
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        // Member Info
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${member.firstName} ${member.lastName}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+
+                if (member.isAdmin) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = "Admin",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = if (member.isOnline) "Online" else "Offline",
+                fontSize = 13.sp,
+                color = if (member.isOnline) Color(0xFF4CAF50) else Color.Gray
+            )
+        }
     }
 }

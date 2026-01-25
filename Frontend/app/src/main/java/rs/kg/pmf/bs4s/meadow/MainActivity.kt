@@ -83,10 +83,8 @@ val retrofit: Retrofit = Retrofit.Builder()
     .build()
 
 val userService: UserService = retrofit.create(UserService::class.java)
-val userSearchApi: UserSearchApi = retrofit.create(UserSearchApi::class.java)
-val lookupApi: LookupApi = retrofit.create(LookupApi::class.java)
 
-val searchService: SearchService = SearchService(userSearchApi, lookupApi)
+val searchService: SearchService = SearchService()
 
 val searchViewModelFactory = SearchViewModelFactory(searchService)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)

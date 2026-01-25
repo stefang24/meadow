@@ -481,9 +481,10 @@ namespace Meadow.Services
             return null;
         }
 
-        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto)
+        public async Task<PaginationResponse<UserSearchResponseDto>> SearchUsersAsync(UserSearchRequestDto searchDto,
+    long currentUserId)
         {
-            var (users, totalCount) = await _repository.SearchUsersAsync(searchDto);
+            var (users, totalCount) = await _repository.SearchUsersAsync(searchDto, currentUserId);
             var userDtos = _mapper.Map<List<UserSearchResponseDto>>(users);
 
             var response = new PaginationResponse<UserSearchResponseDto>

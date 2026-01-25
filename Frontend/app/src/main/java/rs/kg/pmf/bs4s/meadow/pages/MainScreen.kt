@@ -37,7 +37,6 @@ import rs.kg.pmf.bs4s.meadow.Views.CreateMeetingViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.MeetingDetailsViewModelFactory
-import rs.kg.pmf.bs4s.meadow.lookupApi
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.CreateMeetingScreen

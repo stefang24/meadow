@@ -164,78 +164,63 @@ namespace Meadow.Repositories
             }
         }
 
-        public async Task<Tuple<List<User>, int>> SearchUsersAsync(UserSearchRequestDto searchDto)
+        public async Task<(List<User>, int)> SearchUsersAsync(UserSearchRequestDto searchDto, long currentUserId)
         {
-            IQueryable<User> query = _context.Users
+            var blockedUserIds = await GetBlockedUserIdsAsync(currentUserId);
+
+            var query = _context.Users
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp!.Faculty)
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp!.StudyProgram)
+                .Include(u => u.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp!.Faculty.University)
                 .Include(u => u.UserInterests)
                     .ThenInclude(ui => ui.Interest)
-                .Include(u => u.FacultyStudyProgram)
-                    .ThenInclude(fsp => fsp.Faculty)
-                        .ThenInclude(f => f.University)
-                .Include(u => u.FacultyStudyProgram)
-                    .ThenInclude(fsp => fsp.StudyProgram);
+                .Where(u => u.Id != currentUserId)
+                .Where(u => !blockedUserIds.Contains(u.Id))
+                .AsQueryable();
+
+            Console.WriteLine("AAAAAAAAAAAAA");
+            Console.WriteLine(currentUserId);
 
             if (searchDto.Cities != null && searchDto.Cities.Any())
-            {
-                query = query.Where(u => searchDto.Cities.Contains(u.City));
-            }
+                query = query.Where(u => searchDto.Cities.Contains(u.City!));
 
             if (searchDto.Genders != null && searchDto.Genders.Any())
-            {
-                query = query.Where(u => searchDto.Genders.Contains(u.Gender));
-            }
+                query = query.Where(u => searchDto.Genders.Contains(u.Gender!));
 
             if (searchDto.StudyLevels != null && searchDto.StudyLevels.Any())
-            {
-                query = query.Where(u => searchDto.StudyLevels.Contains(u.StudyLevel));
-            }
+                query = query.Where(u => searchDto.StudyLevels.Contains(u.StudyLevel!));
 
-            bool hasUniversityFilter = searchDto.UniversityIds != null && searchDto.UniversityIds.Any();
-            bool hasFacultyFilter = searchDto.FacultyNames != null && searchDto.FacultyNames.Any();
+            if (searchDto.UniversityIds != null && searchDto.UniversityIds.Any())
+                query = query.Where(u => u.FacultyStudyProgram != null &&
+                                       searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
 
-            if (hasUniversityFilter && hasFacultyFilter)
-            {
-                query = query.Where(u => u.FacultyStudyProgram != null
-                                      && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name)
-                                      && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
-            }
-            else if (hasFacultyFilter)
-            {
-                query = query.Where(u => u.FacultyStudyProgram != null
-                                      && searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name));
-            }
-            else if (hasUniversityFilter)
-            {
-                query = query.Where(u => u.FacultyStudyProgram != null
-                                      && searchDto.UniversityIds.Contains(u.FacultyStudyProgram.Faculty.UniversityId));
-            }
+            if (searchDto.FacultyNames != null && searchDto.FacultyNames.Any())
+                query = query.Where(u => u.FacultyStudyProgram != null &&
+                                       searchDto.FacultyNames.Contains(u.FacultyStudyProgram.Faculty.Name));
 
             if (searchDto.InterestNames != null && searchDto.InterestNames.Any())
-            {
-                query = query.Where(u => u.UserInterests
-                    .Any(ui => searchDto.InterestNames.Select(n => n.ToLower()).Contains(ui.Interest.Name.ToLower())));
-            }
+                query = query.Where(u => u.UserInterests!.Any(ui =>
+                    searchDto.InterestNames.Contains(ui.Interest.Name)));
 
             if (searchDto.ActivityTypes != null && searchDto.ActivityTypes.Any())
-            {
-                query = query.Where(u => u.UserInterests
-                    .Any(ui => searchDto.ActivityTypes.Contains(ui.Interest.Category)));
-            }
+                query = query.Where(u => u.UserInterests!.Any(ui =>
+                    searchDto.ActivityTypes.Contains(ui.Interest.Category)));
 
-            int totalCount = await query.CountAsync();
+            var totalCount = await query.CountAsync();
 
-            query = query.OrderBy(u => u.FirstName);
-
-            var paginatedQuery = query
+            var users = await query
+                .OrderBy(u => u.Id)
                 .Skip((searchDto.PageNumber - 1) * searchDto.PageSize)
-                .Take(searchDto.PageSize);
+                .Take(searchDto.PageSize)
+                .ToListAsync();
 
-            var users = await paginatedQuery.ToListAsync();
-
-            return new Tuple<List<User>, int>(users, totalCount);
+            return (users, totalCount);
         }
 
-         public async Task<User?> GetUserByPasswordResetTokenAsync(string token)
+        public async Task<User?> GetUserByPasswordResetTokenAsync(string token)
         {
             return await _context.Users.FirstOrDefaultAsync(u => u.PasswordResetToken == token);
         }
@@ -277,8 +262,10 @@ namespace Meadow.Repositories
            double radiusInKm = 1.0,
            NearbyUsersFilterDto? filters = null)
         {
+          
             try
             {
+                var blockedUserIds = await GetBlockedUserIdsAsync(currentUserId);
                 var currentUser = await _context.Users.FindAsync(currentUserId);
 
                 if (currentUser == null || !currentUser.Latitude.HasValue || !currentUser.Longitude.HasValue)
@@ -292,18 +279,16 @@ namespace Meadow.Repositories
                 var sixtyMinutesAgo = DateTime.UtcNow.AddMinutes(-60);
 
                 var query = _context.Users
-                    .Where(u => u.Id != currentUserId
-                             && u.Latitude.HasValue
-                             && u.Longitude.HasValue
-                             && u.LastLocationUpdate.HasValue
-                             && u.LastLocationUpdate >= sixtyMinutesAgo)
                     .Include(u => u.FacultyStudyProgram)
-                        .ThenInclude(fsp => fsp.Faculty)
+                        .ThenInclude(fsp => fsp!.Faculty)
                             .ThenInclude(f => f.University)
                     .Include(u => u.FacultyStudyProgram)
-                        .ThenInclude(fsp => fsp.StudyProgram)
+                        .ThenInclude(fsp => fsp!.StudyProgram)
                     .Include(u => u.UserInterests)
                         .ThenInclude(ui => ui.Interest)
+                    .Where(u => u.Id != currentUserId)
+                    .Where(u => !blockedUserIds.Contains(u.Id))
+                    .Where(u => u.Latitude != null && u.Longitude != null)
                     .AsQueryable();
 
                 if (filters != null)
@@ -563,6 +548,17 @@ namespace Meadow.Repositories
         {
             return await _context.Users
                 .FirstOrDefaultAsync(x => x.Email == email);
+        }
+
+        public async Task<List<long>> GetBlockedUserIdsAsync(long userId)
+        {
+            var blockedUserIds = await _context.UserBlocks
+                .Where(b => b.BlockerId == userId || b.BlockedId == userId)
+                .Select(b => b.BlockerId == userId ? b.BlockedId : b.BlockerId)
+                .Distinct()
+                .ToListAsync();
+
+            return blockedUserIds;
         }
     }
 }

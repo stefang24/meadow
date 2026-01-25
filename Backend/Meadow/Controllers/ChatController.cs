@@ -45,6 +45,12 @@ namespace Meadow.Controllers
 
             try
             {
+                var blockedUserIds = await _context.UserBlocks
+                    .Where(b => b.BlockerId == userId || b.BlockedId == userId)
+                    .Select(b => b.BlockerId == userId ? b.BlockedId : b.BlockerId)
+                    .Distinct()
+                    .ToListAsync();
+
                 var chats = await _context.ChatParticipants
                     .Where(cp => cp.UserId == userId && cp.LeftAt == null)
                     .Include(cp => cp.Chat)
@@ -93,7 +99,12 @@ namespace Meadow.Controllers
                     .OrderByDescending(c => c.lastMessageTime)
                     .ToListAsync();
 
-                return Ok(chats);
+                var filteredChats = chats
+                    .Where(c => c.chatType != "Private" ||
+                               !blockedUserIds.Contains(c.recipientUserId))
+                    .ToList();
+
+                return Ok(filteredChats);
             }
             catch (Exception ex)
             {

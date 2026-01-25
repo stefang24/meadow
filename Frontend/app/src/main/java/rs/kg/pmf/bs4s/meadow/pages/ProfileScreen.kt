@@ -63,14 +63,18 @@ import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.components.BlockUserDialog
 import rs.kg.pmf.bs4s.meadow.components.ReportUserDialog
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
-
-
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,12 +85,39 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     val context = LocalContext.current
 
     val prefsManager = remember { SharedPreferencesManager(context) }
+    val currentUserId = prefsManager.getUserId()
+
+    var isBlocked by remember { mutableStateOf(false) }
+    var iBlockedThem by remember { mutableStateOf(false) }
+    var theyBlockedMe by remember { mutableStateOf(false) }
+    var blockCheckLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(key1 = Unit) {
         viewModel.fetchUserProfile(id)
+
+        if (id != currentUserId) {
+            blockCheckLoading = true
+            try {
+                val response = RetrofitClient.securityService.isBlocked(id)
+                if (response.isSuccessful) {
+                    val body = response.body()
+                    iBlockedThem = body?.get("iBlockedThem") as? Boolean ?: false
+                    theyBlockedMe = body?.get("theyBlockedMe") as? Boolean ?: false
+                    isBlocked = iBlockedThem || theyBlockedMe
+                    Log.d("ProfileScreen", "Block status: iBlockedThem=$iBlockedThem, theyBlockedMe=$theyBlockedMe")
+                }
+            } catch (e: Exception) {
+                Log.e("ProfileScreen", "Error checking block status", e)
+            } finally {
+                blockCheckLoading = false
+            }
+        } else {
+            blockCheckLoading = false
+        }
+
     }
 
-
+    var showAfterMessage by remember { mutableStateOf(false) }
 
     var showReportDialog by remember { mutableStateOf(false) }
     var showBlockDialog by remember { mutableStateOf(false) }
@@ -133,7 +164,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     ) { uri: Uri? ->
         selectedImageUri = uri
     }
-
+    val coroutineScope = rememberCoroutineScope()
     LaunchedEffect(userProfile?.picture) {
         if (userProfile?.picture != null) {
             profileImageUrl = BASE_IMAGE_URL + userProfile!!.picture
@@ -168,6 +199,62 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
         userProfile!!.studyLevel = editedStudyLevel
         viewModel.updateProfile(userProfile!!);
         isEditing = !isEditing;
+    }
+
+    var showUnblockDialog by remember { mutableStateOf(false) }
+
+    if (isBlocked && !blockCheckLoading) {
+        BlockedProfileScreen(
+            userName = userProfile?.let { "${it.firstName} ${it.lastName}" } ?: "User",
+            iBlockedThem = iBlockedThem,
+            theyBlockedMe = theyBlockedMe,
+            onUnblock = {
+                showUnblockDialog = true
+            },
+            onBack = {
+                navController.popBackStack()
+            }
+        )
+
+        // ✅ UNBLOCK DIALOG
+        if (showUnblockDialog) {
+            AlertDialog(
+                onDismissRequest = { showUnblockDialog = false },
+                title = { Text("Unblock User") },
+                text = { Text("Are you sure you want to unblock this user?") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                try {
+                                    val response = RetrofitClient.securityService.unblockUser(
+                                        mapOf("userIdToUnblock" to id)
+                                    )
+                                    if (response.isSuccessful) {
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                            isBlocked = false
+                                            iBlockedThem = false
+                                            showUnblockDialog = false
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    Log.e("ProfileScreen", "Error unblocking user", e)
+                                }
+                            }
+                        }
+                    ) {
+                        Text("Unblock")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showUnblockDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        return
     }
 
     Scaffold(
@@ -404,7 +491,34 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                     userId = userProfile!!.id,
                                     userName = userProfile!!.firstName + " " + userProfile!!.lastName,
                                     onDismiss = { showBlockDialog = false },
-                                    onBlockSuccess = {}
+                                    onBlockSuccess = {
+                                        coroutineScope.launch {
+                                            showAfterMessage = true
+                                            delay(3000)
+                                            navController.navigate(Routes.HomeTab) {
+                                                popUpTo(0) { inclusive = true }
+                                            }
+                                        }
+
+                                    }
+                                )
+                            }
+                            if(showAfterMessage){
+                                AlertDialog(
+                                    onDismissRequest = { },
+                                    title = { Text("✅ Uspešno") },
+                                    text = {
+                                        Text("Povratak na početni ekran...")
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            navController.navigate(Routes.HomeTab) {
+                                                popUpTo(0) { inclusive = true }
+                                            }
+                                        }) {
+                                            Text("Idi odmah")
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -987,4 +1101,76 @@ fun PasswordTextField(value: String, onValueChange: (String) -> Unit, label: Str
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
     )
+}
+
+@Composable
+fun BlockedProfileScreen(
+    userName: String,
+    iBlockedThem: Boolean,
+    theyBlockedMe: Boolean,
+    onUnblock: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(OffWhite)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Block,
+            contentDescription = null,
+            modifier = Modifier.size(100.dp),
+            tint = Color.Gray
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            text = if (iBlockedThem) "You blocked $userName" else "$userName blocked you",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            color = Black
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = when {
+                iBlockedThem -> "You won't see each other in search or recommendations. You cannot send messages to each other."
+                theyBlockedMe -> "This user cannot see your profile or send you messages."
+                else -> "You are blocked from viewing this profile."
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = Black.copy(alpha = 0.6f),
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(32.dp))
+
+        if (iBlockedThem) {
+            Button(
+                onClick = onUnblock,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PurplePrimary
+                )
+            ) {
+                Text("Unblock User")
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+
+        OutlinedButton(
+            onClick = onBack,
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = Black
+            )
+        ) {
+            Text("Go Back")
+        }
+    }
 }

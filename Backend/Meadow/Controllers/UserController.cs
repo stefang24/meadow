@@ -3,6 +3,7 @@ using Meadow.Models.DTOs;
 using Meadow.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Meadow.Controllers
 {
@@ -15,6 +16,15 @@ namespace Meadow.Controllers
         public UserController(UserService userService)
         {
             _userService = userService;
+        }
+
+        private long GetUserId()
+        {
+            var userIdClaim = User.FindFirst("userId")?.Value
+                           ?? User.FindFirst("sub")?.Value
+                           ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            return long.TryParse(userIdClaim, out var userId) ? userId : 0;
         }
 
         [Authorize]
@@ -88,6 +98,7 @@ namespace Meadow.Controllers
         [ProducesResponseType(typeof(PaginationResponse<UserSearchResponseDto>), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(500)]
+        [Authorize]
         public async Task<IActionResult> SearchUsers([FromQuery] UserSearchRequestDto searchDto)
         {
             if (searchDto.PageNumber < 1)
@@ -101,7 +112,10 @@ namespace Meadow.Controllers
 
             try
             {
-                var response = await _userService.SearchUsersAsync(searchDto);
+                var userId = GetUserId();
+
+
+                var response = await _userService.SearchUsersAsync(searchDto, userId);
                 return Ok(response);
             }
             catch (Exception ex)

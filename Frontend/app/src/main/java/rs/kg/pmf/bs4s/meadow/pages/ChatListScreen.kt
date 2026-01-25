@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -148,7 +150,16 @@ fun ChatListScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = Color.White
-                )
+                ),
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
+                    }
+                }
             )
         }
     ) { padding ->
@@ -307,39 +318,28 @@ fun EmptyChatsView(modifier: Modifier = Modifier) {
 }
 
 private fun formatTime(timestamp: String?): String {
-    if (timestamp == null) return ""
-
-    try {
+    return try {
         val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+        sdf.timeZone = TimeZone.getTimeZone("UTC")
         val date = sdf.parse(timestamp) ?: return ""
 
         val now = Calendar.getInstance()
-        val messageTime = Calendar.getInstance().apply {
-            time = date
-        }
+        val messageTime = Calendar.getInstance().apply { time = date }
 
-        return when {
-            // Today - show time
+        when {
             now.get(Calendar.DAY_OF_YEAR) == messageTime.get(Calendar.DAY_OF_YEAR) &&
                     now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
                 SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
             }
-            // Yesterday
             now.get(Calendar.DAY_OF_YEAR) - 1 == messageTime.get(Calendar.DAY_OF_YEAR) &&
                     now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
-                "Juče"
+                "Juče " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
             }
-            // This week
-            now.get(Calendar.WEEK_OF_YEAR) == messageTime.get(Calendar.WEEK_OF_YEAR) &&
-                    now.get(Calendar.YEAR) == messageTime.get(Calendar.YEAR) -> {
-                SimpleDateFormat("EEE", Locale.getDefault()).format(date)
-            }
-            // Older
             else -> {
-                SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(date)
+                SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(date)
             }
         }
     } catch (e: Exception) {
-        return ""
+        ""
     }
 }

@@ -114,6 +114,17 @@ namespace Meadow.Hubs
         {
             var senderId = GetUserId();
 
+            var isBlocked = await _context.UserBlocks
+                .AnyAsync(b => (b.BlockerId == senderId && b.BlockedId == recipientUserId) ||
+                              (b.BlockerId == recipientUserId && b.BlockedId == senderId));
+
+            if (isBlocked)
+            {
+                await Clients.Caller.SendAsync("Error", "Cannot send message to this user");
+                _logger.LogWarning($"User {senderId} tried to message blocked user {recipientUserId}");
+                return;
+            }
+
             if (senderId <= 0) return;
 
             var chat = await GetOrCreatePrivateChat(senderId, recipientUserId);
