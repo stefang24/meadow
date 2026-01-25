@@ -73,9 +73,9 @@ import kotlinx.coroutines.launch
 //const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10036/" //Deploy
 //const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10036" //Deploy
 //const val BASE_URL = "http://10.0.2.2:5051/" //Base
-const val BASE_URL = "http://192.168.0.26:5000/" // Za docker
+const val BASE_URL = "http://192.168.1.5:5051/" // Za docker
 
-const val BASE_IMAGE_URL = "http://192.168.0.26:5000"
+const val BASE_IMAGE_URL = "http://192.168.1.5:5051"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)

@@ -104,10 +104,15 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
         }
     }
 
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
     Scaffold(
         bottomBar = {
             // ⭐ ALWAYS SHOW BOTTOM BAR
-            BottomBar(navController = navController)
+            if (currentRoute?.startsWith("chat/") != true) {
+                BottomBar(navController = navController)
+            }
         }
     ) { paddingValues ->
         NavHost(

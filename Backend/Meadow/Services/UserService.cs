@@ -116,7 +116,7 @@ namespace Meadow.Services
         public async Task<string> UploadProfilePictureAsync(long userId, IFormFile file)
         {
             // CV MODERATION - Koristi MLService
-            try
+            /*try
             {
                 var moderationResult = await _mlService.AnalyzeImageAsync(file);
 
@@ -139,7 +139,7 @@ namespace Meadow.Services
             {
                 Console.WriteLine($"[UserService] Error during image moderation for user {userId}: {ex.Message}");
                 return "ERROR: Greška pri proveri slike. Molimo pokušajte ponovo.";
-            }
+            }*/
 
             var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
             if (!Directory.Exists(uploadsFolder))
@@ -176,6 +176,7 @@ namespace Meadow.Services
 
             user.Picture = dbPath;
             await _repository.SaveChangesAsync();
+            Console.WriteLine(dbPath);
 
             return dbPath;
         }
@@ -284,7 +285,12 @@ namespace Meadow.Services
                 );
 
                 Console.WriteLine($"[UserService] ✅ Novi korisnik registrovan: {userEntity.Email}");
-                return _mapper.Map<UserResponseDto>(insertedUser);
+
+                return new UserResponseDto
+                {
+                    Email = insertedUser.Email,
+                    Id = insertedUser.Id,
+                };
             }
 
             return null;
@@ -526,7 +532,7 @@ namespace Meadow.Services
                 if (image != null && image.Length > 0)
                 {
                     // CV MODERATION - Koristi MLService
-                    try
+                    /*try
                     {
                         var moderationResult = await _mlService.AnalyzeImageAsync(image);
 
@@ -548,7 +554,7 @@ namespace Meadow.Services
                     {
                         Console.WriteLine($"[UserService] Error during CV moderation in SubmitAcademicDetails: {ex.Message}");
                         return (false, "Greška pri proveri slike. Molimo pokušajte ponovo.", null);
-                    }
+                    }*/
 
                     // Save image
                     var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
@@ -600,7 +606,7 @@ namespace Meadow.Services
                 await _repository.SaveChangesAsync();
 
                 // Generate embeddings for new user profile (fire-and-forget)
-                _ = Task.Run(async () =>
+                /*_ = Task.Run(async () =>
                 {
                     try
                     {
@@ -619,7 +625,7 @@ namespace Meadow.Services
                     {
                         Console.WriteLine($"[UserService] Error generating embeddings: {ex.Message}");
                     }
-                });
+                });*/
 
                 return (true, "Uspešno sačuvano.", profileImagePath);
             }

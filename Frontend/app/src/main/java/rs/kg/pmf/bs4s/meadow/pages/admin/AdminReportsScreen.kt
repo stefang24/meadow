@@ -341,7 +341,7 @@ fun AdminReportDetailsDialog(
 
                 item {
                     Text("Update Status:", fontWeight = FontWeight.Bold)
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {

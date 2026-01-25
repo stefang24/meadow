@@ -79,6 +79,8 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
         viewModel.fetchUserProfile(id)
     }
 
+
+
     var showReportDialog by remember { mutableStateOf(false) }
     var showBlockDialog by remember { mutableStateOf(false) }
 
@@ -94,6 +96,9 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     var editedGender by rememberSaveable { mutableStateOf("") }
     var editedCity by rememberSaveable { mutableStateOf("") }
     var editedStudyLevel by rememberSaveable { mutableStateOf("") }
+
+    val isUploadingImage by viewModel.isUploadingImage.collectAsState()
+    val uploadError by viewModel.uploadError.collectAsState()
 
     var currentPassword by rememberSaveable { mutableStateOf("") }
     var newPassword by rememberSaveable { mutableStateOf("") }
@@ -120,6 +125,12 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         selectedImageUri = uri
+    }
+
+    LaunchedEffect(userProfile?.picture) {
+        if (userProfile?.picture != null) {
+            profileImageUrl = BASE_IMAGE_URL + userProfile!!.picture
+        }
     }
 
     val filteredFaculties = allFaculties.filter { faculty ->
@@ -258,16 +269,47 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                 if(selectedImageUri != null)
                                 {
                                     Button(
-                                        onClick = { viewModel.updateProfileImage(context, selectedImageUri)
-                                                  selectedImageUri = null},
-                                        modifier = Modifier
-                                            .height(40.dp),
+                                        onClick = {
+                                            viewModel.updateProfileImage(context, selectedImageUri)
+                                            selectedImageUri = null
+                                        },
+                                        modifier = Modifier.height(40.dp),
+                                        enabled = !isUploadingImage,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Yellow,
                                             contentColor = Black
-                                        ), border = BorderStroke(2.dp, Black)
+                                        ),
+                                        border = BorderStroke(2.dp, Black)
                                     ) {
-                                        Text("Azuriraj sliku")
+                                        if (!isUploadingImage) {
+                                            Text("Ažuriraj sliku")
+                                        }
+                                    }
+                                }
+                                if (isUploadingImage) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = Black
+                                    )
+                                    Text("Ažuriranje...")
+                                }
+                                uploadError?.let { error ->
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = error,
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = { viewModel.clearUploadError() },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color.Red,
+                                            contentColor = Color.White
+                                        )
+                                    ) {
+                                        Text("Zatvori")
                                     }
                                 }
                             }

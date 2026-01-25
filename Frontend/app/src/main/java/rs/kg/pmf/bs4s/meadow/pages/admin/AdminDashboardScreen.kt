@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.models.AdminStats
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
@@ -218,7 +219,7 @@ fun AdminDashboardContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            navController.navigate("admin_user_details/${user.userId}")
+                            navController.navigate(Routes.ProfileBase + "/${user.userId}")
                         },
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {

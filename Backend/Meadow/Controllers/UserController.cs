@@ -125,7 +125,7 @@ namespace Meadow.Controllers
                 return Ok(new
                 {
                     message = "Registracija uspešna! Proverite email za verifikaciju.",
-                    user = result
+                    id = result.Id
                 });
             }
             catch (Exception ex)

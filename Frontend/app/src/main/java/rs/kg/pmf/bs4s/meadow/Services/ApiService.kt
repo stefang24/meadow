@@ -1,4 +1,5 @@
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Multipart
@@ -51,7 +52,7 @@ interface ApiService {
     suspend fun uploadProfileImage(
         @Path("userId") userId: Long,
         @Part file: MultipartBody.Part
-    ): String
+    ): ResponseBody
 
     @PUT(value = "api/user/change-password")
     suspend fun changePassword(

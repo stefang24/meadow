@@ -327,7 +327,7 @@ fun AcademicDetailsScreen(
                 viewModel.submitAcademicDetails(
                     onSuccess = {
                         navController.navigate(Routes.Home) {
-                            popUpTo(Routes.Login) { inclusive = true }
+                            popUpTo(0) { inclusive = true }
                         }
                     }
                 )
