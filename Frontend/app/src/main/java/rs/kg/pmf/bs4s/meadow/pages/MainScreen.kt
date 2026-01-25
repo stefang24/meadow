@@ -118,7 +118,7 @@ fun MainScreen(
     Scaffold(
         bottomBar = {
             // ⭐ ALWAYS SHOW BOTTOM BAR
-            if (currentRoute?.startsWith("chat/") != true) {
+            if (currentRoute?.startsWith("chat/") != true && currentRoute?.startsWith("create_meeting") != true) {
                 BottomBar(navController = navController)
             }
         }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -15,8 +17,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,8 +61,22 @@ fun CreateMeetingScreen(
     var meetingVisibility by remember { mutableStateOf("Public") }
     var selectedInvitees by remember { mutableStateOf(setOf<Long>()) }
     var showUserPicker by remember { mutableStateOf(false) }
+    var userSearchQuery by remember { mutableStateOf("") }
 
-    val datePickerState = rememberDatePickerState()
+    // Get current date for validation
+    val today = remember { LocalDate.now() }
+
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = System.currentTimeMillis(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val date = Instant.ofEpochMilli(utcTimeMillis)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+                return !date.isBefore(today)
+            }
+        }
+    )
     var showDatePicker by remember { mutableStateOf(false) }
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
 
@@ -64,6 +86,9 @@ fun CreateMeetingScreen(
     var showEndTimePicker by remember { mutableStateOf(false) }
 
     var validationError by remember { mutableStateOf<String?>(null) }
+
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
 
     // Navigate back on success
     LaunchedEffect(uiState.createdMeetingId) {
@@ -85,13 +110,19 @@ fun CreateMeetingScreen(
                             .toLocalDate()
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text("OK", color = PurplePrimary) }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) { Text("Otkaži") }
             }
         ) {
-            DatePicker(state = datePickerState)
+            DatePicker(
+                state = datePickerState,
+                colors = DatePickerDefaults.colors(
+                    selectedDayContainerColor = PurplePrimary,
+                    todayDateBorderColor = PurplePrimary
+                )
+            )
         }
     }
 
@@ -116,12 +147,14 @@ fun CreateMeetingScreen(
         )
     }
 
-    // User Picker Dialog
+    // User Picker Dialog with Search
     if (showUserPicker) {
-        UserPickerDialog(
+        UserPickerDialogWithSearch(
             matchedUsers = uiState.matchedUsers,
             selectedUserIds = selectedInvitees,
             isLoading = uiState.loadingMatches,
+            searchQuery = userSearchQuery,
+            onSearchQueryChange = { userSearchQuery = it },
             onUserToggle = { userId ->
                 selectedInvitees = if (selectedInvitees.contains(userId)) {
                     selectedInvitees - userId
@@ -129,9 +162,13 @@ fun CreateMeetingScreen(
                     selectedInvitees + userId
                 }
             },
-            onDismiss = { showUserPicker = false },
+            onDismiss = {
+                showUserPicker = false
+                userSearchQuery = ""
+            },
             onConfirm = {
                 showUserPicker = false
+                userSearchQuery = ""
             }
         )
     }
@@ -157,6 +194,7 @@ fun CreateMeetingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding() // Important: adds padding when keyboard is shown
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -174,6 +212,13 @@ fun CreateMeetingScreen(
                 placeholder = { Text("npr. Učenje za kolokvijum iz matematike") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                    }
+                ),
                 colors = TextFieldDefaults.colors(
                     unfocusedContainerColor = Color.White,
                     focusedContainerColor = Color.White,
@@ -294,6 +339,60 @@ fun CreateMeetingScreen(
                 }
             }
 
+            // Interests
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Interesovanja", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.interests.forEach { interest ->
+                            val isSelected = selectedInterests.contains(interest.id)
+                            val bgColor = if (isSelected) {
+                                if (interest.category == InterestTagColors.ACADEMIC_CATEGORY)
+                                    YellowAccent
+                                else
+                                    PurplePrimary
+                            } else {
+                                Color.LightGray
+                            }
+                            val textColor = if (isSelected) {
+                                if (interest.category == InterestTagColors.ACADEMIC_CATEGORY)
+                                    Black
+                                else
+                                    Color.White
+                            } else {
+                                Color.Gray
+                            }
+
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    selectedInterests =
+                                        if (isSelected) selectedInterests - interest.id
+                                        else selectedInterests + interest.id
+                                },
+                                label = { Text(interest.name, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = bgColor,
+                                    selectedLabelColor = textColor
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
             // Visibility (for group meetings)
             if (meetingFormat == 1) {
                 Card(
@@ -362,60 +461,6 @@ fun CreateMeetingScreen(
                 }
             }
 
-            // Interests
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(2.dp, Black, RoundedCornerShape(16.dp)),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Interesovanja", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(Modifier.height(12.dp))
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        uiState.interests.forEach { interest ->
-                            val isSelected = selectedInterests.contains(interest.id)
-                            val bgColor = if (isSelected) {
-                                if (interest.category == InterestTagColors.ACADEMIC_CATEGORY)
-                                    YellowAccent
-                                else
-                                    PurplePrimary
-                            } else {
-                                Color.LightGray
-                            }
-                            val textColor = if (isSelected) {
-                                if (interest.category == InterestTagColors.ACADEMIC_CATEGORY)
-                                    Black
-                                else
-                                    Color.White
-                            } else {
-                                Color.Gray
-                            }
-
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedInterests =
-                                        if (isSelected) selectedInterests - interest.id
-                                        else selectedInterests + interest.id
-                                },
-                                label = { Text(interest.name, fontWeight = FontWeight.Bold) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = bgColor,
-                                    selectedLabelColor = textColor
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
             // Location
             Card(
                 modifier = Modifier
@@ -468,6 +513,14 @@ fun CreateMeetingScreen(
                             label = { Text("Link (Zoom/Teams/Meet)") },
                             placeholder = { Text("https://zoom.us/j/...") },
                             modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus()
+                                }
+                            ),
                             colors = TextFieldDefaults.colors(
                                 unfocusedContainerColor = OffWhite,
                                 focusedContainerColor = OffWhite,
@@ -485,6 +538,14 @@ fun CreateMeetingScreen(
                             label = { Text("Lokacija") },
                             placeholder = { Text("PMF čitaonica, Kafić Centar...") },
                             modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus()
+                                }
+                            ),
                             colors = TextFieldDefaults.colors(
                                 unfocusedContainerColor = OffWhite,
                                 focusedContainerColor = OffWhite,
@@ -495,6 +556,9 @@ fun CreateMeetingScreen(
                 }
             }
 
+            // Add some space before the button to ensure it's visible with keyboard
+            Spacer(Modifier.height(8.dp))
+
             // Create Button
             Button(
                 modifier = Modifier
@@ -502,9 +566,14 @@ fun CreateMeetingScreen(
                     .height(56.dp),
                 enabled = !uiState.isLoading,
                 onClick = {
+                    // Hide keyboard before validation
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+
                     validationError = when {
                         title.isBlank() -> "Unesite naziv"
                         selectedDate == null -> "Izaberite datum"
+                        selectedDate!!.isBefore(today) -> "Datum ne može biti u prošlosti"
                         !isOnline && location.isBlank() -> "Unesite lokaciju"
                         isOnline && onlineLink.isBlank() -> "Unesite link"
                         selectedInterests.isEmpty() -> "Izaberite bar jedno interesovanje"
@@ -543,6 +612,9 @@ fun CreateMeetingScreen(
             // Error messages
             validationError?.let { ErrorCard(it) }
             uiState.error?.let { ErrorCard(it) }
+
+            // Extra padding at bottom for keyboard
+            Spacer(Modifier.height(100.dp))
         }
     }
 }
@@ -589,14 +661,31 @@ private fun TimePickerDialog(
 }
 
 @Composable
-private fun UserPickerDialog(
+private fun UserPickerDialogWithSearch(
     matchedUsers: List<MatchedUserDto>,
     selectedUserIds: Set<Long>,
     isLoading: Boolean,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onUserToggle: (Long) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    // Filter users based on search query
+    val filteredUsers = remember(matchedUsers, searchQuery) {
+        if (searchQuery.isBlank()) {
+            matchedUsers
+        } else {
+            matchedUsers.filter { user ->
+                val fullName = "${user.firstName} ${user.lastName}".lowercase()
+                fullName.contains(searchQuery.lowercase())
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -611,90 +700,159 @@ private fun UserPickerDialog(
         },
         title = { Text("Pozovi korisnike") },
         text = {
-            if (isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = PurplePrimary)
-                }
-            } else if (matchedUsers.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Nema pronađenih korisnika", color = Color.Gray)
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.height(400.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(matchedUsers) { user ->
-                        Card(
-                            onClick = { onUserToggle(user.userId) },
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (selectedUserIds.contains(user.userId))
-                                    PurpleSecondary
-                                else
-                                    Color.White
-                            ),
-                            border = if (selectedUserIds.contains(user.userId))
-                                null
-                            else
-                                CardDefaults.outlinedCardBorder()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    AsyncImage(
-                                        model = if (!user.picture.isNullOrEmpty())
-                                            "$BASE_IMAGE_URL${user.picture}"
-                                        else null,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(SoftPurple)
-                                    )
-                                    Column {
-                                        Text(
-                                            "${user.firstName} ${user.lastName}",
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            "${user.commonInterestCount} zajednička interesovanja",
-                                            fontSize = 12.sp,
-                                            color = Color.Gray
-                                        )
-                                    }
-                                }
-                                if (selectedUserIds.contains(user.userId)) {
-                                    Icon(
-                                        Icons.Default.CheckCircle,
-                                        null,
-                                        tint = PurplePrimary
-                                    )
-                                }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Search Field
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Pretraži po imenu...") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, null, tint = PurplePrimary)
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchQueryChange("") }) {
+                                Icon(Icons.Default.Clear, null)
                             }
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                        }
+                    ),
+                    colors = TextFieldDefaults.colors(
+                        unfocusedContainerColor = OffWhite,
+                        focusedContainerColor = OffWhite,
+                        focusedIndicatorColor = PurplePrimary,
+                        cursorColor = PurplePrimary
+                    )
+                )
+
+                // User List
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = PurplePrimary)
+                    }
+                } else if (filteredUsers.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                Icons.Default.PersonOff,
+                                null,
+                                tint = Color.Gray,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (searchQuery.isBlank())
+                                    "Nema pronađenih korisnika"
+
+                                else
+                                    "Nema rezultata za \"$searchQuery\"",
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center
+                            )
+                            Text("Pokušaj da uneseš naslov i izabereš interese",
+                                color = Color.Gray, textAlign = TextAlign.Center)
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.height(400.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filteredUsers) { user ->
+                            UserPickerItem(
+                                user = user,
+                                isSelected = selectedUserIds.contains(user.userId),
+                                onToggle = { onUserToggle(user.userId) }
+                            )
                         }
                     }
                 }
             }
-        }
+        },
+        modifier = Modifier.fillMaxWidth()
     )
+}
+
+@Composable
+private fun UserPickerItem(
+    user: MatchedUserDto,
+    isSelected: Boolean,
+    onToggle: () -> Unit
+) {
+    Card(
+        onClick = onToggle,
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) PurpleSecondary else Color.White
+        ),
+        border = if (isSelected) null else CardDefaults.outlinedCardBorder(),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                AsyncImage(
+                    model = if (!user.picture.isNullOrEmpty())
+                        "$BASE_IMAGE_URL${user.picture}"
+                    else null,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(SoftPurple)
+                )
+                Column {
+                    Text(
+                        "${user.firstName} ${user.lastName}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        "${user.commonInterestCount} zajednička interesovanja",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                }
+            }
+            if (isSelected) {
+                Icon(
+                    Icons.Default.CheckCircle,
+                    null,
+                    tint = PurplePrimary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -703,7 +861,8 @@ private fun ErrorCard(message: String) {
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),

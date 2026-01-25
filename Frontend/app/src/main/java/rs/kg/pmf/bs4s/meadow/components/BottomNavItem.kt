@@ -7,6 +7,6 @@ sealed class BottomNavItem(val route: String, val icon: ImageVector, val label: 
     object Home : BottomNavItem(Routes.HomeTab, Icons.Default.Home, "Početna")
     object Search : BottomNavItem(Routes.Search, Icons.Default.Search, "Pretraga")
     object Invitations : BottomNavItem(Routes.InvitationsTab, Icons.Default.Notifications, "Pozivnice")
-    object Events : BottomNavItem(Routes.EventsTab, Icons.Default.DateRange, "Događaji")
+    object Events : BottomNavItem(Routes.EventsTab, Icons.Default.DateRange, "Sastanci")
     object Profile : BottomNavItem(Routes.ProfileBase, Icons.Default.Person, "Profil")
 }

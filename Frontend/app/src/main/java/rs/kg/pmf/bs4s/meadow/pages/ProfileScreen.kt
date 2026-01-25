@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -56,7 +58,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.ui.draw.shadow
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.components.BlockUserDialog
 import rs.kg.pmf.bs4s.meadow.components.ReportUserDialog
@@ -248,204 +255,203 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
+                            .padding(horizontal = 16.dp)
                             .verticalScroll(scrollState)
                             .weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Column (horizontalAlignment = Alignment.CenterHorizontally){
+                        Spacer(modifier = Modifier.height(16.dp))
 
+                        // Profile Image with Edit Pencil
+                        Box(
+                            contentAlignment = Alignment.Center
+                        ) {
                             if(id == prefsManager.getUserId())
                             {
-                                ProfileImageSection(
+                                ProfileImageWithEditIcon(
                                     profileImageUrl = profileImageUrl,
                                     selectedImageUri = selectedImageUri,
                                     onImageClick = {
                                         imagePickerLauncher.launch("image/*")
                                     }
                                 )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                if(selectedImageUri != null)
-                                {
-                                    Button(
-                                        onClick = {
-                                            viewModel.updateProfileImage(context, selectedImageUri)
-                                            selectedImageUri = null
-                                        },
-                                        modifier = Modifier.height(40.dp),
-                                        enabled = !isUploadingImage,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Yellow,
-                                            contentColor = Black
-                                        ),
-                                        border = BorderStroke(2.dp, Black)
-                                    ) {
-                                        if (!isUploadingImage) {
-                                            Text("Ažuriraj sliku")
-                                        }
-                                    }
-                                }
-                                if (isUploadingImage) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        color = Black
-                                    )
-                                    Text("Ažuriranje...")
-                                }
-                                uploadError?.let { error ->
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = error,
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(horizontal = 16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Button(
-                                        onClick = { viewModel.clearUploadError() },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.Red,
-                                            contentColor = Color.White
-                                        )
-                                    ) {
-                                        Text("Zatvori")
-                                    }
-                                }
                             }
                             else {
                                 ProfileImageSection(
                                     profileImageUrl = profileImageUrl,
                                     selectedImageUri = selectedImageUri,
-                                    onImageClick = {
-                                    }
+                                    onImageClick = {}
                                 )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                FlowRow(modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IconButton(onClick = { showReportDialog = true }) {
-                                        Icon(Icons.Default.Report, "Report")
-                                    }
-
-                                    IconButton(onClick = { showBlockDialog = true }) {
-                                        Icon(Icons.Default.Block, "Block")
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-                                if (showReportDialog) {
-                                    ReportUserDialog(
-                                        userId = userProfile!!.id,
-                                        userName = userProfile!!.firstName + " " + userProfile!!.lastName,
-                                        onDismiss = { showReportDialog = false },
-                                        onReportSuccess = {
-                                            // Show success message
-                                        }
-                                    )
-                                }
-
-                                if (showBlockDialog) {
-                                    BlockUserDialog(
-                                        userId = userProfile!!.id,
-                                        userName = userProfile!!.firstName + " " + userProfile!!.lastName,
-                                        onDismiss = { showBlockDialog = false },
-                                        onBlockSuccess = {
-                                            // Navigate back or refresh
-                                        }
-                                    )
-                                }
                             }
-
-
-                            Text(
-                                text = userProfile!!.firstName + " " +userProfile!!.lastName,
-                                style = MaterialTheme.typography.headlineMedium
-                            )
-                            Text(
-                                text = userProfile!!.universityName + ", " + userProfile!!.facultyName + ", "+ userProfile!!.programName + ", " + userProfile!!.city,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.DarkGray,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-
-                            if(id == prefsManager.getUserId())
-                            {
-                                Button(onClick = onInterestsClick,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = PurplePrimary,
-                                        contentColor = OffWhite
-                                    ), border = BorderStroke(2.dp, Black)) {
-                                    Text("Moji interesi")
-                                }
-                            }
-
-
-                            Spacer(modifier = Modifier.height(24.dp))
-
-                            InterestsBlock(
-                                title = "Interesovanja",
-                                chips = allInterests.filter { interest ->
-                                    userProfile!!.userInterests.contains(interest.id)
-                                }.map { interest -> interest.name },
-                                textColor = Black,
-                                color = Yellow
-                            )
                         }
-                        if(id == prefsManager.getUserId())
-                        {
-                            Button(
-                                onClick = { isEditing = !isEditing },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp)
-                                    .height(50.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PurplePrimary,
-                                    contentColor = OffWhite
-                                ), border = BorderStroke(2.dp, Black)
-                            ) {
-                                Text("Izmeni profil")
-                            }
-                            Button(
-                                onClick = { isPassword = !isPassword },
-                                modifier = Modifier
-                                    .height(40.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PurplePrimary,
-                                    contentColor = OffWhite
-                                ), border = BorderStroke(2.dp, Black)
-                            ) {
-                                Text("Izmeni šifru")
-                            }
 
+                        if(id == prefsManager.getUserId() && selectedImageUri != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
                             Button(
-                                onClick = { prefsManager.clearAll()
-                                          logOutNav!!.navigate(Routes.Login){
-                                              popUpTo(0) { inclusive = true }
-                                              launchSingleTop = true
-                                          }},
-                                modifier = Modifier
-                                    .height(40.dp),
+                                onClick = {
+                                    viewModel.updateProfileImage(context, selectedImageUri)
+                                    selectedImageUri = null
+                                },
+                                modifier = Modifier.height(40.dp),
+                                enabled = !isUploadingImage,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Yellow,
                                     contentColor = Black
-                                ), border = BorderStroke(2.dp, Black)
+                                ),
+                                border = BorderStroke(2.dp, Black)
                             ) {
-                                Text("Logout")
+                                if (isUploadingImage) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = Black
+                                    )
+                                } else {
+                                    Text("Ažuriraj sliku")
+                                }
                             }
                         }
+
+                        if (isUploadingImage) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("Ažuriranje...", style = MaterialTheme.typography.bodySmall)
+                        }
+
+                        uploadError?.let { error ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = error,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = { viewModel.clearUploadError() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.Red,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Zatvori")
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Name - Centered
+                        Text(
+                            text = "${userProfile!!.firstName} ${userProfile!!.lastName}",
+                            style = MaterialTheme.typography.headlineMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // University Info - Centered
+                        Text(
+                            text = "${userProfile!!.universityName}, ${userProfile!!.facultyName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.DarkGray,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Text(
+                            text = "${userProfile!!.programName}, ${userProfile!!.city}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.DarkGray,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        // Report/Block buttons for other users
+                        if(id != prefsManager.getUserId()) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { showReportDialog = true }) {
+                                    Icon(
+                                        Icons.Default.Report,
+                                        "Report",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(16.dp))
+                                IconButton(onClick = { showBlockDialog = true }) {
+                                    Icon(
+                                        Icons.Default.Block,
+                                        "Block",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+
+                            if (showReportDialog) {
+                                ReportUserDialog(
+                                    userId = userProfile!!.id,
+                                    userName = userProfile!!.firstName + " " + userProfile!!.lastName,
+                                    onDismiss = { showReportDialog = false },
+                                    onReportSuccess = {}
+                                )
+                            }
+
+                            if (showBlockDialog) {
+                                BlockUserDialog(
+                                    userId = userProfile!!.id,
+                                    userName = userProfile!!.firstName + " " + userProfile!!.lastName,
+                                    onDismiss = { showBlockDialog = false },
+                                    onBlockSuccess = {}
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // Interests Card with Edit Icon
+                        InterestsBlockWithEdit(
+                            title = "Interesovanja",
+                            chips = allInterests.filter { interest ->
+                                userProfile!!.userInterests.contains(interest.id)
+                            }.map { interest -> interest.name },
+                            textColor = Black,
+                            color = Yellow,
+                            showEditButton = id == prefsManager.getUserId(),
+                            onEditClick = onInterestsClick
+                        )
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        // Action Buttons - Only for own profile
+                        if(id == prefsManager.getUserId()) {
+                            ProfileActionButtons(
+                                onEditProfile = { isEditing = true },
+                                onChangePassword = { isPassword = true },
+                                onLogout = {
+                                    prefsManager.clearAll()
+                                    logOutNav!!.navigate(Routes.Login){
+                                        popUpTo(0) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
             }
             else {
+                // Edit Mode
                 LaunchedEffect(userProfile) {
-
                     selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
                     selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
                     selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
-
                 }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -459,6 +465,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                             .weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        Spacer(modifier = Modifier.height(16.dp))
 
                         OutlinedTextField(
                             value = editedFirstName,
@@ -590,41 +597,59 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(16.dp))
+
                         Button(
                             onClick = { updateProfile() },
                             modifier = Modifier
-                                .padding(24.dp)
-                                .height(40.dp),
+                                .fillMaxWidth()
+                                .height(50.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = PurplePrimary,
                                 contentColor = OffWhite
-                            ), border = BorderStroke(2.dp, Black)
+                            ),
+                            border = BorderStroke(2.dp, Black)
                         ) {
-                            Text("Sacuvaj")
+                            Text("Sačuvaj promene")
                         }
-                        Button(
-                            onClick = { isEditing = !isEditing },
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedButton(
+                            onClick = { isEditing = false },
                             modifier = Modifier
-                                .height(40.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Yellow,
-                                contentColor = Black
-                            ), border = BorderStroke(2.dp, Black)
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            border = BorderStroke(2.dp, Black)
                         ) {
-                            Text("Otkaži")
+                            Text("Otkaži", color = Black)
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
-
             }
         }
         else {
             Text("Greška pri učitavanju profila.")
         }
+
+        // Password Change Screen
         if (isPassword) {
-            Column(Modifier.padding(top = 120.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 24.dp)
+                    .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center) {
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "Promena lozinke",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
 
                 PasswordTextField(
                     value = currentPassword,
@@ -644,7 +669,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                     label = "Potvrdi novu šifru"
                 )
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(24.dp))
 
                 Button(
                     onClick = {
@@ -667,22 +692,233 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                         currentPassword = ""
                         newPassword = ""
                         confirmPassword = ""
-                        isPassword = !isPassword
-                    }
+                        isPassword = false
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PurplePrimary,
+                        contentColor = OffWhite
+                    ),
+                    border = BorderStroke(2.dp, Black)
                 ) {
                     Text("Sačuvaj novu šifru")
                 }
-                Button(
-                    onClick = { isPassword = !isPassword },
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = { isPassword = false },
                     modifier = Modifier
-                        .height(40.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Yellow,
-                        contentColor = Black
-                    ), border = BorderStroke(2.dp, Black)
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    border = BorderStroke(2.dp, Black)
                 ) {
-                    Text("Otkaži")
+                    Text("Otkaži", color = Black)
                 }
+            }
+        }
+    }
+}
+
+// New Composable: Profile Image with Edit Pencil Icon
+@Composable
+fun ProfileImageWithEditIcon(
+    profileImageUrl: String?,
+    selectedImageUri: Uri?,
+    onImageClick: () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.BottomEnd
+    ) {
+        val imageSource = selectedImageUri ?: profileImageUrl
+
+        Image(
+            painter = rememberAsyncImagePainter(model = imageSource),
+            contentDescription = "Slika profila",
+            modifier = Modifier
+                .size(120.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onImageClick),
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center
+        )
+
+        // Edit pencil icon overlay
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .offset(x = (-4).dp, y = (-4).dp)
+                .shadow(4.dp, CircleShape)
+                .background(PurplePrimary, CircleShape)
+                .clickable(onClick = onImageClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "Izmeni sliku",
+                tint = OffWhite,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+// New Composable: Interests Block with Edit Button
+@Composable
+fun InterestsBlockWithEdit(
+    title: String,
+    chips: List<String>,
+    textColor: Color,
+    color: Color,
+    showEditButton: Boolean,
+    onEditClick: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(4.dp),
+        border = BorderStroke(width = 2.dp, color = Black),
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+
+                    if (showEditButton) {
+                        IconButton(
+                            onClick = onEditClick,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Izmeni interesovanja",
+                                tint = PurplePrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    chips.forEach { interest ->
+                        InterestChip(text = interest, textColor = textColor, backgroundColor = color)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// New Composable: Profile Action Buttons
+@Composable
+fun ProfileActionButtons(
+    onEditProfile: () -> Unit,
+    onChangePassword: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(4.dp),
+        border = BorderStroke(width = 2.dp, color = Black),
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Edit Profile Button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onEditProfile)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = "Izmeni profil",
+                    tint = PurplePrimary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "Izmeni profil",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Divider
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                thickness = 1.dp,
+                color = Color.LightGray
+            )
+
+            // Change Password Button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onChangePassword)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = "Izmeni šifru",
+                    tint = PurplePrimary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "Izmeni šifru",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Divider
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                thickness = 1.dp,
+                color = Color.LightGray
+            )
+
+            // Logout Button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onLogout)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ExitToApp,
+                    contentDescription = "Odjavi se",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "Odjavi se",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
