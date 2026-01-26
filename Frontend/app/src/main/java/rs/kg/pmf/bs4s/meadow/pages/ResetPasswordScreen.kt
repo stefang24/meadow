@@ -123,7 +123,7 @@ fun ResetPasswordScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "Lozinka mora sadržati:",
+                            text = "Lozinka mora sadržati (8-20 karaktera):",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFC62828)
                         )
@@ -317,6 +317,9 @@ fun validatePassword(password: String): List<String> {
     if (password.length < 8) {
         errors.add("Najmanje 8 karaktera")
     }
+    if (password.length > 20) {
+        errors.add("Najviše 20 karaktera")
+    }
     if (!password.any { it.isUpperCase() }) {
         errors.add("Najmanje jedno veliko slovo")
     }
@@ -325,9 +328,6 @@ fun validatePassword(password: String): List<String> {
     }
     if (!password.any { it.isDigit() }) {
         errors.add("Najmanje jedan broj")
-    }
-    if (!password.any { !it.isLetterOrDigit() }) {
-        errors.add("Najmanje jedan specijalni karakter")
     }
 
     return errors
@@ -375,11 +375,18 @@ fun PasswordStrengthIndicator(password: String) {
 fun calculatePasswordStrength(password: String): Int {
     var strength = 0
 
+    // Dužina
     if (password.length >= 8) strength++
     if (password.length >= 12) strength++
+
+    // Mešavina velikih i malih slova
     if (password.any { it.isUpperCase() } && password.any { it.isLowerCase() }) strength++
+
+    // Brojevi
     if (password.any { it.isDigit() }) strength++
-    if (password.any { !it.isLetterOrDigit() }) strength++
+
+    // Bonus za dužinu blizu maksimuma
+    if (password.length >= 16) strength++
 
     return strength.coerceIn(0, 4)
 }
