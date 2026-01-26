@@ -18,6 +18,7 @@ import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.Services.LookupApi
 import rs.kg.pmf.bs4s.meadow.Services.RecommendationApi
 import rs.kg.pmf.bs4s.meadow.Services.SecurityApiService
+import rs.kg.pmf.bs4s.meadow.Services.UserSearchApi
 
 object RetrofitClient {
 
@@ -25,6 +26,8 @@ object RetrofitClient {
 
     private lateinit var prefs: SharedPreferencesManager
     private lateinit var userServiceImpl: UserService
+
+    private lateinit var userSearchImpl: UserSearchApi
     private lateinit var authUserServiceImpl: UserService
     private lateinit var academicServiceImpl: AcademicService
     private lateinit var chatApiService : ChatApiService
@@ -80,6 +83,7 @@ object RetrofitClient {
         apiServiceImpl = mainRetrofit.create(ApiService::class.java)
         meetingsApiImpl = mainRetrofit.create(MeetingsApi::class.java)
         lookupApiImpl = mainRetrofit.create(LookupApi::class.java)
+        userSearchImpl = mainRetrofit.create(UserSearchApi::class.java)
 
         recommendationApiService = mainRetrofit.create(RecommendationApi::class.java)
         securityApiService = mainRetrofit.create(SecurityApiService::class.java)
@@ -97,6 +101,11 @@ object RetrofitClient {
     val apiService: ApiService
         get() = if (::apiServiceImpl.isInitialized) apiServiceImpl
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
+    val userSearchApi: UserSearchApi
+        get() = if (::userSearchImpl.isInitialized) userSearchImpl
+        else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+
 
     val chatService: ChatApiService
         get() = if (::chatApiService.isInitialized) chatApiService

@@ -69,10 +69,6 @@ fun AcademicDetailsScreen(
 
     val cities = listOf("Beograd", "Novi Sad", "Kragujevac", "Niš", "Subotica")
 
-    // OLD IMPLEMENTATION (INCORRECT - saved ranges instead of individual levels):
-    // val studyLevels = listOf("OAS1–OAS6", "MAS1–MAS2", "DAS1–DAS3")
-
-    // NEW IMPLEMENTATION (CORRECT - matches Python microservice format):
     val studyLevels = listOf(
         "OAS1", "OAS2", "OAS3", "OAS4", "OAS5", "OAS6",
         "MAS1", "MAS2",
@@ -81,17 +77,6 @@ fun AcademicDetailsScreen(
 
     val genders = listOf("Muški", "Ženski", "Ne želim da navedem")
 
-    // OLD IMPLEMENTATION (used ranges to determine years):
-    // val studyYears = remember(viewModel.selectedLevel.value) {
-    //     when (viewModel.selectedLevel.value) {
-    //         "OAS1–OAS6" -> listOf("1", "2", "3", "4", "5", "6")
-    //         "MAS1–MAS2" -> listOf("1", "2")
-    //         "DAS1–DAS3" -> listOf("1", "2", "3")
-    //         else -> emptyList()
-    //     }
-    // }
-
-    // NEW IMPLEMENTATION (extracts year from level code):
     val studyYears = remember(viewModel.selectedLevel.value) {
         val level = viewModel.selectedLevel.value
         when {
@@ -101,6 +86,31 @@ fun AcademicDetailsScreen(
             level.startsWith("DAS") -> listOf("1", "2", "3")
             else -> emptyList()
         }
+    }
+
+    // Provera da li je forma validna za omogućavanje dugmeta
+    val isFormComplete = remember(
+        viewModel.firstName.value,
+        viewModel.lastName.value,
+        selectedUni,
+        selectedFac,
+        selectedProg,
+        viewModel.selectedCity.value,
+        viewModel.selectedLevel.value,
+        viewModel.selectedYear.value,
+        viewModel.selectedGender.value,
+        selectedImageUri
+    ) {
+        viewModel.firstName.value.isNotBlank() &&
+                viewModel.lastName.value.isNotBlank() &&
+                selectedUni != null &&
+                selectedFac != null &&
+                selectedProg != null &&
+                viewModel.selectedCity.value != null &&
+                viewModel.selectedLevel.value != null &&
+                viewModel.selectedYear.value != null &&
+                viewModel.selectedGender.value != null &&
+                selectedImageUri != null
     }
 
     LaunchedEffect(viewModel.selectedLevel.value) {
@@ -139,11 +149,17 @@ fun AcademicDetailsScreen(
             )
         }
 
+        // IME TextField
         OutlinedTextField(
             value = viewModel.firstName.value,
-            onValueChange = { viewModel.firstName.value = it },
+            onValueChange = { newValue ->
+                // Dozvoli samo slova i razmake, maksimalno 17 karaktera
+                if (newValue.length <= 17 && (newValue.isEmpty() || newValue.all { it.isLetter() || it.isWhitespace() })) {
+                    viewModel.firstName.value = newValue
+                }
+            },
             label = { Text("Ime *") },
-            placeholder = { Text("Unesite vaše ime") },
+            placeholder = { Text("Unesite vaše ime (3-17 slova)") },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
@@ -159,11 +175,17 @@ fun AcademicDetailsScreen(
             singleLine = true
         )
 
+        // PREZIME TextField
         OutlinedTextField(
             value = viewModel.lastName.value,
-            onValueChange = { viewModel.lastName.value = it },
+            onValueChange = { newValue ->
+                // Dozvoli samo slova i razmake, maksimalno 17 karaktera
+                if (newValue.length <= 17 && (newValue.isEmpty() || newValue.all { it.isLetter() || it.isWhitespace() })) {
+                    viewModel.lastName.value = newValue
+                }
+            },
             label = { Text("Prezime *") },
-            placeholder = { Text("Unesite vaše prezime") },
+            placeholder = { Text("Unesite vaše prezime (3-17 slova)") },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
@@ -252,6 +274,7 @@ fun AcademicDetailsScreen(
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
+        // GREŠKA - prikazuje se samo ako postoji nakon submit-a
         AnimatedVisibility(
             visible = error != null,
             enter = fadeIn(),
@@ -298,12 +321,13 @@ fun AcademicDetailsScreen(
             lineHeight = 16.sp
         )
 
+        // DUGME - omogućeno samo kad je forma kompletna
         Button(
             onClick = {
                 viewModel.submitAcademicDetails(
                     onSuccess = {
                         navController.navigate(Routes.Home) {
-                            popUpTo(Routes.Login) { inclusive = true }
+                            popUpTo(0) { inclusive = true }
                         }
                     }
                 )
@@ -316,7 +340,7 @@ fun AcademicDetailsScreen(
                 containerColor = PurplePrimary,
                 disabledContainerColor = Color(0xFFE0E0E0)
             ),
-            enabled = !loading && viewModel.isFormValid()
+            enabled = !loading && isFormComplete
         ) {
             if (loading) {
                 CircularProgressIndicator(
@@ -334,7 +358,7 @@ fun AcademicDetailsScreen(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-                    if (viewModel.isFormValid()) {
+                    if (isFormComplete) {
                         Spacer(Modifier.width(8.dp))
                         Icon(
                             Icons.Default.CheckCircle,
@@ -344,6 +368,17 @@ fun AcademicDetailsScreen(
                     }
                 }
             }
+        }
+
+        // Pomoćni tekst koji objašnjava zašto je dugme disabled
+        if (!isFormComplete && !loading) {
+            Text(
+                text = "Popunite sva polja da biste nastavili",
+                fontSize = 12.sp,
+                color = Color.Gray,
+                modifier = Modifier.padding(top = 8.dp),
+                textAlign = TextAlign.Center
+            )
         }
 
         Text(

@@ -211,6 +211,19 @@ class AcademicDetailsViewModel(
         _error.value = null
     }
 
+    // NOVE VALIDACIONE FUNKCIJE
+    fun isValidName(name: String): Boolean {
+        return name.length in 3..17 && name.all { it.isLetter() || it.isWhitespace() }
+    }
+
+    fun isFirstNameValid(): Boolean {
+        return isValidName(firstName.value)
+    }
+
+    fun isLastNameValid(): Boolean {
+        return isValidName(lastName.value)
+    }
+
     fun submitAcademicDetails(onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _loading.value = true
@@ -223,8 +236,16 @@ class AcademicDetailsViewModel(
                         _error.value = "Molimo unesite ime."
                         return@launch
                     }
+                    !isFirstNameValid() -> {
+                        _error.value = "Ime mora imati između 3 i 17 slova."
+                        return@launch
+                    }
                     lastName.value.isBlank() -> {
                         _error.value = "Molimo unesite prezime."
+                        return@launch
+                    }
+                    !isLastNameValid() -> {
+                        _error.value = "Prezime mora imati između 3 i 17 slova."
                         return@launch
                     }
                     selectedUniversity.value == null -> {
@@ -261,9 +282,9 @@ class AcademicDetailsViewModel(
                     }
                 }
 
-                Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
+                Log.d("DTO_SUBMIT", "╔════════════════════════════════════════════════")
                 Log.d("DTO_SUBMIT", "📤 PODACI KOJI SE ŠALJU NA BACKEND:")
-                Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
+                Log.d("DTO_SUBMIT", "╠════════════════════════════════════════════════")
                 Log.d("DTO_SUBMIT", "")
                 Log.d("DTO_SUBMIT", "👤 LIČNI PODACI:")
                 Log.d("DTO_SUBMIT", "  ├─ FirstName: ${firstName.value}")
@@ -314,7 +335,7 @@ class AcademicDetailsViewModel(
                 Log.d("DTO_SUBMIT", "  \"programId\": ${selectedProgram.value!!.id}")
                 Log.d("DTO_SUBMIT", "}")
                 Log.d("DTO_SUBMIT", "")
-                Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
+                Log.d("DTO_SUBMIT", "╚════════════════════════════════════════════════")
 
                 _uploadProgress.value = 0.2f
 
@@ -359,7 +380,7 @@ class AcademicDetailsViewModel(
 
                 Log.d("DTO_SUBMIT", "")
                 Log.d("DTO_SUBMIT", "🚀 Slanje podataka na server...")
-                Log.d("DTO_SUBMIT", "═══════════════════════════════════════════════")
+                Log.d("DTO_SUBMIT", "╔════════════════════════════════════════════════")
 
                 val response = userService.submitAcademicDetails(
                     firstName = firstNameBody,
@@ -389,7 +410,7 @@ class AcademicDetailsViewModel(
                         Log.d("DTO_SUBMIT", "  ├─ Profile Image: ${responseBody.profileImageUrl}")
                         Log.d("DTO_SUBMIT", "  ├─ JWT Token: ✅ Sačuvan")
                         Log.d("DTO_SUBMIT", "  └─ Refresh Token: ✅ Sačuvan")
-                        Log.d("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
+                        Log.d("DTO_SUBMIT", "╚════════════════════════════════════════════════")
 
                         ImageUtils.clearTempFiles(context)
 
@@ -408,7 +429,6 @@ class AcademicDetailsViewModel(
                 } else {
                     val errorBody = response.errorBody()?.string()
 
-                    // Pokušaj da parsiraš JSON poruku sa backend-a
                     val errorMessage = try {
                         if (!errorBody.isNullOrEmpty()) {
                             val json = JSONObject(errorBody)
@@ -428,7 +448,7 @@ class AcademicDetailsViewModel(
                     Log.e("DTO_SUBMIT", "  ├─ Message: ${response.message()}")
                     Log.e("DTO_SUBMIT", "  ├─ Error Body: $errorBody")
                     Log.e("DTO_SUBMIT", "  └─ Parsed Message: $errorMessage")
-                    Log.e("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
+                    Log.e("DTO_SUBMIT", "╚════════════════════════════════════════════════")
                 }
 
             } catch (e: Exception) {
@@ -438,7 +458,7 @@ class AcademicDetailsViewModel(
                 Log.e("DTO_SUBMIT", "  ├─ Type: ${e.javaClass.simpleName}")
                 Log.e("DTO_SUBMIT", "  ├─ Message: ${e.message}")
                 Log.e("DTO_SUBMIT", "  └─ Stack trace:", e)
-                Log.e("DTO_SUBMIT", "╚═══════════════════════════════════════════════")
+                Log.e("DTO_SUBMIT", "╚════════════════════════════════════════════════")
             } finally {
                 _loading.value = false
                 _uploadProgress.value = 0f
@@ -447,8 +467,8 @@ class AcademicDetailsViewModel(
     }
 
     fun isFormValid(): Boolean {
-        return firstName.value.isNotBlank() &&
-                lastName.value.isNotBlank() &&
+        return isFirstNameValid() &&
+                isLastNameValid() &&
                 selectedUniversity.value != null &&
                 selectedFaculty.value != null &&
                 selectedProgram.value != null &&

@@ -308,7 +308,7 @@ private fun RecommendationsList(
                     user = user,
                     onViewProfile = {
                         // ✅ Navigate to user profile
-                        navController.navigate("${Routes.Profil}/${user.id}")
+                        navController.navigate(Routes.profile(user.id))
                     },
                     onSendInvite = {
                         // TODO: Open chat or send invite
@@ -408,7 +408,11 @@ private fun RecommendationCard(
                         )
                 ) {
                     AsyncImage(
-                        model = BASE_IMAGE_URL + user.picture,
+                        model = if (user.picture?.startsWith("http") == true) {
+                            user.picture
+                        } else {
+                            BASE_IMAGE_URL + user.picture
+                        },
                         contentDescription = "Profile picture",
                         modifier = Modifier
                             .fillMaxSize()

@@ -20,8 +20,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import rs.kg.pmf.bs4s.meadow.Views.SearchViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.SearchScreen
 import android.provider.Settings
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -30,10 +28,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import com.google.firebase.messaging.FirebaseMessaging
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.manager.ChatManager
 import rs.kg.pmf.bs4s.meadow.pages.ChatListScreen
 import rs.kg.pmf.bs4s.meadow.pages.ChatScreen
@@ -43,7 +37,6 @@ import rs.kg.pmf.bs4s.meadow.Views.CreateMeetingViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.MeetingDetailsViewModelFactory
-import rs.kg.pmf.bs4s.meadow.lookupApi
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.pages.CreateMeetingScreen
@@ -52,30 +45,36 @@ import rs.kg.pmf.bs4s.meadow.pages.MeetingDetailsScreen
 import rs.kg.pmf.bs4s.meadow.pages.MeetingsListScreen
 import rs.kg.pmf.bs4s.meadow.Views.EditMeetingViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.EditMeetingScreen
-import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModel
-import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModel
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.HomeScreen
 import rs.kg.pmf.bs4s.meadow.pages.BlockedUsersScreen
-import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.MapScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminBannedUsersScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminDashboardScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminReportsScreen
 import rs.kg.pmf.bs4s.meadow.pages.admin.AdminUnbanRequestsScreen
+import rs.kg.pmf.bs4s.meadow.Views.InvitationsViewModelFactory
+import rs.kg.pmf.bs4s.meadow.pages.InvitationsScreen
 
 const val TAG = "NavigationDebug"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewModelFactory: MeetingsViewModelFactory,homeViewModelFactory: HomeViewModelFactory, logOutNav : NavController ) {
+fun MainScreen(
+    searchViewModelFactory: SearchViewModelFactory,
+    meetingsViewModelFactory: MeetingsListViewModelFactory,
+    homeViewModelFactory: HomeViewModelFactory,
+    logOutNav: NavController
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
-
     val prefsManager = remember { SharedPreferencesManager(context) }
     val meetingsApi = RetrofitClient.meetingsApi
-    val meetingsViewModel: MeetingsViewModel = viewModel(factory = meetingsViewModelFactory)
-    val meetings by meetingsViewModel.meetings
+    val meetingListViewModel: MeetingsListViewModel = viewModel(factory = meetingsViewModelFactory)
+    val apiService : ApiService = RetrofitClient.apiService
+    val meetings by meetingListViewModel.uiState
 
     val chatManager = remember {
         ChatManager(BASE_URL) {
@@ -98,7 +97,6 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
     }
 
     DisposableEffect(Unit) {
-
         val isBanned = prefsManager.getBan()
         if (isBanned == "yes") {
             chatManager.disconnect()
@@ -114,42 +112,38 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-
-    val currentRoute = currentDestination?.route
-    if (currentRoute != null) {
-        Log.d(TAG, "Trenutna ruta: $currentRoute")
-    }
-
-
+    val currentRoute = navBackStackEntry?.destination?.route
 
     Scaffold(
         bottomBar = {
-            BottomBar(navController = navController)
+            // ⭐ ALWAYS SHOW BOTTOM BAR
+            if (currentRoute?.startsWith("chat/") != true && currentRoute?.startsWith("create_meeting") != true) {
+                BottomBar(navController = navController)
+            }
         }
     ) { paddingValues ->
         NavHost(
             navController = navController,
-            startDestination = Routes.Home,
+            startDestination = Routes.HomeTab,
             modifier = Modifier.padding(paddingValues)
         ) {
-            //composable(Routes.Home) { HomeScreen() }
-            composable(Routes.Home) {
+            composable(Routes.HomeTab) {
                 HomeScreen(
                     navController = navController,
-                    factory = homeViewModelFactory  // PASS THE FACTORY
+                    factory = homeViewModelFactory
                 )
             }
+
             composable(Routes.Search) {
                 SearchScreen(
                     navController = navController,
                     factory = searchViewModelFactory
                 )
             }
-            composable("Destinations.INVITATIONS_ROUTE") { Text("Pozivnice Screen") }
-            composable("Destinations.EVENTS_ROUTE") {
+
+            composable(Routes.EventsTab) {
                 MeetingsListScreen(
-                    meetings = meetings, // <--- SADA PROSLEĐUJEŠ LISTU KOJA JE NEDOSTAJALA
+                    viewModelFactory = meetingsViewModelFactory,
                     onCreateMeetingClick = {
                         navController.navigate("create_meeting")
                     },
@@ -159,37 +153,55 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 )
             }
 
+            composable(Routes.InvitationsTab) {
+                InvitationsScreen(
+                    viewModelFactory = InvitationsViewModelFactory(meetingsApi),
+                    onMeetingClick = { meetingId ->
+                        navController.navigate("meeting_details/$meetingId")
+                    }
+                )
+            }
 
             composable(Routes.Interests) {
-                InterestSelectionScreen(prefsManager.getUserId() ,onBack = { navController.popBackStack() })
+                InterestSelectionScreen(
+                    prefsManager.getUserId(),
+                    onBack = { navController.popBackStack() }
+                )
             }
+
             composable(
-                route = Routes.Profil + "/{userId}",
+                route = "${Routes.ProfileBase}/{userId}",
                 arguments = listOf(navArgument("userId") { type = NavType.LongType })
             ) { backStackEntry ->
-                val userId = backStackEntry.arguments?.getLong("userId") ?: prefsManager.getUserId()
-                ProfileScreen(navController,
-                    userId
-                    , onInterestsClick = {
+                val userId = backStackEntry.arguments?.getLong("userId")
+                    ?: prefsManager.getUserId()
+
+                ProfileScreen(
+                    navController,
+                    userId,
+                    onInterestsClick = {
                         navController.navigate(Routes.Interests)
-                    }, onChatClick = {
+                    },
+                    onChatClick = {
                         navController.navigate(Routes.ChatList)
                     },
-                    logOutNav = logOutNav)
+                    logOutNav = logOutNav
+                )
             }
+
             composable(Routes.ChatList) {
                 ChatListScreen(
                     navController = navController,
                     chatManager = chatManager
                 )
             }
+
+            // ✅ FIXED: Create Meeting with proper factory
             composable("create_meeting") {
                 CreateMeetingScreen(
-                    viewModel = viewModel(
-                        factory = CreateMeetingViewModelFactory(
-                            meetingsApi = meetingsApi,
-                            lookupApi = lookupApi
-                        )
+                    viewModelFactory = CreateMeetingViewModelFactory(
+                        meetingsApi = meetingsApi,
+                        apiService = apiService
                     ),
                     onSuccess = {
                         navController.popBackStack()
@@ -199,6 +211,8 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                     }
                 )
             }
+
+            // ✅ FIXED: Meeting Details with onChatClick
             composable(
                 route = "meeting_details/{meetingId}",
                 arguments = listOf(
@@ -208,19 +222,24 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 val meetingId = backStackEntry.arguments?.getLong("meetingId") ?: 0L
 
                 MeetingDetailsScreen(
-                    viewModel = viewModel(
-                        factory = MeetingDetailsViewModelFactory(
-                            meetingsApi = meetingsApi,
-                            lookupApi = lookupApi,
-                            meetingId = meetingId
-                        )
+                    viewModelFactory = MeetingDetailsViewModelFactory(
+                        meetingsApi = meetingsApi,
+                        meetingId = meetingId
                     ),
                     onBackClick = { navController.popBackStack() },
                     onEditClick = {
                         navController.navigate("edit_meeting/$meetingId")
+                    },
+                    onChatClick = { chatId ->
+                        // Navigate to group chat for the meeting
+                        navController.navigate(
+                            "chat/$chatId?chatName=Meeting Chat&chatType=Group&recipientUserId=0&chatImage="
+                        )
                     }
                 )
             }
+
+            // ✅ FIXED: Edit Meeting with proper factory
             composable(
                 route = "edit_meeting/{meetingId}",
                 arguments = listOf(
@@ -230,12 +249,10 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 val meetingId = backStackEntry.arguments?.getLong("meetingId") ?: 0L
 
                 EditMeetingScreen(
-                    viewModel = viewModel(
-                        factory = EditMeetingViewModelFactory(
-                            meetingsApi = meetingsApi,
-                            lookupApi = lookupApi,
-                            meetingId = meetingId
-                        )
+                    viewModelFactory = EditMeetingViewModelFactory(
+                        meetingsApi = meetingsApi,
+                        apiService = apiService,
+                        meetingId = meetingId
                     ),
                     onSuccess = {
                         navController.popBackStack()
@@ -311,26 +328,5 @@ fun MainScreen(searchViewModelFactory: SearchViewModelFactory,  meetingsViewMode
                 )
             }
         }
-    }
-}
-
-@Composable
-fun HomeScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.meadow_logo),
-            contentDescription = "Meadow Logo",
-            modifier = Modifier
-                .width(150.dp)
-                .height(150.dp)
-                .align(Alignment.CenterHorizontally)
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text("Dobrodošli na home")
     }
 }

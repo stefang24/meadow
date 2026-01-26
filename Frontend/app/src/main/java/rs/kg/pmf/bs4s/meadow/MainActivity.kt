@@ -44,7 +44,6 @@ import rs.kg.pmf.bs4s.meadow.Services.UserSearchApi
 import rs.kg.pmf.bs4s.meadow.Services.UserService
 import rs.kg.pmf.bs4s.meadow.Views.AcademicDetailsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.ApiViewModelFactory
-import rs.kg.pmf.bs4s.meadow.Views.MeetingsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.pages.Login
 import rs.kg.pmf.bs4s.meadow.pages.RegistrationScreen
 import rs.kg.pmf.bs4s.meadow.pages.Verification
@@ -55,7 +54,7 @@ import rs.kg.pmf.bs4s.meadow.models.TokenResponseDto
 import rs.kg.pmf.bs4s.meadow.pages.*
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.models.RefreshJwtRequestDto
-import rs.kg.pmf.bs4s.meadow.repository.MeetingsRepository
+//import rs.kg.pmf.bs4s.meadow.repository.MeetingsRepository
 import androidx.lifecycle.viewmodel.compose.viewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModel
 import rs.kg.pmf.bs4s.meadow.Views.LoginViewModelFactory
@@ -69,13 +68,14 @@ import rs.kg.pmf.bs4s.meadow.manager.LocationManager
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModelFactory
 
 //const val BASE_URL = "http://softeng.pmf.kg.ac.rs:10036/" //Deploy
 //const val BASE_IMAGE_URL = "http://softeng.pmf.kg.ac.rs:10036" //Deploy
 //const val BASE_URL = "http://10.0.2.2:5051/" //Base
-const val BASE_URL = "http://192.168.0.150:5051/" 
+const val BASE_URL = "http://10.0.2.2:5051/" // Za docker
 
-const val BASE_IMAGE_URL = "http://192.168.0.150:5051"
+const val BASE_IMAGE_URL = "http://10.0.2.2:5051"
 
 val retrofit: Retrofit = Retrofit.Builder()
     .baseUrl(BASE_URL)
@@ -83,10 +83,8 @@ val retrofit: Retrofit = Retrofit.Builder()
     .build()
 
 val userService: UserService = retrofit.create(UserService::class.java)
-val userSearchApi: UserSearchApi = retrofit.create(UserSearchApi::class.java)
-val lookupApi: LookupApi = retrofit.create(LookupApi::class.java)
 
-val searchService: SearchService = SearchService(userSearchApi, lookupApi)
+val searchService: SearchService = SearchService()
 
 val searchViewModelFactory = SearchViewModelFactory(searchService)
 val academicService: AcademicService = retrofit.create(AcademicService::class.java)
@@ -102,8 +100,7 @@ class MainActivity : ComponentActivity() {
     private var resetPasswordTokenState = mutableStateOf<String?>(null)
 
 
-    var meetingsRepository : MeetingsRepository? = null;
-    var meetingsViewModelFactory: Any = 1;
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
@@ -111,9 +108,9 @@ class MainActivity : ComponentActivity() {
         RetrofitClient.init(this)
         val prefsManager = SharedPreferencesManager(this)
         initializeFCM()
+        //val meetingsApi: MeetingsApi = RetrofitClient.meetingsApi
         val meetingsApi: MeetingsApi = RetrofitClient.meetingsApi
-        meetingsRepository = MeetingsRepository(meetingsApi)
-        meetingsViewModelFactory = MeetingsViewModelFactory(meetingsRepository!!)
+        val meetingsViewModelFactory = MeetingsListViewModelFactory(meetingsApi)
         val registrationFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(RegistrationViewModel::class.java)) {
@@ -228,11 +225,12 @@ class MainActivity : ComponentActivity() {
             } else {
                 NavHost(navController = navController, startDestination = startDestination!!) {
                     composable(Routes.Home) {
+                        // ⭐ This goes to MainScreen, which has the bottom nav
                         MainScreen(
                             searchViewModelFactory = searchViewModelFactory,
-                            meetingsViewModelFactory = meetingsViewModelFactory as MeetingsViewModelFactory,
+                            meetingsViewModelFactory = meetingsViewModelFactory as MeetingsListViewModelFactory,
                             homeViewModelFactory = homeViewModelFactory,
-                            navController
+                            navController  // ⭐ Pass the outer navController for logout
                         )
                     }
 
@@ -245,8 +243,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable(Routes.Login) {
-                        val loginFactory =
-                            LoginViewModelFactory(prefsManager, context = this@MainActivity)
+                        val loginFactory = LoginViewModelFactory(prefsManager, context = this@MainActivity)
                         val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
                         Login(navController = navController, viewModel = loginViewModel)
                     }
@@ -331,7 +328,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    composable(Routes.BannedScreen){
+                    composable(Routes.BannedScreen) {
                         BannedAccountScreen({
                             prefsManager.clearAll()
                             navController.navigate(Routes.Login)

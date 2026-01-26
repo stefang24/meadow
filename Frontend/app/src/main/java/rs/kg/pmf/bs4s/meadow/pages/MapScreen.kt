@@ -57,6 +57,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import kotlin.math.*
 
 private const val TAG = "MapScreen"
@@ -616,7 +617,7 @@ fun MapScreen(navController: NavController) {
                         student = student,
                         onDismiss = { selectedStudent = null },
                         onViewProfile = {
-                            navController.navigate("profile/${student.userId}")
+                            navController.navigate(Routes.profile(student.userId))
                         },
                         modifier = Modifier.padding(16.dp)
                     )

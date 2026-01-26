@@ -1,18 +1,34 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Meadow.Models.DTOs
 {
     public class UpdateMeetingRequest
     {
-        public string Title { get; set; } = string.Empty;
-        public int ActivityTypeId { get; set; }
-        public int MeetingType { get; set; }
+        [Required]
+        public string Title { get; set; }
+
         public int? PreferredGender { get; set; }
-        public int ParticipantsCount { get; set; }
-        public DateTime StartTime { get; set; }
-        public DateTime EndTime { get; set; }
+
+        // ✅ Changed to string
+        [Required]
+        public string MeetingDate { get; set; }
+
+        // ✅ Changed to string
+        [Required]
+        public string StartTime { get; set; }
+
+        // ✅ Changed to string
+        [Required]
+        public string EndTime { get; set; }
+
+        [Required]
         public bool IsOnline { get; set; }
+
         public string? Location { get; set; }
+
         public string? OnlineMeetingLink { get; set; }
-        public long? FacultyStudyProgramId { get; set; }
-        public List<long> InterestIds { get; set; } = new();
+
+        [Required]
+        public List<long> InterestIds { get; set; } = new List<long>();
     }
 }

@@ -45,10 +45,10 @@ fun AdminReportsScreen(navController: NavController) {
                 if (response.isSuccessful) {
                     reports = response.body()?.reports ?: emptyList()
                 } else {
-                    errorMessage = "Failed to load reports"
+                    errorMessage = "Greška pri učitavanju prijava"
                 }
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Unknown error"
+                errorMessage = e.message ?: "Nepoznata greška"
             } finally {
                 isLoading = false
             }
@@ -62,12 +62,12 @@ fun AdminReportsScreen(navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Reports") },
+                title = { Text("Upravljanje prijavama") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Nazad",
                             tint = Color.White
                         )
                     }
@@ -86,35 +86,35 @@ fun AdminReportsScreen(navController: NavController) {
                         onDismissRequest = { showFilterMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("All") },
+                            text = { Text("Sve") },
                             onClick = {
                                 filterStatus = null
                                 showFilterMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Pending") },
+                            text = { Text("Na čekanju") },
                             onClick = {
                                 filterStatus = "Pending"
                                 showFilterMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Under Review") },
+                            text = { Text("U razmatranju") },
                             onClick = {
                                 filterStatus = "UnderReview"
                                 showFilterMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Resolved") },
+                            text = { Text("Rešeno") },
                             onClick = {
                                 filterStatus = "Resolved"
                                 showFilterMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Dismissed") },
+                            text = { Text("Odbačeno") },
                             onClick = {
                                 filterStatus = "Dismissed"
                                 showFilterMenu = false
@@ -146,13 +146,13 @@ fun AdminReportsScreen(navController: NavController) {
                         Text(errorMessage!!, color = Color.Red)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { loadReports() }) {
-                            Text("Retry")
+                            Text("Pokušaj ponovo")
                         }
                     }
                 }
                 reports.isEmpty() -> {
                     Text(
-                        "No reports found",
+                        "Nema prijava",
                         modifier = Modifier.align(Alignment.Center),
                         color = Color.Gray
                     )
@@ -212,12 +212,12 @@ fun AdminReportItem(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Reported: ${report.reportedUser.firstName} ${report.reportedUser.lastName}",
+                        "Prijavljeni: ${report.reportedUser.firstName} ${report.reportedUser.lastName}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 14.sp
                     )
                     Text(
-                        "By: ${report.reporter.firstName} ${report.reporter.lastName}",
+                        "Prijavio: ${report.reporter.firstName} ${report.reporter.lastName}",
                         fontSize = 12.sp,
                         color = Color.Gray
                     )
@@ -230,8 +230,9 @@ fun AdminReportItem(
 
             // Reason
             Text(
-                "Reason: ${report.reason}",
+                report.reason,
                 fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary
             )
 
@@ -259,14 +260,14 @@ fun AdminReportItem(
 
                 if (report.reportedUser.isBanned) {
                     Text(
-                        "User is BANNED",
+                        "Korisnik je BANOVAN",
                         fontSize = 11.sp,
                         color = Color.Red,
                         fontWeight = FontWeight.Bold
                     )
                 } else {
                     Text(
-                        "${report.reportedUser.reportCount} reports",
+                        "${report.reportedUser.reportCount} prijava",
                         fontSize = 11.sp,
                         color = Color.Red
                     )
@@ -291,19 +292,19 @@ fun AdminReportDetailsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Report Details") },
+        title = { Text("Detalji prijave") },
         text = {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    Text("Reported User:", fontWeight = FontWeight.Bold)
+                    Text("Prijavljeni korisnik:", fontWeight = FontWeight.Bold)
                     Text("${report.reportedUser.firstName} ${report.reportedUser.lastName}")
                     Text(report.reportedUser.email, fontSize = 12.sp, color = Color.Gray)
-                    Text("Total Reports: ${report.reportedUser.reportCount}", color = Color.Red)
+                    Text("Ukupno prijava: ${report.reportedUser.reportCount}", color = Color.Red)
                     if (report.reportedUser.isBanned) {
-                        Text("STATUS: BANNED", color = Color.Red, fontWeight = FontWeight.Bold)
+                        Text("STATUS: BANOVAN", color = Color.Red, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -312,7 +313,7 @@ fun AdminReportDetailsDialog(
                 }
 
                 item {
-                    Text("Reporter:", fontWeight = FontWeight.Bold)
+                    Text("Prijavljivač:", fontWeight = FontWeight.Bold)
                     Text("${report.reporter.firstName} ${report.reporter.lastName}")
                     report.reporter.email?.let {
                         Text(it, fontSize = 12.sp, color = Color.Gray)
@@ -324,13 +325,13 @@ fun AdminReportDetailsDialog(
                 }
 
                 item {
-                    Text("Reason:", fontWeight = FontWeight.Bold)
+                    Text("Razlog:", fontWeight = FontWeight.Bold)
                     Text(report.reason)
                 }
 
                 report.description?.let { desc ->
                     item {
-                        Text("Description:", fontWeight = FontWeight.Bold)
+                        Text("Opis:", fontWeight = FontWeight.Bold)
                         Text(desc)
                     }
                 }
@@ -340,25 +341,25 @@ fun AdminReportDetailsDialog(
                 }
 
                 item {
-                    Text("Update Status:", fontWeight = FontWeight.Bold)
-                    Row(
+                    Text("Ažuriraj status:", fontWeight = FontWeight.Bold)
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
                             selected = newStatus == "UnderReview",
                             onClick = { newStatus = "UnderReview" },
-                            label = { Text("Under Review") }
+                            label = { Text("U razmatranju") }
                         )
                         FilterChip(
                             selected = newStatus == "Resolved",
                             onClick = { newStatus = "Resolved" },
-                            label = { Text("Resolved") }
+                            label = { Text("Rešeno") }
                         )
                         FilterChip(
                             selected = newStatus == "Dismissed",
                             onClick = { newStatus = "Dismissed" },
-                            label = { Text("Dismissed") }
+                            label = { Text("Odbačeno") }
                         )
                     }
                 }
@@ -367,7 +368,7 @@ fun AdminReportDetailsDialog(
                     OutlinedTextField(
                         value = adminNotes,
                         onValueChange = { adminNotes = it },
-                        label = { Text("Admin Notes") },
+                        label = { Text("Admin beleške") },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 3,
                         enabled = !isUpdating
@@ -404,7 +405,7 @@ fun AdminReportDetailsDialog(
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text("Update Report")
+                            Text("Ažuriraj prijavu")
                         }
                     }
                 }
@@ -412,7 +413,7 @@ fun AdminReportDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("Zatvori")
             }
         }
     )
@@ -420,17 +421,17 @@ fun AdminReportDetailsDialog(
 
 @Composable
 fun StatusChip(status: String) {
-    val color = when (status) {
-        "Pending" -> Color(0xFFFF9800)
-        "UnderReview" -> Color(0xFF2196F3)
-        "Resolved" -> Color(0xFF4CAF50)
-        "Dismissed" -> Color(0xFF9E9E9E)
-        else -> Color.Gray
+    val (displayText, color) = when (status) {
+        "Pending" -> "Na čekanju" to Color(0xFFFF9800)
+        "UnderReview" -> "U razmatranju" to Color(0xFF2196F3)
+        "Resolved" -> "Rešeno" to Color(0xFF4CAF50)
+        "Dismissed" -> "Odbačeno" to Color(0xFF9E9E9E)
+        else -> status to Color.Gray
     }
 
     AssistChip(
         onClick = {},
-        label = { Text(status, fontSize = 11.sp) },
+        label = { Text(displayText, fontSize = 11.sp) },
         colors = AssistChipDefaults.assistChipColors(
             containerColor = color.copy(alpha = 0.2f),
             labelColor = color

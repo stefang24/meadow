@@ -55,7 +55,11 @@ class ApiViewModel(
     private val _isLoadingDetails = MutableStateFlow(true)
     val isLoadingDetails: StateFlow<Boolean> = _isLoadingDetails
 
-    private val TEST_USER_ID = 1
+    private val _isUploadingImage = MutableStateFlow(false)
+    val isUploadingImage: StateFlow<Boolean> = _isUploadingImage
+
+    private val _uploadError = MutableStateFlow<String?>(null)
+    val uploadError: StateFlow<String?> = _uploadError
 
     init {
         getAllDetails()
@@ -76,6 +80,7 @@ class ApiViewModel(
             }
         }
     }
+
     fun updateProfile(userProfileDto: UserProfileDto) {
         viewModelScope.launch {
             try {
@@ -89,6 +94,7 @@ class ApiViewModel(
             }
         }
     }
+
     fun getAllDetails() {
         viewModelScope.launch {
             _isLoadingDetails.value = true
@@ -114,26 +120,31 @@ class ApiViewModel(
 
     fun updateProfileImage(context: Context, uri: Uri?) {
         viewModelScope.launch {
-            _isLoading.value = true
+            _isUploadingImage.value = true
+            _uploadError.value = null
+
             try {
                 if(uri != null) {
                     val filePart = createMultipart(context, uri)
-                    val newPath = apiService.uploadProfileImage(userProfile.value!!.id, filePart)
+                    val newPath = apiService.uploadProfileImage(userProfile.value!!.id, filePart).string()
+
                     val updatedUserDto = userProfile.value?.copy(picture = newPath)
                     if (updatedUserDto != null) {
-                        apiService.updateProfile(updatedUserDto)
-                        fetchUserProfile(updatedUserDto.id)
+                        _userProfile.value = updatedUserDto
                     }
                 }
-
             } catch (e: Exception) {
-                Log.e("Upload", "Greška pri uploadu: ${e.message}")
+                Log.e("Upload", "Greška pri uploadu: ${e.message}", e)
+                _uploadError.value = "Greška pri uploadovanju slike: ${e.message}"
             } finally {
-                _isLoading.value = false
+                _isUploadingImage.value = false
             }
         }
     }
 
+    fun clearUploadError() {
+        _uploadError.value = null
+    }
 
     fun createMultipart(context: Context, uri: Uri): MultipartBody.Part {
         val fileName = getFileName(context, uri) ?: "temp_image.jpg"

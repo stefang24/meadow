@@ -2,8 +2,17 @@
 FROM python:3.11-slim AS builder
 WORKDIR /build
 
+# Install build dependencies AND OpenCV runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq-dev && rm -rf /var/lib/apt/lists/*
+    gcc \
+    libpq-dev \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 
@@ -14,7 +23,6 @@ RUN pip install --user --no-cache-dir \
     -r requirements.txt
 
 # --- THE STABLE CLEANUP ---
-# We avoid deleting .dist-info or .egg-info to prevent PackageNotFoundError
 RUN find /root/.local/lib/python3.11/site-packages -name "*.pyc" -delete && \
     find /root/.local/lib/python3.11/site-packages -name "__pycache__" -delete && \
     rm -rf /root/.local/lib/python3.11/site-packages/torch/test \
@@ -28,8 +36,16 @@ RUN find /root/.local/lib/python3.11/site-packages -name "*.pyc" -delete && \
 FROM python:3.11-slim
 WORKDIR /app
 
+# Install runtime dependencies for OpenCV and PostgreSQL
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 && rm -rf /var/lib/apt/lists/*
+    libpq5 \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    libgomp1 \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV SENTENCE_TRANSFORMERS_HOME=/app/model_cache \
     PYTHONDONTWRITEBYTECODE=1 \

@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 data class Lookups(
     val universities: List<LookupDto> = emptyList(),
@@ -15,9 +16,9 @@ data class Lookups(
 )
 
 class SearchService(
-    private val userSearchApi: UserSearchApi,
-    private val lookupApi: LookupApi
 ) {
+    var userSearchApi : UserSearchApi = RetrofitClient.userSearchApi
+    var lookupApi : LookupApi = RetrofitClient.lookupApi
     private val _lookups = MutableStateFlow(Lookups())
     val lookups: StateFlow<Lookups> = _lookups.asStateFlow()
 

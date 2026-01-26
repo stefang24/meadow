@@ -38,10 +38,10 @@ fun AdminBannedUsersScreen(navController: NavController) {
                 if (response.isSuccessful) {
                     bannedUsers = response.body()?.bannedUsers ?: emptyList()
                 } else {
-                    errorMessage = "Failed to load banned users"
+                    errorMessage = "Greška pri učitavanju banovanih korisnika"
                 }
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Unknown error"
+                errorMessage = e.message ?: "Nepoznata greška"
             } finally {
                 isLoading = false
             }
@@ -55,12 +55,12 @@ fun AdminBannedUsersScreen(navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Banned Users") },
+                title = { Text("Banovani korisnici") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Nazad",
                             tint = Color.White
                         )
                     }
@@ -89,13 +89,13 @@ fun AdminBannedUsersScreen(navController: NavController) {
                         Text(errorMessage!!, color = Color.Red)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { loadBannedUsers() }) {
-                            Text("Retry")
+                            Text("Pokušaj ponovo")
                         }
                     }
                 }
                 bannedUsers.isEmpty() -> {
                     Text(
-                        "No banned users",
+                        "Nema banovanih korisnika",
                         modifier = Modifier.align(Alignment.Center),
                         color = Color.Gray
                     )
@@ -148,9 +148,10 @@ fun BannedUserItem(bannedUser: AdminBannedUser) {
                 }
 
                 // Ban type chip
+                val banTypeText = if (bannedUser.banType == "AutoBan") "Auto ban" else "Ručni ban"
                 AssistChip(
                     onClick = {},
-                    label = { Text(bannedUser.banType, fontSize = 11.sp) },
+                    label = { Text(banTypeText, fontSize = 11.sp) },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = if (bannedUser.banType == "AutoBan") {
                             Color(0xFFFF9800)
@@ -166,7 +167,7 @@ fun BannedUserItem(bannedUser: AdminBannedUser) {
 
             // Ban reason
             Text(
-                "Reason:",
+                "Razlog:",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -185,7 +186,7 @@ fun BannedUserItem(bannedUser: AdminBannedUser) {
             ) {
                 Column {
                     Text(
-                        "Banned:",
+                        "Banovan:",
                         fontSize = 11.sp,
                         color = Color.Gray
                     )
@@ -199,7 +200,7 @@ fun BannedUserItem(bannedUser: AdminBannedUser) {
                 bannedUser.bannedBy?.let { bannedBy ->
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            "Banned by:",
+                            "Banovao:",
                             fontSize = 11.sp,
                             color = Color.Gray
                         )
@@ -216,14 +217,14 @@ fun BannedUserItem(bannedUser: AdminBannedUser) {
             bannedUser.expiresAt?.let { expiresAt ->
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Expires: ${formatTime(expiresAt)}",
+                    "Ističe: ${formatTime(expiresAt)}",
                     fontSize = 11.sp,
                     color = Color(0xFFFF5722)
                 )
             } ?: run {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Permanent ban",
+                    "Trajni ban",
                     fontSize = 11.sp,
                     color = Color.Red,
                     fontWeight = FontWeight.Bold

@@ -1,107 +1,411 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
-import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModel
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModelFactory
+import rs.kg.pmf.bs4s.meadow.models.MeetingResponse
+import rs.kg.pmf.bs4s.meadow.ui.theme.*
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
-data class MeetingUiModel(
-    val id: Long,
-    val title: String,
-    val activity: String,
-    val time: String,
-    val tags: List<String>
-)
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeetingsListScreen(
-    meetings: List<MeetingUiModel>,
+    viewModelFactory: MeetingsListViewModelFactory,
     onCreateMeetingClick: () -> Unit,
     onMeetingClick: (Long) -> Unit
 ) {
+    val viewModel: MeetingsListViewModel = viewModel(factory = viewModelFactory)
+    val uiState by viewModel.uiState
+    val selectedTab by viewModel.selectedTab
 
-    var meetingsApi : MeetingsApi = RetrofitClient.meetingsApi
-    var meetings2 by remember { mutableStateOf<List<MeetingUiModel>>(emptyList()) }
-
-    LaunchedEffect(key1 = Unit) {
-        try {
-            val response = meetingsApi.getMeetings()
-            if (response.isSuccessful && response.body() != null) {
-                meetings2 = response.body()!!.map { meeting ->
-                    MeetingUiModel(
-                        id = meeting.id,
-                        title = meeting.title,
-                        activity = meeting.activityTypeId.toString(),
-                        time = "${meeting.startTime} – ${meeting.endTime}",
-                        tags = emptyList()
-                    )
-                }
-            }
-        } catch (e: Exception) {
-        }
+    LaunchedEffect(Unit) {
+        viewModel.refresh()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
+    LaunchedEffect(selectedTab) {
+        viewModel.refresh()
+    }
 
-        Text(
-            text = "Sastanci",
-            style = MaterialTheme.typography.titleLarge
-        )
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Sastanci",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 24.sp
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = OffWhite
+                )
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onCreateMeetingClick,
+                containerColor = PurplePrimary,
+                contentColor = Color.White
+            ) {
+                Icon(Icons.Default.Add, "Kreiraj sastanak")
+            }
+        },
+        containerColor = OffWhite
+    ) { paddingValues ->
 
-        Spacer(Modifier.height(12.dp))
-
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onCreateMeetingClick
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
         ) {
-            Text("Napravi sastanak")
-        }
 
-        Spacer(Modifier.height(16.dp))
+            // Tabs
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = OffWhite,
+                contentColor = PurplePrimary,
+                indicator = { tabPositions ->
+                    TabRowDefaults.Indicator(
+                        Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                        color = PurplePrimary,
+                        height = 3.dp
+                    )
+                }
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { viewModel.selectTab(0) },
+                    text = { Text("Javni", fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { viewModel.selectTab(1) },
+                    text = { Text("Moji", fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal) }
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { viewModel.selectTab(2) },
+                    text = { Text("Pridruženi", fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal) }
+                )
+            }
 
-        if (meetings2.isEmpty()) {
-            Text("Nema dostupnih sastanaka")
-        } else {
-            meetings2.forEach { meeting ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    onClick = {
-                        onMeetingClick(meeting.id)
+            // Content
+            when {
+                uiState.isLoading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = PurplePrimary)
                     }
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(meeting.title, style = MaterialTheme.typography.titleMedium)
-                        Text(meeting.activity)
-                        Text(meeting.time)
+                }
 
-                        Spacer(Modifier.height(6.dp))
-
-                        Row {
-                            meeting.tags.forEach {
-                                AssistChip(
-                                    onClick = {},
-                                    label = { Text(it) }
+                uiState.error != null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Error,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Text(
+                                uiState.error ?: "Greška",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Button(
+                                onClick = { viewModel.refresh() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PurplePrimary
                                 )
-                                Spacer(Modifier.width(6.dp))
+                            ) {
+                                Text("Pokušaj ponovo")
                             }
+                        }
+                    }
+                }
+
+                uiState.meetings.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Event,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = Color.Gray
+                            )
+                            Text(
+                                "Nema dostupnih sastanaka",
+                                fontSize = 18.sp,
+                                color = Color.Gray
+                            )
+                            if (selectedTab == 0) {
+                                Button(
+                                    onClick = onCreateMeetingClick,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PurplePrimary
+                                    )
+                                ) {
+                                    Icon(Icons.Default.Add, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Kreiraj prvi sastanak")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(uiState.meetings) { meeting ->
+                            MeetingCard(
+                                meeting = meeting,
+                                onClick = { onMeetingClick(meeting.id) }
+                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MeetingCard(
+    meeting: MeetingResponse,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(2.dp, Black, RoundedCornerShape(16.dp)),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+            // Header with creator info
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AsyncImage(
+                        model = if (!meeting.creatorPicture.isNullOrEmpty())
+                            "$BASE_IMAGE_URL${meeting.creatorPicture}"
+                        else null,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(SoftPurple)
+                    )
+                    Text(
+                        meeting.creatorName ?: "Nepoznato",
+                        fontSize = 14.sp,
+                        color = Color.Gray
+                    )
+                }
+
+                // Status badge
+                if (meeting.isFull) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            "POPUNJENO",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Title
+            Text(
+                meeting.title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Black
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            // Meeting info
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                InfoChip(
+                    icon = Icons.Default.DateRange,
+                    text = formatDate(meeting.meetingDate)
+                )
+                InfoChip(
+                    icon = Icons.Default.Schedule,
+                    text = formatTime(meeting.startTime)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                InfoChip(
+                    icon = if (meeting.isOnline) Icons.Default.Videocam else Icons.Default.LocationOn,
+                    text = if (meeting.isOnline) "Online" else (meeting.location ?: "Lokacija")
+                )
+                InfoChip(
+                    icon = Icons.Default.Group,
+                    text = "${meeting.currentParticipantsCount}/${meeting.participantsCount}"
+                )
+            }
+
+            // Interests
+            if (meeting.interests.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    meeting.interests.take(3).forEach { interest ->
+                        InterestTag(interest.name, interest.category)
+                    }
+                    if (meeting.interests.size > 3) {
+                        Surface(
+                            color = Color.LightGray,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                "+${meeting.interests.size - 3}",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = PurplePrimary
+        )
+        Text(
+            text,
+            fontSize = 13.sp,
+            color = Color.Gray
+        )
+    }
+}
+
+@Composable
+private fun InterestTag(name: String, category: String) {
+    val bgColor = if (category == InterestTagColors.ACADEMIC_CATEGORY)
+        YellowAccent
+    else
+        PurplePrimary
+
+    val textColor = if (category == InterestTagColors.ACADEMIC_CATEGORY)
+        Black
+    else
+        Color.White
+
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Text(
+            name,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = textColor
+        )
+    }
+}
+
+private fun formatDate(dateString: String): String {
+    return try {
+        val date = LocalDate.parse(dateString.take(10))
+        date.format(DateTimeFormatter.ofPattern("dd MMM"))
+    } catch (e: Exception) {
+        dateString.take(10)
+    }
+}
+
+private fun formatTime(timeString: String): String {
+    return try {
+        timeString.take(5) // "HH:mm"
+    } catch (e: Exception) {
+        timeString
     }
 }

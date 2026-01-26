@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -60,6 +63,8 @@ fun RegistrationScreen(
     val error by viewModel.error
     val success by viewModel.success
     val shouldNavigateToLogin by viewModel.shouldNavigateToLogin
+
+    val scrollState = rememberScrollState()
 
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
@@ -113,6 +118,8 @@ fun RegistrationScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = 32.dp)
+                .imePadding()
+                .verticalScroll(scrollState)
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }

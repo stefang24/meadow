@@ -1,9 +1,11 @@
 ﻿using Meadow.Common.Helpers.JsonHelper;
+using Meadow.Context;
 using Meadow.Models.DTOs;
 using Meadow.Models.DummyModels;
 using Meadow.Services.ExternalSystems.MLService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace Meadow.Controllers
@@ -13,10 +15,12 @@ namespace Meadow.Controllers
     public class MLServiceController : ControllerBase
     {
         private readonly IMLService _mlService;
+        private readonly MeadowDbContext _context;
 
-        public MLServiceController(IMLService mlService)
+        public MLServiceController(IMLService mlService, MeadowDbContext context)
         {
             _mlService = mlService;
+            _context = context;
         }
 
 
@@ -46,6 +50,13 @@ namespace Meadow.Controllers
             return Ok(jsonObject);
         }
 
+        private long GetUserId()
+        {
+            var userIdClaim = User.FindFirst("userId")?.Value
+                ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            return long.TryParse(userIdClaim, out var userId) ? userId : 0;
+        }
+
         /// <summary>
         /// Get personalized user recommendations
         /// </summary>
@@ -63,6 +74,13 @@ namespace Meadow.Controllers
                 }
 
                 var userId = long.Parse(userIdClaim);
+
+                // ✅ GET BLOCKED USER IDS
+                var blockedUserIds = await _context.UserBlocks
+                    .Where(b => b.BlockerId == userId || b.BlockedId == userId)
+                    .Select(b => b.BlockerId == userId ? b.BlockedId : b.BlockerId)
+                    .Distinct()
+                    .ToListAsync();
 
                 // Override request userId with authenticated user (security)
                 request.UserId = userId;
@@ -92,6 +110,12 @@ namespace Meadow.Controllers
                 {
                     return StatusCode(500, new { message = "Failed to parse recommendation response" });
                 }
+
+                var filteredRecommendations = response.Recommendations
+                    .Where(r => !blockedUserIds.Contains(r.Id))
+                    .ToList();
+
+                result = JsonHelper.Serialize(filteredRecommendations);
 
                 return Content(result, "application/json");
             }
