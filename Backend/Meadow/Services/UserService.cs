@@ -378,7 +378,7 @@ namespace Meadow.Services
 
             var encodedToken = Uri.EscapeDataString(user.PasswordResetToken);
 
-            var resetUrl = $"http://192.168.0.8:5051/api/user/reset-password-redirect?token={encodedToken}";
+            var resetUrl = $"http://192.168.0.150:5051/api/user/reset-password-redirect?token={encodedToken}";
 
             await _emailService.SendPasswordResetEmail(user.Email, resetUrl);
 
@@ -454,6 +454,12 @@ namespace Meadow.Services
             if (existingUser.Password == request.Password || BCrypt.Net.BCrypt.Verify(request.Password, existingUser.Password))
             {
                 bool banned = existingUser.IsBanned;
+                bool profileCompleted = !string.IsNullOrEmpty(existingUser.FirstName) &&
+                               !string.IsNullOrEmpty(existingUser.LastName) &&
+                               !string.IsNullOrEmpty(existingUser.City) &&
+                               !string.IsNullOrEmpty(existingUser.Gender) &&
+                               !string.IsNullOrEmpty(existingUser.StudyLevel) &&
+                               existingUser.FacultyStudyProgramId.HasValue;
                 var jwtToken = GenerateJwtToken(existingUser, _jwtSettings);
                 var refreshToken = GenerateRefreshToken();
 
@@ -468,7 +474,7 @@ namespace Meadow.Services
                     Role  = existingUser.Role, 
                     isBanned = banned,
                     RefreshToken = refreshToken,
-                    
+                     ProfileCompleted = profileCompleted 
                 };
             }
 

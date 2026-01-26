@@ -24,7 +24,8 @@ data class LoginUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val isLoggedIn: Boolean = false,
-    val isBanned: Boolean = false
+    val isBanned: Boolean = false,
+    val profileCompleted: Boolean = false
 )
 class LoginViewModel(
     private val prefsManager: SharedPreferencesManager,
@@ -102,7 +103,8 @@ class LoginViewModel(
                         prefsManager.saveBan("no");
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            isLoggedIn = true
+                            isLoggedIn = true,
+                            profileCompleted = response.body()!!.profileCompleted
                         )
                     }
 
