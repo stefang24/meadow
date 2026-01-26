@@ -177,7 +177,7 @@ namespace Meadow.Repositories
                     .ThenInclude(fsp => fsp!.Faculty.University)
                 .Include(u => u.UserInterests)
                     .ThenInclude(ui => ui.Interest)
-                .Where(u => u.Id != currentUserId)
+                .Where(u => u.Id != currentUserId && u.FirstName != null && u.FirstName != "")
                 .Where(u => !blockedUserIds.Contains(u.Id))
                 .AsQueryable();
 

@@ -50,7 +50,7 @@ namespace Meadow.Controllers
                 .FirstOrDefaultAsync();
 
             if (existingReport != null)
-                return BadRequest(new { message = "You have already reported this user" });
+                return BadRequest("Već si prijavio ovog korisnika.");
 
             // Create report
             var report = new UserReport

@@ -42,10 +42,10 @@ fun AdminDashboardScreen(navController: NavController) {
             if (response.isSuccessful) {
                 stats = response.body()
             } else {
-                errorMessage = "Failed to load stats"
+                errorMessage = "Greška pri učitavanju statistike"
             }
         } catch (e: Exception) {
-            errorMessage = e.message ?: "Unknown error"
+            errorMessage = e.message ?: "Nepoznata greška"
         } finally {
             isLoading = false
         }
@@ -54,12 +54,12 @@ fun AdminDashboardScreen(navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Admin Dashboard") },
+                title = { Text("Admin kontrolna tabla") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Nazad",
                             tint = Color.White
                         )
                     }
@@ -88,7 +88,7 @@ fun AdminDashboardScreen(navController: NavController) {
                         Text(errorMessage!!, color = Color.Red)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { navController.popBackStack() }) {
-                            Text("Go Back")
+                            Text("Nazad")
                         }
                     }
                 }
@@ -116,7 +116,7 @@ fun AdminDashboardContent(
         // Overview stats
         item {
             Text(
-                "Overview",
+                "Pregled",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -128,14 +128,14 @@ fun AdminDashboardContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatCard(
-                    title = "Total Users",
+                    title = "Ukupno korisnika",
                     value = stats.users.total.toString(),
                     icon = Icons.Default.People,
                     color = Color(0xFF4CAF50),
                     modifier = Modifier.weight(1f)
                 )
                 StatCard(
-                    title = "Banned Users",
+                    title = "Banovani korisnici",
                     value = stats.users.banned.toString(),
                     icon = Icons.Default.Block,
                     color = Color(0xFFF44336),
@@ -150,14 +150,14 @@ fun AdminDashboardContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatCard(
-                    title = "Total Reports",
+                    title = "Ukupno prijava",
                     value = stats.reports.total.toString(),
                     icon = Icons.Default.Report,
                     color = Color(0xFFFF9800),
                     modifier = Modifier.weight(1f)
                 )
                 StatCard(
-                    title = "Pending Reports",
+                    title = "Prijave na čekanju",
                     value = stats.reports.pending.toString(),
                     icon = Icons.Default.PendingActions,
                     color = Color(0xFF2196F3),
@@ -170,7 +170,7 @@ fun AdminDashboardContent(
         item {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "Management",
+                "Upravljanje",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -178,8 +178,8 @@ fun AdminDashboardContent(
 
         item {
             AdminMenuCard(
-                title = "Manage Reports",
-                subtitle = "${stats.reports.pending} pending",
+                title = "Upravljaj prijavama",
+                subtitle = "${stats.reports.pending} na čekanju",
                 icon = Icons.Default.Report,
                 onClick = { navController.navigate("admin_reports") }
             )
@@ -187,8 +187,8 @@ fun AdminDashboardContent(
 
         item {
             AdminMenuCard(
-                title = "Banned Users",
-                subtitle = "${stats.bans.total} total (${stats.bans.autoBans} auto, ${stats.bans.manualBans} manual)",
+                title = "Banovani korisnici",
+                subtitle = "${stats.bans.total} ukupno (${stats.bans.autoBans} auto, ${stats.bans.manualBans} ručno)",
                 icon = Icons.Default.Block,
                 onClick = { navController.navigate("admin_banned_users") }
             )
@@ -196,8 +196,8 @@ fun AdminDashboardContent(
 
         item {
             AdminMenuCard(
-                title = "Unban Requests",
-                subtitle = "${stats.unbanRequests.pending} pending",
+                title = "Zahtevi za odbanovanje",
+                subtitle = "${stats.unbanRequests.pending} na čekanju",
                 icon = Icons.Default.VerifiedUser,
                 onClick = { navController.navigate("admin_unban_requests") }
             )
@@ -208,7 +208,7 @@ fun AdminDashboardContent(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Top Reported Users",
+                    "Najviše prijavljeni korisnici",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -236,7 +236,7 @@ fun AdminDashboardContent(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "${user.reportCount} reports",
+                                "${user.reportCount} prijava",
                                 fontSize = 12.sp,
                                 color = Color.Gray
                             )
@@ -244,7 +244,7 @@ fun AdminDashboardContent(
                         if (user.isBanned) {
                             AssistChip(
                                 onClick = {},
-                                label = { Text("Banned") },
+                                label = { Text("Banovan") },
                                 colors = AssistChipDefaults.assistChipColors(
                                     containerColor = Color(0xFFF44336),
                                     labelColor = Color.White

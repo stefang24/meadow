@@ -41,10 +41,10 @@ fun AdminUnbanRequestsScreen(navController: NavController) {
                 if (response.isSuccessful) {
                     requests = response.body()?.requests ?: emptyList()
                 } else {
-                    errorMessage = "Failed to load requests"
+                    errorMessage = "Greška pri učitavanju zahteva"
                 }
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Unknown error"
+                errorMessage = e.message ?: "Nepoznata greška"
             } finally {
                 isLoading = false
             }
@@ -58,12 +58,12 @@ fun AdminUnbanRequestsScreen(navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Unban Requests") },
+                title = { Text("Zahtevi za odbanovanje") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Nazad",
                             tint = Color.White
                         )
                     }
@@ -92,13 +92,13 @@ fun AdminUnbanRequestsScreen(navController: NavController) {
                         Text(errorMessage!!, color = Color.Red)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { loadRequests() }) {
-                            Text("Retry")
+                            Text("Pokušaj ponovo")
                         }
                     }
                 }
                 requests.isEmpty() -> {
                     Text(
-                        "No unban requests",
+                        "Nema zahteva za odbanovanje",
                         modifier = Modifier.align(Alignment.Center),
                         color = Color.Gray
                     )
@@ -176,12 +176,13 @@ fun UnbanRequestItem(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val banTypeText = if (request.ban.banType == "AutoBan") "Auto ban" else "Ručni ban"
             Text(
-                "Ban Type: ${request.ban.banType}",
+                "Tip bana: $banTypeText",
                 fontSize = 14.sp
             )
             Text(
-                "Ban Reason: ${request.ban.reason}",
+                "Razlog bana: ${request.ban.reason}",
                 fontSize = 12.sp,
                 color = Color.Gray,
                 maxLines = 2
@@ -190,7 +191,7 @@ fun UnbanRequestItem(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                "Request: ${request.requestMessage}",
+                "Zahtev: ${request.requestMessage}",
                 fontSize = 12.sp,
                 maxLines = 2
             )
@@ -198,7 +199,7 @@ fun UnbanRequestItem(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                "Requested ${formatTime(request.requestedAt)}",
+                "Zatraženo ${formatTime(request.requestedAt)}",
                 fontSize = 11.sp,
                 color = Color.Gray
             )
@@ -244,14 +245,14 @@ fun UnbanRequestDetailsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Unban Request Details") },
+        title = { Text("Detalji zahteva za odbanovanje") },
         text = {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    Text("User:", fontWeight = FontWeight.Bold)
+                    Text("Korisnik:", fontWeight = FontWeight.Bold)
                     Text("${request.user.firstName} ${request.user.lastName}")
                     request.user.email?.let {
                         Text(it, fontSize = 12.sp, color = Color.Gray)
@@ -261,16 +262,17 @@ fun UnbanRequestDetailsDialog(
                 item { Divider() }
 
                 item {
-                    Text("Ban Details:", fontWeight = FontWeight.Bold)
-                    Text("Type: ${request.ban.banType}")
-                    Text("Reason: ${request.ban.reason}")
-                    Text("Banned: ${formatTime(request.ban.bannedAt)}", fontSize = 12.sp, color = Color.Gray)
+                    val banTypeText = if (request.ban.banType == "AutoBan") "Auto ban" else "Ručni ban"
+                    Text("Detalji bana:", fontWeight = FontWeight.Bold)
+                    Text("Tip: $banTypeText")
+                    Text("Razlog: ${request.ban.reason}")
+                    Text("Banovan: ${formatTime(request.ban.bannedAt)}", fontSize = 12.sp, color = Color.Gray)
                 }
 
                 item { Divider() }
 
                 item {
-                    Text("User's Message:", fontWeight = FontWeight.Bold)
+                    Text("Poruka korisnika:", fontWeight = FontWeight.Bold)
                     Text(request.requestMessage)
                 }
 
@@ -278,15 +280,15 @@ fun UnbanRequestDetailsDialog(
 
                 if (request.status == "Pending") {
                     item {
-                        Text("Your Response:", fontWeight = FontWeight.Bold)
+                        Text("Vaš odgovor:", fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = response,
                             onValueChange = { response = it },
-                            label = { Text("Response to user") },
+                            label = { Text("Odgovor korisniku") },
                             modifier = Modifier.fillMaxWidth(),
                             maxLines = 4,
                             enabled = !isProcessing,
-                            placeholder = { Text("Explain your decision...") }
+                            placeholder = { Text("Objasni svoju odluku...") }
                         )
                     }
 
@@ -310,7 +312,7 @@ fun UnbanRequestDetailsDialog(
                                         color = Color.White
                                     )
                                 } else {
-                                    Text("Approve")
+                                    Text("Odobri")
                                 }
                             }
 
@@ -322,18 +324,23 @@ fun UnbanRequestDetailsDialog(
                                     containerColor = Color(0xFFF44336)
                                 )
                             ) {
-                                Text("Reject")
+                                Text("Odbij")
                             }
                         }
                     }
                 } else {
                     item {
-                        Text("Status: ${request.status}", fontWeight = FontWeight.Bold)
+                        val statusText = when (request.status) {
+                            "Approved" -> "Odobreno"
+                            "Rejected" -> "Odbijeno"
+                            else -> request.status
+                        }
+                        Text("Status: $statusText", fontWeight = FontWeight.Bold)
                         request.reviewedAt?.let {
-                            Text("Reviewed: ${formatTime(it)}", fontSize = 12.sp, color = Color.Gray)
+                            Text("Pregledano: ${formatTime(it)}", fontSize = 12.sp, color = Color.Gray)
                         }
                         request.adminResponse?.let {
-                            Text("Admin Response:", fontWeight = FontWeight.Bold)
+                            Text("Admin odgovor:", fontWeight = FontWeight.Bold)
                             Text(it)
                         }
                     }
@@ -342,7 +349,7 @@ fun UnbanRequestDetailsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("Zatvori")
             }
         }
     )
@@ -350,16 +357,16 @@ fun UnbanRequestDetailsDialog(
 
 @Composable
 fun RequestStatusChip(status: String) {
-    val color = when (status) {
-        "Pending" -> Color(0xFFFF9800)
-        "Approved" -> Color(0xFF4CAF50)
-        "Rejected" -> Color(0xFFF44336)
-        else -> Color.Gray
+    val (displayText, color) = when (status) {
+        "Pending" -> "Na čekanju" to Color(0xFFFF9800)
+        "Approved" -> "Odobreno" to Color(0xFF4CAF50)
+        "Rejected" -> "Odbijeno" to Color(0xFFF44336)
+        else -> status to Color.Gray
     }
 
     AssistChip(
         onClick = {},
-        label = { Text(status, fontSize = 11.sp) },
+        label = { Text(displayText, fontSize = 11.sp) },
         colors = AssistChipDefaults.assistChipColors(
             containerColor = color.copy(alpha = 0.2f),
             labelColor = color

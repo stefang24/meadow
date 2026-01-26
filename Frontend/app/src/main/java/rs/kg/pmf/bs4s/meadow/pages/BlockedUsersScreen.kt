@@ -47,10 +47,10 @@ fun BlockedUsersScreen(navController: NavController) {
             if (response.isSuccessful) {
                 blockedUsers = response.body()?.blockedUsers ?: emptyList()
             } else {
-                errorMessage = "Failed to load blocked users"
+                errorMessage = "Greška pri učitavanju blokiranih korisnika"
             }
         } catch (e: Exception) {
-            errorMessage = e.message ?: "Unknown error"
+            errorMessage = e.message ?: "Nepoznata greška"
         } finally {
             isLoading = false
         }
@@ -68,10 +68,10 @@ fun BlockedUsersScreen(navController: NavController) {
                     blockedUsers = blockedUsers.filter { it.blockId != user.blockId }
                     showUnblockDialog = null
                 } else {
-                    errorMessage = "Failed to unblock user"
+                    errorMessage = "Greška pri odblokiranju korisnika"
                 }
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Unknown error"
+                errorMessage = e.message ?: "Nepoznata greška"
             }
         }
     }
@@ -79,12 +79,12 @@ fun BlockedUsersScreen(navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Blocked Users") },
+                title = { Text("Blokirani korisnici") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "Nazad",
                             tint = Color.White
                         )
                     }
@@ -115,7 +115,7 @@ fun BlockedUsersScreen(navController: NavController) {
                         Text(errorMessage!!, color = Color.Red)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { navController.popBackStack() }) {
-                            Text("Go Back")
+                            Text("Nazad")
                         }
                     }
                 }
@@ -132,13 +132,13 @@ fun BlockedUsersScreen(navController: NavController) {
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            "No Blocked Users",
+                            "Nema blokiranih korisnika",
                             fontSize = 18.sp,
                             color = Color.Gray
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            "Users you block will appear here",
+                            "Korisnici koje blokirate će se pojaviti ovde",
                             fontSize = 14.sp,
                             color = Color.Gray
                         )
@@ -165,18 +165,18 @@ fun BlockedUsersScreen(navController: NavController) {
         showUnblockDialog?.let { user ->
             AlertDialog(
                 onDismissRequest = { showUnblockDialog = null },
-                title = { Text("Unblock User") },
+                title = { Text("Odblokiraj korisnika") },
                 text = {
-                    Text("Are you sure you want to unblock ${user.firstName} ${user.lastName}?")
+                    Text("Da li si siguran da želiš da odblokiraš ${user.firstName} ${user.lastName}?")
                 },
                 confirmButton = {
                     TextButton(onClick = { unblockUser(user) }) {
-                        Text("Unblock")
+                        Text("Odblokiraj")
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showUnblockDialog = null }) {
-                        Text("Cancel")
+                        Text("Otkaži")
                     }
                 }
             )
@@ -224,7 +224,7 @@ fun BlockedUserItem(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Blocked ${formatBlockedTime(user.blockedAt)}",
+                    text = "Blokiran ${formatBlockedTime(user.blockedAt)}",
                     fontSize = 12.sp,
                     color = Color.Gray
                 )
@@ -241,7 +241,7 @@ fun BlockedUserItem(
 
             // Unblock button
             TextButton(onClick = onUnblock) {
-                Text("Unblock")
+                Text("Odblokiraj")
             }
         }
     }
@@ -259,10 +259,10 @@ private fun formatBlockedTime(timestamp: String): String {
         val minutes = diff / (1000 * 60)
 
         when {
-            days > 0 -> "$days day${if (days > 1) "s" else ""} ago"
-            hours > 0 -> "$hours hour${if (hours > 1) "s" else ""} ago"
-            minutes > 0 -> "$minutes minute${if (minutes > 1) "s" else ""} ago"
-            else -> "Just now"
+            days > 0 -> "pre $days ${if (days > 1) "dana" else "dan"}"
+            hours > 0 -> "pre $hours ${if (hours > 1) "sati" else "sat"}"
+            minutes > 0 -> "pre $minutes ${if (minutes > 1) "minuta" else "minut"}"
+            else -> "Upravo sada"
         }
     } catch (e: Exception) {
         ""

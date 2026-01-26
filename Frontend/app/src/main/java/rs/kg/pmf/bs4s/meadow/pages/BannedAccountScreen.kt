@@ -41,7 +41,7 @@ fun BannedAccountScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Account Suspended") },
+                title = { Text("Nalog suspendovan") },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(0xFFF44336),
                     titleContentColor = Color.White
@@ -62,7 +62,7 @@ fun BannedAccountScreen(
             // Ban icon
             Icon(
                 imageVector = Icons.Default.Block,
-                contentDescription = "Banned",
+                contentDescription = "Banovan",
                 modifier = Modifier.size(80.dp),
                 tint = Color(0xFFF44336)
             )
@@ -71,38 +71,38 @@ fun BannedAccountScreen(
 
             // Title
             Text(
-                text = "Account Suspended",
+                text = "Nalog suspendovan",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFF44336)
             )
 
             Spacer(modifier = Modifier.height(24.dp))
-                Button(
-                    onClick = { showAppealDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2196F3)
-                    )
-                ) {
-                    Text("Request Account Review")
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    "If you believe this ban was a mistake, you can request a review.",
-                    fontSize = 12.sp,
-                    color = Color.Gray,
-                    textAlign = TextAlign.Center
+            Button(
+                onClick = { showAppealDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2196F3)
                 )
+            ) {
+                Text("Zatraži preispitivanje naloga")
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Back to login
-            TextButton(onClick = onBackToLogin) {
-                Text("Back to Login")
+            Text(
+                "Ako veruješ da je ovaj ban bio greška, možeš zatražiti preispitivanje.",
+                fontSize = 12.sp,
+                color = Color.Gray,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Back to login
+        TextButton(onClick = onBackToLogin) {
+            Text("Nazad na prijavu")
         }
 
         // Appeal dialog
@@ -132,13 +132,13 @@ fun BannedAccountScreen(
 
             AlertDialog(
                 onDismissRequest = { },
-                title = { Text("✅ Request Submitted") },
+                title = { Text("✅ Zahtev poslat") },
                 text = {
-                    Text("Redirecting to login in $countdown seconds...")
+                    Text("Preusmeravanje na prijavu za $countdown sekundi...")
                 },
                 confirmButton = {
                     TextButton(onClick = onBackToLogin) {
-                        Text("Go Now")
+                        Text("Idi sada")
                     }
                 }
             )
@@ -185,26 +185,26 @@ fun UnbanRequestDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Request Account Review") },
+        title = { Text("Zatraži preispitivanje naloga") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Explain why you believe your account should be unbanned. " +
-                            "An administrator will review your request."
+                    "Objasni zašto veruješ da tvoj nalog treba da bude odbanovan. " +
+                            "Administrator će pregledati tvoj zahtev."
                 )
 
                 OutlinedTextField(
                     value = appealMessage,
                     onValueChange = { appealMessage = it },
-                    label = { Text("Your message") },
+                    label = { Text("Tvoja poruka") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                     maxLines = 8,
                     enabled = !isSubmitting,
-                    placeholder = { Text("I was banned because...") }
+                    placeholder = { Text("Banovan sam zato što...") }
                 )
 
                 errorMessage?.let { error ->
@@ -220,7 +220,7 @@ fun UnbanRequestDialog(
             Button(
                 onClick = {
                     if (appealMessage.isBlank()) {
-                        errorMessage = "Please provide a message"
+                        errorMessage = "Molimo unesite poruku"
                         return@Button
                     }
 
@@ -234,10 +234,10 @@ fun UnbanRequestDialog(
                             if (response.isSuccessful) {
                                 onSuccess()
                             } else {
-                                errorMessage = "Failed to submit request"
+                                errorMessage = "Greška pri slanju zahteva"
                             }
                         } catch (e: Exception) {
-                            errorMessage = e.message ?: "Unknown error"
+                            errorMessage = e.message ?: "Nepoznata greška"
                         } finally {
                             isSubmitting = false
                         }
@@ -251,13 +251,13 @@ fun UnbanRequestDialog(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Submit Request")
+                    Text("Pošalji zahtev")
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text("Cancel")
+                Text("Otkaži")
             }
         }
     )

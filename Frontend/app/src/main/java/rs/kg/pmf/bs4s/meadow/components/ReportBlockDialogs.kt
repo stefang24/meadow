@@ -28,22 +28,22 @@ fun ReportUserDialog(
     val securityApi = RetrofitClient.securityService
 
     val reportReasons = listOf(
-        "Harassment" to "Harassment or bullying",
-        "Spam" to "Spam or advertising",
-        "Inappropriate" to "Inappropriate content",
-        "Fake" to "Fake profile or impersonation",
-        "Other" to "Other reason"
+        "Harassment" to "Uznemiravanje ili maltretiranje",
+        "Spam" to "Spam ili reklamiranje",
+        "Inappropriate" to "Neprikladan sadržaj",
+        "Fake" to "Lažni profil ili lažno predstavljanje",
+        "Other" to "Drugi razlog"
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Report $userName") },
+        title = { Text("Prijavi $userName") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Why are you reporting this user?")
+                Text("Zašto prijavljuješ ovog korisnika?")
 
                 // Reason selection
                 reportReasons.forEach { (value, label) ->
@@ -70,7 +70,7 @@ fun ReportUserDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Additional details (optional)") },
+                    label = { Text("Dodatni detalji (opciono)") },
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 3,
                     enabled = !isSubmitting
@@ -104,10 +104,10 @@ fun ReportUserDialog(
                                 onDismiss()
                             } else {
                                 errorMessage = response.errorBody()?.string()
-                                    ?: "Failed to submit report"
+                                    ?: "Greška pri slanju prijave"
                             }
                         } catch (e: Exception) {
-                            errorMessage = e.message ?: "Unknown error"
+                            errorMessage = e.message ?: "Nepoznata greška"
                         } finally {
                             isSubmitting = false
                         }
@@ -121,7 +121,7 @@ fun ReportUserDialog(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Submit Report")
+                    Text("Pošalji prijavu")
                 }
             }
         },
@@ -130,7 +130,7 @@ fun ReportUserDialog(
                 onClick = onDismiss,
                 enabled = !isSubmitting
             ) {
-                Text("Cancel")
+                Text("Otkaži")
             }
         }
     )
@@ -157,21 +157,21 @@ fun BlockUserDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Block $userName") },
+        title = { Text("Blokiraj $userName") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Blocking this user will:")
-                Text("• Hide you from their search results")
-                Text("• Prevent them from messaging you")
-                Text("• Hide their profile from you")
+                Text("Blokiranje ovog korisnika će:")
+                Text("• Sakriti te iz njihovih rezultata pretrage")
+                Text("• Sprečiti ih da ti šalju poruke i ukloniti čet")
+                Text("• Sakriti njihov profil od tebe")
 
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it },
-                    label = { Text("Reason (optional)") },
+                    label = { Text("Razlog (opciono)") },
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 2,
                     enabled = !isSubmitting
@@ -202,10 +202,10 @@ fun BlockUserDialog(
                                 onBlockSuccess()
                                 onDismiss()
                             } else {
-                                errorMessage = "Failed to block user"
+                                errorMessage = "Greška pri blokiranju korisnika"
                             }
                         } catch (e: Exception) {
-                            errorMessage = e.message ?: "Unknown error"
+                            errorMessage = e.message ?: "Nepoznata greška"
                         } finally {
                             isSubmitting = false
                         }
@@ -223,7 +223,7 @@ fun BlockUserDialog(
                         color = MaterialTheme.colorScheme.onError
                     )
                 } else {
-                    Text("Block")
+                    Text("Blokiraj")
                 }
             }
         },
@@ -232,7 +232,7 @@ fun BlockUserDialog(
                 onClick = onDismiss,
                 enabled = !isSubmitting
             ) {
-                Text("Cancel")
+                Text("Otkaži")
             }
         }
     )
