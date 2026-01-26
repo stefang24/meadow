@@ -77,17 +77,6 @@ fun AcademicDetailsScreen(
 
     val genders = listOf("Muški", "Ženski", "Ne želim da navedem")
 
-    val studyYears = remember(viewModel.selectedLevel.value) {
-        val level = viewModel.selectedLevel.value
-        when {
-            level == null -> emptyList()
-            level.startsWith("OAS") -> listOf("1", "2", "3", "4", "5", "6")
-            level.startsWith("MAS") -> listOf("1", "2")
-            level.startsWith("DAS") -> listOf("1", "2", "3")
-            else -> emptyList()
-        }
-    }
-
     // Provera da li je forma validna za omogućavanje dugmeta
     val isFormComplete = remember(
         viewModel.firstName.value,
@@ -97,7 +86,6 @@ fun AcademicDetailsScreen(
         selectedProg,
         viewModel.selectedCity.value,
         viewModel.selectedLevel.value,
-        viewModel.selectedYear.value,
         viewModel.selectedGender.value,
         selectedImageUri
     ) {
@@ -108,15 +96,8 @@ fun AcademicDetailsScreen(
                 selectedProg != null &&
                 viewModel.selectedCity.value != null &&
                 viewModel.selectedLevel.value != null &&
-                viewModel.selectedYear.value != null &&
                 viewModel.selectedGender.value != null &&
                 selectedImageUri != null
-    }
-
-    LaunchedEffect(viewModel.selectedLevel.value) {
-        if (viewModel.selectedYear.value != null && !studyYears.contains(viewModel.selectedYear.value)) {
-            viewModel.selectedYear.value = null
-        }
     }
 
     Column(
@@ -246,15 +227,6 @@ fun AcademicDetailsScreen(
             selectedItem = viewModel.selectedLevel.value,
             itemLabel = { it },
             onItemSelected = { viewModel.selectedLevel.value = it }
-        )
-
-        SimpleDropdown(
-            label = "Godina studija *",
-            placeholder = viewModel.selectedLevel.value?.let { "Odaberite godinu" } ?: "Prvo odaberite nivo",
-            items = studyYears,
-            selectedItem = viewModel.selectedYear.value,
-            itemLabel = { it },
-            onItemSelected = { viewModel.selectedYear.value = it }
         )
 
         SimpleDropdown(
