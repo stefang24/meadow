@@ -223,7 +223,7 @@ fun ChatScreen(
                 title = {
                     Row(modifier = Modifier
                         .fillMaxWidth()
-                        .height(36.dp)
+                        .height(56.dp)
                         .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,) {
                         AsyncImage(
@@ -240,7 +240,7 @@ fun ChatScreen(
                             contentScale = ContentScale.Crop,
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Column {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
                             Text(
                                 text = chatName,
                                 fontSize = 16.sp,
@@ -259,6 +259,7 @@ fun ChatScreen(
                                 )
                             }
                         }
+
                         Spacer(modifier = Modifier.width(4.dp))
                         if (chatType == "Group") {
                             IconButton(

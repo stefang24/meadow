@@ -39,6 +39,14 @@ fun MeetingsListScreen(
     val uiState by viewModel.uiState
     val selectedTab by viewModel.selectedTab
 
+    LaunchedEffect(Unit) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(selectedTab) {
+        viewModel.refresh()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(

@@ -187,6 +187,8 @@ public class MeetingsController : ControllerBase
                 .Include(m => m.MeetingInterests)
                     .ThenInclude(mi => mi.Interest)
                 .Include(m => m.Participants)
+                    .ThenInclude(p => p.User) // ✅ DODATO: Učitaj User podatke
+                .Include(m => m.Invitations)  // ✅ DODATO: Učitaj Invitations
                 .Include(m => m.FacultyStudyProgram)
                     .ThenInclude(fsp => fsp.Faculty)
                 .Include(m => m.FacultyStudyProgram)
@@ -224,6 +226,8 @@ public class MeetingsController : ControllerBase
                 .Include(m => m.MeetingInterests)
                     .ThenInclude(mi => mi.Interest)
                 .Include(m => m.Participants)
+                    .ThenInclude(p => p.User) // ✅ DODATO: Učitaj User podatke
+                .Include(m => m.Invitations)  // ✅ DODATO: Učitaj Invitations
                 .Include(m => m.FacultyStudyProgram)
                     .ThenInclude(fsp => fsp.Faculty)
                 .Include(m => m.FacultyStudyProgram)
@@ -257,11 +261,14 @@ public class MeetingsController : ControllerBase
         {
             var meetings = await _context.Meetings
                 .Where(m => m.IsActive &&
+                       m.CreatorUserId != currentUserId && // ✅ DODATO: Isključi svoje sastanke
                        m.Participants.Any(p => p.UserId == currentUserId && p.IsActive))
                 .Include(m => m.Creator)
                 .Include(m => m.MeetingInterests)
                     .ThenInclude(mi => mi.Interest)
                 .Include(m => m.Participants)
+                    .ThenInclude(p => p.User) // ✅ DODATO: Učitaj User podatke
+                .Include(m => m.Invitations)  // ✅ DODATO: Učitaj Invitations
                 .Include(m => m.FacultyStudyProgram)
                     .ThenInclude(fsp => fsp.Faculty)
                 .Include(m => m.FacultyStudyProgram)
@@ -785,48 +792,58 @@ public class MeetingsController : ControllerBase
         var isParticipant = activeParticipants.Any(p => p.UserId == currentUserId);
         var myInvitation = meeting.Invitations?.FirstOrDefault(i => i.InvitedUserId == currentUserId);
 
-        return new MeetingResponse
+        try
         {
-            Id = meeting.Id,
-            Title = meeting.Title,
-            MeetingVisibility = meeting.MeetingVisibility,
-            MeetingFormat = meeting.MeetingFormat,
-            PreferredGender = meeting.PreferredGender,
-            ParticipantsCount = meeting.ParticipantsCount,
-            MeetingDate = meeting.MeetingDate,
-            StartTime = meeting.StartTime,
-            EndTime = meeting.EndTime,
-            IsOnline = meeting.IsOnline,
-            Location = meeting.Location,
-            OnlineMeetingLink = meeting.OnlineMeetingLink,
-            CreatorUserId = meeting.CreatorUserId,
-            CreatorName = $"{meeting.Creator.FirstName} {meeting.Creator.LastName}",
-            CreatorPicture = meeting.Creator.Picture,
-            FacultyStudyProgramId = meeting.FacultyStudyProgramId,
-            FacultyName = meeting.FacultyStudyProgram?.Faculty?.Name,
-            StudyProgramName = meeting.FacultyStudyProgram?.StudyProgram?.Name,
-            ChatId = meeting.ChatId,
-            CreatedAt = meeting.CreatedAt,
-            IsCreator = meeting.CreatorUserId == currentUserId,
-            IsParticipant = isParticipant,
-            CurrentParticipantsCount = activeParticipants.Count,
-            IsFull = activeParticipants.Count >= meeting.ParticipantsCount,
-            Interests = meeting.MeetingInterests.Select(mi => new InterestDto
+            return new MeetingResponse
             {
-                Id = mi.Interest.Id,
-                Name = mi.Interest.Name,
-                Category = mi.Interest.Category,
-                IconUrl = mi.Interest.IconUrl
-            }).ToList(),
-            Participants = activeParticipants.Select(p => new MeetingParticipantDto
-            {
-                UserId = p.User.Id,
-                FirstName = p.User.FirstName,
-                LastName = p.User.LastName,
-                Picture = p.User.Picture,
-                JoinedAt = p.JoinedAt
-            }).ToList(),
-            MyInvitationStatus = myInvitation?.Status
-        };
+                Id = meeting.Id,
+                Title = meeting.Title,
+                MeetingVisibility = meeting.MeetingVisibility,
+                MeetingFormat = meeting.MeetingFormat,
+                PreferredGender = meeting.PreferredGender,
+                ParticipantsCount = meeting.ParticipantsCount,
+                MeetingDate = meeting.MeetingDate,
+                StartTime = meeting.StartTime,
+                EndTime = meeting.EndTime,
+                IsOnline = meeting.IsOnline,
+                Location = meeting.Location,
+                OnlineMeetingLink = meeting.OnlineMeetingLink,
+                CreatorUserId = meeting.CreatorUserId,
+                CreatorName = $"{meeting.Creator.FirstName} {meeting.Creator.LastName}",
+                CreatorPicture = meeting.Creator.Picture,
+                FacultyStudyProgramId = meeting.FacultyStudyProgramId,
+                FacultyName = meeting.FacultyStudyProgram?.Faculty?.Name,
+                StudyProgramName = meeting.FacultyStudyProgram?.StudyProgram?.Name,
+                ChatId = meeting.ChatId,
+                CreatedAt = meeting.CreatedAt,
+                IsCreator = meeting.CreatorUserId == currentUserId,
+                IsParticipant = isParticipant,
+                CurrentParticipantsCount = activeParticipants.Count,
+                IsFull = activeParticipants.Count >= meeting.ParticipantsCount,
+                Interests = meeting.MeetingInterests.Select(mi => new InterestDto
+                {
+                    Id = mi.Interest.Id,
+                    Name = mi.Interest.Name,
+                    Category = mi.Interest.Category,
+                    IconUrl = mi.Interest.IconUrl
+                }).ToList(),
+                Participants = activeParticipants.Select(p => new MeetingParticipantDto
+                {
+                    UserId = p.User.Id,
+                    FirstName = p.User.FirstName,
+                    LastName = p.User.LastName,
+                    Picture = p.User.Picture,
+                    JoinedAt = p.JoinedAt
+                }).ToList(),
+                MyInvitationStatus = myInvitation?.Status
+            };
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.StackTrace);
+            Console.WriteLine("KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK");
+            return new MeetingResponse();
+        }
+        
     }
 }

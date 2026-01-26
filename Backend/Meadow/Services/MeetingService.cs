@@ -237,6 +237,15 @@ public class MeetingService
             {
                 participant.LeftAt = DateTime.UtcNow;
                 await _context.SaveChangesAsync();
+
+                var chat = await _context.Chats.FindAsync(chatId);
+
+                if (chat.ChatType == "Private")
+                {
+                    _context.Chats.Remove(chat);
+                    await _context.SaveChangesAsync();
+                }
+
                 return true;
             }
 

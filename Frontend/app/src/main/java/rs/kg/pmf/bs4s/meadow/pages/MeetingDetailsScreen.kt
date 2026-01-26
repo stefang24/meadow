@@ -18,7 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -756,15 +759,29 @@ private fun InvitationCard(
                         Text("Odbij")
                     }
                     Button(
-                        onClick = onAccept,
+                        onClick = onDecline,
                         modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Gray
+                        )
+                    ) {
+                        Spacer(Modifier.width(4.dp))
+                        Text("Ignoriši")
+                    }
+                    Button(
+                        onClick = onAccept,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = PurplePrimary
                         )
                     ) {
                         Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Prihvati")
+                        Text("Prihvati", style = TextStyle(
+                            lineBreak = LineBreak.Simple
+                        ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip
+                        )
                     }
                 }
             }
