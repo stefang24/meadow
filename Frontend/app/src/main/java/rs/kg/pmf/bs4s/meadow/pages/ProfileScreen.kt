@@ -75,6 +75,15 @@ import rs.kg.pmf.bs4s.meadow.components.ReportUserDialog
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Close
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,18 +167,92 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
     var profileImageUrl by rememberSaveable { mutableStateOf(userProfile?.picture) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var originalImageUrl by remember { mutableStateOf<String?>(null) } // ✅ Store original URL
+    var showImageSourceDialog by remember { mutableStateOf(false) }
+    var showPermissionDeniedDialog by remember { mutableStateOf(false) }
+    val cameraImageUri = remember { mutableStateOf<Uri?>(null) }
 
-    val imagePickerLauncher = rememberLauncherForActivityResult(
+    fun createImageFile(context: Context): Uri {
+        val timeStamp = System.currentTimeMillis()
+        val imageFile = File(context.cacheDir, "profile_camera_${timeStamp}.jpg")
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            imageFile
+        )
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         selectedImageUri = uri
     }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success) {
+            selectedImageUri = cameraImageUri.value
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            val uri = createImageFile(context)
+            cameraImageUri.value = uri
+            cameraLauncher.launch(uri)
+        } else {
+            showPermissionDeniedDialog = true
+        }
+    }
+
+    fun launchCamera() {
+        val permission = Manifest.permission.CAMERA
+        when {
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED -> {
+                val uri = createImageFile(context)
+                cameraImageUri.value = uri
+                cameraLauncher.launch(uri)
+            }
+            else -> {
+                cameraPermissionLauncher.launch(permission)
+            }
+        }
+    }
+
     val coroutineScope = rememberCoroutineScope()
     LaunchedEffect(userProfile?.picture) {
         if (userProfile?.picture != null) {
-            profileImageUrl = BASE_IMAGE_URL + userProfile!!.picture
+            val fullUrl = BASE_IMAGE_URL + userProfile!!.picture
+            profileImageUrl = fullUrl
+            // ✅ Store original URL when profile loads
+            if (originalImageUrl == null) {
+                originalImageUrl = fullUrl
+            }
         }
     }
+
+    LaunchedEffect(isUploadingImage) {
+        if (!isUploadingImage && uploadError == null && selectedImageUri != null) {
+            // Upload successful - clear selection and update original
+            delay(500) // Small delay to ensure backend has processed
+            viewModel.fetchUserProfile(id) // Refresh profile to get new image URL
+            selectedImageUri = null
+            originalImageUrl = profileImageUrl
+        }
+    }
+
+// ✅ ADD: Watch for upload error to restore original image
+    LaunchedEffect(uploadError) {
+        if (uploadError != null && originalImageUrl != null) {
+            // ✅ Restore original image on error
+            profileImageUrl = originalImageUrl
+            selectedImageUri = null
+        }
+    }
+
 
     val filteredFaculties = allFaculties.filter { faculty ->
         faculty.universityId == selectedUniversity?.id
@@ -358,8 +441,9 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                 ProfileImageWithEditIcon(
                                     profileImageUrl = profileImageUrl,
                                     selectedImageUri = selectedImageUri,
+                                    isUploading = isUploadingImage, // ✅ Pass upload state
                                     onImageClick = {
-                                        imagePickerLauncher.launch("image/*")
+                                        showImageSourceDialog = true // ✅ Show dialog instead
                                     }
                                 )
                             }
@@ -374,53 +458,173 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
                         if(id == prefsManager.getUserId() && selectedImageUri != null) {
                             Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    viewModel.updateProfileImage(context, selectedImageUri)
-                                    selectedImageUri = null
-                                },
-                                modifier = Modifier.height(40.dp),
-                                enabled = !isUploadingImage,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Yellow,
-                                    contentColor = Black
-                                ),
-                                border = BorderStroke(2.dp, Black)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (isUploadingImage) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        color = Black
+                                // Cancel button
+                                OutlinedButton(
+                                    onClick = {
+                                        selectedImageUri = null
+                                        profileImageUrl = originalImageUrl // ✅ Restore original
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp),
+                                    enabled = !isUploadingImage,
+                                    border = BorderStroke(2.dp, Black),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = Black
                                     )
-                                } else {
-                                    Text("Ažuriraj sliku")
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Otkaži")
+                                }
+
+                                // Upload button
+                                Button(
+                                    onClick = {
+                                        // ✅ Store current URL before upload
+                                        originalImageUrl = profileImageUrl
+                                        viewModel.updateProfileImage(context, selectedImageUri)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp),
+                                    enabled = !isUploadingImage,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Yellow,
+                                        contentColor = Black
+                                    ),
+                                    border = BorderStroke(2.dp, Black)
+                                ) {
+                                    if (isUploadingImage) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            color = Black,
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text("Ažuriraj")
+                                    }
                                 }
                             }
                         }
 
                         if (isUploadingImage) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Ažuriranje...", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Ažuriranje...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PurplePrimary
+                            )
                         }
 
                         uploadError?.let { error ->
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = error,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Button(
-                                onClick = { viewModel.clearUploadError() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.Red,
-                                    contentColor = Color.White
-                                )
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
                             ) {
-                                Text("Zatvori")
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = error,
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    TextButton(
+                                        onClick = {
+                                            viewModel.clearUploadError()
+                                            // ✅ Restore original image when clearing error
+                                            profileImageUrl = originalImageUrl
+                                            selectedImageUri = null
+                                        }
+                                    ) {
+                                        Text("Zatvori", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
                             }
+                        }
+
+                        if (showImageSourceDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showImageSourceDialog = false },
+                                title = { Text("Izaberite izvor slike") },
+                                text = { Text("Odakle želite da dodate fotografiju?") },
+                                confirmButton = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                showImageSourceDialog = false
+                                                launchCamera()
+                                            }
+                                        ) {
+                                            Icon(
+                                                Icons.Default.CameraAlt,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                                tint = PurplePrimary
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Kamera")
+                                        }
+
+                                        TextButton(
+                                            onClick = {
+                                                showImageSourceDialog = false
+                                                galleryLauncher.launch("image/*")
+                                            }
+                                        ) {
+                                            Icon(
+                                                Icons.Default.PhotoLibrary,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                                tint = PurplePrimary
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Galerija")
+                                        }
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showImageSourceDialog = false }) {
+                                        Text("Otkaži")
+                                    }
+                                }
+                            )
+                        }
+
+// ✅ Permission denied dialog
+                        if (showPermissionDeniedDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showPermissionDeniedDialog = false },
+                                title = { Text("Dozvola odbijena") },
+                                text = {
+                                    Text("Aplikacija nema dozvolu za pristup kameri. Molimo omogućite dozvolu u podešavanjima.")
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { showPermissionDeniedDialog = false }) {
+                                        Text("U redu")
+                                    }
+                                }
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -841,40 +1045,65 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 fun ProfileImageWithEditIcon(
     profileImageUrl: String?,
     selectedImageUri: Uri?,
+    isUploading: Boolean = false, // ✅ Add upload state
     onImageClick: () -> Unit
 ) {
     Box(
         contentAlignment = Alignment.BottomEnd
     ) {
+        // ✅ Use selectedImageUri if available, otherwise use profileImageUrl
         val imageSource = selectedImageUri ?: profileImageUrl
 
-        Image(
-            painter = rememberAsyncImagePainter(model = imageSource),
-            contentDescription = "Slika profila",
-            modifier = Modifier
-                .size(120.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onImageClick),
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.Center
-        )
-
-        // Edit pencil icon overlay
         Box(
-            modifier = Modifier
-                .size(36.dp)
-                .offset(x = (-4).dp, y = (-4).dp)
-                .shadow(4.dp, CircleShape)
-                .background(PurplePrimary, CircleShape)
-                .clickable(onClick = onImageClick),
+            modifier = Modifier.size(120.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Edit,
-                contentDescription = "Izmeni sliku",
-                tint = OffWhite,
-                modifier = Modifier.size(20.dp)
+            Image(
+                painter = rememberAsyncImagePainter(model = imageSource),
+                contentDescription = "Slika profila",
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !isUploading, onClick = onImageClick),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center
             )
+
+            // ✅ Show loading overlay when uploading
+            if (isUploading) {
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(CircleShape)
+                        .background(Black.copy(alpha = 0.6f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 3.dp
+                    )
+                }
+            }
+        }
+
+        // Edit pencil icon overlay
+        if (!isUploading) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .offset(x = (-4).dp, y = (-4).dp)
+                    .shadow(4.dp, CircleShape)
+                    .background(PurplePrimary, CircleShape)
+                    .clickable(onClick = onImageClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Izmeni sliku",
+                    tint = OffWhite,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
