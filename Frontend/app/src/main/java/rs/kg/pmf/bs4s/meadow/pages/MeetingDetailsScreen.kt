@@ -117,12 +117,6 @@ fun MeetingDetailsScreen(
                             Icon(Icons.Default.Delete, "Obriši", tint = MaterialTheme.colorScheme.error)
                         }
                     }
-                    // ✅ FIXED: Only show chat if user is participant AND chat exists
-                    if (meeting?.chatId != null && meeting.isParticipant) {
-                        IconButton(onClick = { onChatClick(meeting.chatId!!) }) {
-                            Icon(Icons.Default.Chat, "Chat", tint = PurplePrimary)
-                        }
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = OffWhite
@@ -758,7 +752,7 @@ private fun InvitationCard(
     onMeetingClick: () -> Unit
 ) {
     Card(
-        onClick = if (invitation.status == "Pending") onMeetingClick else ({}),
+        onClick = onMeetingClick,
         modifier = Modifier
             .fillMaxWidth()
             .border(2.dp, Black, RoundedCornerShape(16.dp)),

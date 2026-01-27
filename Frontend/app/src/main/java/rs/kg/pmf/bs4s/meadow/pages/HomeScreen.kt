@@ -134,6 +134,23 @@ fun HomeScreen(
                 }
             }
         }
+
+        FloatingActionButton(
+            onClick = {
+                navController.navigate(Routes.Map)
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            containerColor = YellowAccent,
+            contentColor = Black
+        ) {
+            Icon(
+                imageVector = Icons.Default.Place,
+                contentDescription = "Mapa",
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
 
@@ -317,41 +334,22 @@ private fun RecommendationsList(
             }
         }
 
-        // FAB buttons (Map and Refresh)
+        // FAB button (Refresh only - Map moved to main screen)
         if (!isRefreshing) {
-            Column(
+            FloatingActionButton(
+                onClick = onRefresh,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(16.dp)
+                    .padding(bottom = 72.dp), // ✅ Extra padding to avoid Map FAB
+                containerColor = PurplePrimary,
+                contentColor = Color.White
             ) {
-                // Map button
-                FloatingActionButton(
-                    onClick = {
-                        navController.navigate(Routes.Map)
-                    },
-                    containerColor = YellowAccent,
-                    contentColor = Black
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Place,
-                        contentDescription = "Map",
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                // Refresh button
-                FloatingActionButton(
-                    onClick = onRefresh,
-                    containerColor = PurplePrimary,
-                    contentColor = Color.White
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Osveži",
+                    modifier = Modifier.size(24.dp)
+                )
             }
         }
 

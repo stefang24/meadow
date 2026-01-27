@@ -974,7 +974,6 @@ fun StudentDetailCard(
 
                 Button(
                     onClick = onInviteClick,
-                    modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PurplePrimary

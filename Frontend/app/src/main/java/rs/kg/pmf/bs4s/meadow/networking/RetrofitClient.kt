@@ -3,7 +3,9 @@ package rs.kg.pmf.bs4s.meadow.networking
 import ApiService
 import android.content.Context
 import android.util.Log
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import rs.kg.pmf.bs4s.meadow.BASE_URL
@@ -44,8 +46,11 @@ object RetrofitClient {
 
     private lateinit var notificationApiService: NotificationApiService
 
+    private var onBannedCallback: (() -> Unit)? = null
+
     @Synchronized
-    fun init(context: Context) {
+    fun init(context: Context, onBanned: () -> Unit) {
+        this.onBannedCallback = onBanned
         if (::userServiceImpl.isInitialized) {
             Log.d(TAG, "RetrofitClient je već inicijalizovan")
             return
@@ -65,6 +70,9 @@ object RetrofitClient {
         // --- 2. OkHttpClient ZA SVE OSTALO (Sa tokenima i refresh-om) ---
         val okHttpClient = OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor(prefs))
+            .addInterceptor(BanCheckInterceptor(prefs) {
+                onBannedCallback?.invoke()
+            })
             .authenticator(TokenAuthenticator(prefs, authUserServiceImpl))
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -147,4 +155,31 @@ object RetrofitClient {
     val recommendationService: RecommendationApi
         get() = if (::recommendationApiService.isInitialized) recommendationApiService
         else throw IllegalStateException("RetrofitClient nije inicijalizovan. Pozovi RetrofitClient.init(context)")
+}
+
+class BanCheckInterceptor(
+    private val prefsManager: SharedPreferencesManager,
+    private val onBanned: () -> Unit
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val response = chain.proceed(request)
+
+        // ✅ Ako je 403 i response kaže "banned"
+        if (response.code == 403) {
+            try {
+                val body = response.peekBody(Long.MAX_VALUE).string()
+                if (body.contains("\"banned\":true")) {
+                    Log.w("BanCheck", "🚫 User is banned! Logging out...")
+
+                    prefsManager.saveBan("yes")
+                    onBanned()
+                }
+            } catch (e: Exception) {
+                Log.e("BanCheck", "Error checking ban status: ${e.message}")
+            }
+        }
+
+        return response
+    }
 }

@@ -1,5 +1,7 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import android.provider.Settings
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,7 +53,7 @@ fun ChatListScreen(
     var chats by remember { mutableStateOf<List<ChatItemResponse>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
+    val context = LocalContext.current
 
     val repository = remember {
         ChatRepository(RetrofitClient.chatService)
@@ -70,6 +73,23 @@ fun ChatListScreen(
     }
 
     LaunchedEffect(chatManager) {
+        val deviceId = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ANDROID_ID
+        )
+
+        if(!chatManager.isConnected())
+        {
+            chatManager.connect(
+                deviceType = "Android",
+                deviceId = deviceId
+            ) {
+                Log.d("Chat", "Connected to SignalR from MainScreen")
+            }
+
+        }
+
+
         chatManager.setOnMessageReceived { message ->
             chats = chats.map { chat ->
                 if (chat.chatId == message.chatId) {

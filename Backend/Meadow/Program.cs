@@ -2,6 +2,7 @@ using Meadow.Common.ConfigProvider;
 using Meadow.Configuration;
 using Meadow.Context;
 using Meadow.Hubs;
+using Meadow.Middlewares;
 using Meadow.Models.Configuration;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.StaticFiles;
@@ -203,6 +204,7 @@ app.UseCors("AllowAll");
 //app.UseHttpsRedirection();
 
 app.UseAuthentication();
+app.UseMiddleware<BanCheckMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();

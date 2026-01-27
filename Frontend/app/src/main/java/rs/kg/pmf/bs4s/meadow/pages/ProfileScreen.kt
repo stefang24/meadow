@@ -910,32 +910,6 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                     .padding(vertical = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // Chat Button
-                                Button(
-                                    onClick = onChatClick,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = PurplePrimary
-                                    ),
-                                    border = BorderStroke(2.dp, Black)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Chat,
-                                        contentDescription = null,
-                                        tint = OffWhite,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        "Chat",
-                                        color = OffWhite,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                }
 
                                 // Blocked Users Button
                                 Button(
@@ -961,6 +935,33 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                     Text(
                                         "Blokirani",
                                         color = Black,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                }
+
+                                // Chat Button
+                                Button(
+                                    onClick = onChatClick,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PurplePrimary
+                                    ),
+                                    border = BorderStroke(2.dp, Black)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Chat,
+                                        contentDescription = null,
+                                        tint = OffWhite,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "Chat",
+                                        color = OffWhite,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp
                                     )

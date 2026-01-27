@@ -284,20 +284,9 @@ public class MeetingService
 
                 if (chat != null && chat.ChatType == "Private")
                 {
-                    // ✅ FIXED: Check if all participants have left before deleting
-                    var allParticipants = await _context.ChatParticipants
-                        .Where(cp => cp.ChatId == chatId)
-                        .ToListAsync();
+                    _context.Chats.Remove(chat);
+                    await _context.SaveChangesAsync();
 
-                    var allLeft = allParticipants.All(cp => cp.LeftAt != null);
-
-                    if (allLeft)
-                    {
-                        // Soft delete instead of hard delete to preserve message history
-                        chat.IsActive = false;
-                        await _context.SaveChangesAsync();
-                        _logger.LogInformation("Marked private chat {ChatId} as inactive after all participants left", chatId);
-                    }
                 }
 
                 _logger.LogInformation("Removed user {UserId} from chat {ChatId}", userId, chatId);
