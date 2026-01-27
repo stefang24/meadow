@@ -78,6 +78,7 @@ import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.File
@@ -303,8 +304,8 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
         if (showUnblockDialog) {
             AlertDialog(
                 onDismissRequest = { showUnblockDialog = false },
-                title = { Text("Unblock User") },
-                text = { Text("Are you sure you want to unblock this user?") },
+                title = { Text("Odblokiraj korisnika") },
+                text = { Text("Da li si siguran da želiš da odblokiraš ovog korisnika?") },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -326,12 +327,12 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                             }
                         }
                     ) {
-                        Text("Unblock")
+                        Text("Odblokiraj")
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showUnblockDialog = false }) {
-                        Text("Cancel")
+                        Text("Otkaži")
                     }
                 }
             )
@@ -386,6 +387,18 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                         }
                     }
 
+                },
+                navigationIcon = {
+                    if(id != prefsManager.getUserId())
+                    {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.Black
+                            )
+                        }
+                    }
                 }
             )
         }
@@ -1358,7 +1371,7 @@ fun BlockedProfileScreen(
         Spacer(Modifier.height(24.dp))
 
         Text(
-            text = if (iBlockedThem) "You blocked $userName" else "$userName blocked you",
+            text = if (iBlockedThem) "Blokirao si $userName" else "$userName te je blokirao",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -1369,9 +1382,9 @@ fun BlockedProfileScreen(
 
         Text(
             text = when {
-                iBlockedThem -> "You won't see each other in search or recommendations. You cannot send messages to each other."
-                theyBlockedMe -> "This user cannot see your profile or send you messages."
-                else -> "You are blocked from viewing this profile."
+                iBlockedThem -> "Nećete se videti u pretrazi niti u preporukama. Ne možete slati poruke jedan drugom."
+                theyBlockedMe -> "Ovaj korisnik ne može videti tvoj profil niti ti slati poruke."
+                else -> "Blokiran si od pregledanja ovog profila."
             },
             style = MaterialTheme.typography.bodyLarge,
             color = Black.copy(alpha = 0.6f),
@@ -1387,7 +1400,7 @@ fun BlockedProfileScreen(
                     containerColor = PurplePrimary
                 )
             ) {
-                Text("Unblock User")
+                Text("Odblokiraj korisnika")
             }
 
             Spacer(Modifier.height(8.dp))
@@ -1399,7 +1412,7 @@ fun BlockedProfileScreen(
                 contentColor = Black
             )
         ) {
-            Text("Go Back")
+            Text("Nazad")
         }
     }
 }

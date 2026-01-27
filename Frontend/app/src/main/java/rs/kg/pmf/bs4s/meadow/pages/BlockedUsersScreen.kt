@@ -23,6 +23,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.models.BlockedUser
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import java.text.SimpleDateFormat
@@ -153,6 +154,7 @@ fun BlockedUsersScreen(navController: NavController) {
                         items(blockedUsers) { user ->
                             BlockedUserItem(
                                 user = user,
+                                navController,
                                 onUnblock = { showUnblockDialog = user }
                             )
                         }
@@ -187,6 +189,7 @@ fun BlockedUsersScreen(navController: NavController) {
 @Composable
 fun BlockedUserItem(
     user: BlockedUser,
+    navController: NavController,
     onUnblock: () -> Unit
 ) {
     Card(
@@ -209,7 +212,10 @@ fun BlockedUserItem(
                 contentDescription = "Avatar",
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(CircleShape),
+                    .clip(CircleShape)
+                    .clickable {
+                        navController.navigate(Routes.profile(user.userId))
+                    },
                 contentScale = ContentScale.Crop
             )
 
@@ -220,7 +226,10 @@ fun BlockedUserItem(
                 Text(
                     text = "${user.firstName} ${user.lastName}",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        navController.navigate(Routes.profile(user.userId))
+                    }
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
