@@ -63,19 +63,48 @@ import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModel
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModelFactory
 import rs.kg.pmf.bs4s.meadow.components.BlockUserDialog
+import rs.kg.pmf.bs4s.meadow.components.MeetingInviteDialog
 import rs.kg.pmf.bs4s.meadow.components.ReportUserDialog
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import rs.kg.pmf.bs4s.meadow.config.SharedPreferencesManager
+import rs.kg.pmf.bs4s.meadow.models.InviteUsersRequest
+import rs.kg.pmf.bs4s.meadow.models.MeetingResponse
 import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
+// Helper function to check if meeting has passed
+private fun isPastMeeting(meetingDate: String, startTime: String): Boolean {
+    return try {
+        val date = java.time.LocalDate.parse(meetingDate.take(10))
+        val time = java.time.LocalTime.parse(startTime.take(5))
+        val meetingDateTime = java.time.LocalDateTime.of(date, time)
+        meetingDateTime.isBefore(java.time.LocalDateTime.now())
+    } catch (e: Exception) {
+        false
+    }
+}
+
+// Helper function to check if user is already invited
+private fun isUserAlreadyInvited(meeting: rs.kg.pmf.bs4s.meadow.models.MeetingResponse, userId: Long): Boolean {
+    // Check if user is already a participant
+    if (meeting.participants.any { it.userId == userId }) {
+        return true
+    }
+    // Note: We can't check invitations here without the backend data
+    // This will be handled in the next fix
+    return false
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +120,8 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     var iBlockedThem by remember { mutableStateOf(false) }
     var theyBlockedMe by remember { mutableStateOf(false) }
     var blockCheckLoading by remember { mutableStateOf(true) }
+    var showInviteDialog by remember { mutableStateOf(false) }
+    var inviteError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(key1 = Unit) {
         viewModel.fetchUserProfile(id)
@@ -171,6 +202,28 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
         }
     }
 
+    // ✅ ADDED: State for available meetings
+    var availableMeetings by remember { mutableStateOf<List<MeetingResponse>>(emptyList()) }
+    var isLoadingAvailableMeetings by remember { mutableStateOf(false) }
+
+    // ✅ ADDED: Load available meetings when dialog opens
+        LaunchedEffect(showInviteDialog) {
+            if (showInviteDialog && id != currentUserId) {
+                isLoadingAvailableMeetings = true
+                try {
+                    val response = RetrofitClient.meetingsApi.getMeetingsAvailableForInvite(id)
+                    if (response.isSuccessful && response.body() != null) {
+                        availableMeetings = response.body()!!
+                    }
+                } catch (e: Exception) {
+                    Log.e("ProfileScreen", "Error loading available meetings", e)
+                    inviteError = "Greška pri učitavanju sastanaka"
+                } finally {
+                    isLoadingAvailableMeetings = false
+                }
+            }
+        }
+
     val filteredFaculties = allFaculties.filter { faculty ->
         faculty.universityId == selectedUniversity?.id
     }
@@ -180,6 +233,8 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     }
 
     var usersInterest: List<String> = emptyList()
+
+
 
     fun updateProfile() {
         if(selectedUniversity == null || selectedFaculty == null || selectedProgram == null)
@@ -257,6 +312,45 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
         return
     }
 
+    if (showInviteDialog) {
+        val userProfile = viewModel.userProfile.collectAsState().value
+        val coroutineScope = rememberCoroutineScope()
+
+        MeetingInviteDialog(
+            userId = id,
+            userName = "${userProfile?.firstName ?: ""} ${userProfile?.lastName ?: ""}".trim(),
+            userPicture = userProfile?.picture,
+            meetings = availableMeetings, // ✅ CHANGED: Use filtered list
+            isLoading = isLoadingAvailableMeetings, // ✅ CHANGED: Use loading state
+            error = inviteError,
+            onDismiss = {
+                showInviteDialog = false
+                inviteError = null
+                availableMeetings = emptyList() // ✅ ADDED: Clear list
+            },
+            onInviteToMeeting = { meetingId ->
+                coroutineScope.launch {
+                    try {
+                        val response = RetrofitClient.meetingsApi.inviteUsers(
+                            meetingId,
+                            InviteUsersRequest(listOf(id))
+                        )
+                        if (response.isSuccessful) {
+                            showInviteDialog = false
+                            inviteError = null
+                            availableMeetings = emptyList()
+                            // TODO: Show success toast/snackbar
+                        } else {
+                            inviteError = "Greška pri slanju pozivnice"
+                        }
+                    } catch (e: Exception) {
+                        inviteError = e.message ?: "Greška"
+                    }
+                }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(title = {
@@ -279,6 +373,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
+
                         if(prefsManager.getUserRole() == "Admin")
                         {
                             IconButton(
@@ -326,7 +421,12 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                 editedGender = userProfile!!.gender
                 editedCity = userProfile!!.city
                 editedStudyLevel = userProfile!!.studyLevel
-                profileImageUrl = BASE_IMAGE_URL + userProfile!!.picture
+                profileImageUrl = if (userProfile!!.picture?.startsWith("http") == true) {
+                    userProfile!!.picture
+                } else {
+                    BASE_IMAGE_URL + userProfile!!.picture
+                }
+                //profileImageUrl = BASE_IMAGE_URL + userProfile!!.picture
                 selectedUniversity = allUniversities.find { university -> university.name == userProfile!!.universityName }
                 selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
                 selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
@@ -454,29 +554,94 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
                         // Report/Block buttons for other users
                         if(id != prefsManager.getUserId()) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { showReportDialog = true }) {
+                            // Invite to Meeting Button
+                            if (!isBlocked && !blockCheckLoading) {
+                                Button(
+                                    onClick = { showInviteDialog = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 16.dp)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PurplePrimary
+                                    ),
+                                    border = BorderStroke(2.dp, Black)
+                                ) {
                                     Icon(
-                                        Icons.Default.Report,
-                                        "Report",
-                                        tint = MaterialTheme.colorScheme.error
+                                        Icons.Default.Send,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "Pozovi na sastanak",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(16.dp))
-                                IconButton(onClick = { showBlockDialog = true }) {
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Report and Block Buttons Row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth(),
+                                    //.padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Report Button
+                                OutlinedButton(
+                                    onClick = { showReportDialog = true },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.error)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Report,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "Prijavi",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                }
+
+                                // Block Button
+                                OutlinedButton(
+                                    onClick = { showBlockDialog = true },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.error)
+                                ) {
                                     Icon(
                                         Icons.Default.Block,
-                                        "Block",
-                                        tint = MaterialTheme.colorScheme.error
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "Blokiraj",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
                                     )
                                 }
                             }
 
+                            // Dialogs
                             if (showReportDialog) {
                                 ReportUserDialog(
                                     userId = userProfile!!.id,
@@ -499,10 +664,10 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                                 popUpTo(0) { inclusive = true }
                                             }
                                         }
-
                                     }
                                 )
                             }
+
                             if(showAfterMessage){
                                 AlertDialog(
                                     onDismissRequest = { },
@@ -520,6 +685,70 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                         }
                                     }
                                 )
+                            }
+                        }else {
+                            // ✅ NEW: Action Buttons for Own Profile
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Chat Button
+                                Button(
+                                    onClick = onChatClick,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PurplePrimary
+                                    ),
+                                    border = BorderStroke(2.dp, Black)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Chat,
+                                        contentDescription = null,
+                                        tint = OffWhite,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "Chat",
+                                        color = OffWhite,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                }
+
+                                // Blocked Users Button
+                                Button(
+                                    onClick = {
+                                        navController.navigate(Routes.BlockedUsers)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Yellow
+                                    ),
+                                    border = BorderStroke(2.dp, Black)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Block,
+                                        contentDescription = null,
+                                        tint = Black,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "Blokirani",
+                                        color = Black,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                }
                             }
                         }
 

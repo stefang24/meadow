@@ -26,6 +26,7 @@ data class UpdateMeetingRequest(
     val title: String,
     val preferredGender: Int?,
     val meetingDate: String,
+    val participantsCount: Int?,
     val startTime: String,
     val endTime: String,
     val isOnline: Boolean,

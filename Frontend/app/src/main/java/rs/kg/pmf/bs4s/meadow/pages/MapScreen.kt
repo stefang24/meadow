@@ -42,10 +42,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.components.MapFilterSheet
 import rs.kg.pmf.bs4s.meadow.models.*
@@ -57,8 +59,20 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModel
+import rs.kg.pmf.bs4s.meadow.Views.MeetingsListViewModelFactory
+import rs.kg.pmf.bs4s.meadow.components.MeetingInviteDialog
 import rs.kg.pmf.bs4s.meadow.config.Routes
 import kotlin.math.*
+
+private fun getImageUrl(picture: String?): String? {
+    if (picture.isNullOrBlank()) return null
+    return if (picture.startsWith("http://") || picture.startsWith("https://")) {
+        picture
+    } else {
+        "$BASE_IMAGE_URL$picture"
+    }
+}
 
 private const val TAG = "MapScreen"
 
@@ -86,6 +100,9 @@ fun MapScreen(navController: NavController) {
     var usersError by remember { mutableStateOf<String?>(null) }
 
     var isScreenActive by remember { mutableStateOf(false) }
+    var showInviteDialog by remember { mutableStateOf(false) }
+    var userToInvite by remember { mutableStateOf<NearbyUserDto?>(null) }
+    var inviteError by remember { mutableStateOf<String?>(null) }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -102,6 +119,10 @@ fun MapScreen(navController: NavController) {
             shouldRetry++
         }
     }
+
+// ✅ CHANGED: Use state for available meetings instead of ViewModel
+    var availableMeetings by remember { mutableStateOf<List<MeetingResponse>>(emptyList()) }
+    var isLoadingMeetings by remember { mutableStateOf(false) }
 
     suspend fun sendLocationRealTime(location: GeoPoint): Boolean {
         return try {
@@ -410,6 +431,24 @@ fun MapScreen(navController: NavController) {
         }
     }
 
+    // Load available meetings when user is selected
+        LaunchedEffect(userToInvite) {
+            if (userToInvite != null) {
+                isLoadingMeetings = true
+                try {
+                    val response = RetrofitClient.meetingsApi.getMeetingsAvailableForInvite(userToInvite!!.userId)
+                    if (response.isSuccessful && response.body() != null) {
+                        availableMeetings = response.body()!!
+                    }
+                } catch (e: Exception) {
+                    Log.e("MapScreen", "Error loading available meetings", e)
+                } finally {
+                    isLoadingMeetings = false
+                }
+            }
+        }
+
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (isLoadingLocation) {
             Column(
@@ -619,6 +658,10 @@ fun MapScreen(navController: NavController) {
                         onViewProfile = {
                             navController.navigate(Routes.profile(student.userId))
                         },
+                        onInviteClick = { // ✅ ADDED
+                            userToInvite = selectedStudent
+                            showInviteDialog = true
+                        },
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -634,6 +677,45 @@ fun MapScreen(navController: NavController) {
                 filterState = newState
             },
             onDismiss = { showFilters = false }
+        )
+    }
+
+    if (showInviteDialog && userToInvite != null) {
+        val coroutineScope = rememberCoroutineScope()
+        MeetingInviteDialog(
+            userId = userToInvite!!.userId,
+            userName = "${userToInvite!!.firstName} ${userToInvite!!.lastName}",
+            userPicture = userToInvite!!.picture,
+            meetings = availableMeetings, // ✅ CHANGED: Use filtered list
+            isLoading = isLoadingMeetings, // ✅ CHANGED: Use loading state
+            error = inviteError,
+            onDismiss = {
+                showInviteDialog = false
+                userToInvite = null
+                inviteError = null
+                availableMeetings = emptyList() // ✅ ADDED: Clear list
+            },
+            onInviteToMeeting = { meetingId ->
+                coroutineScope.launch {
+                    try {
+                        val response = RetrofitClient.meetingsApi.inviteUsers(
+                            meetingId,
+                            InviteUsersRequest(listOf(userToInvite!!.userId))
+                        )
+                        if (response.isSuccessful) {
+                            showInviteDialog = false
+                            userToInvite = null
+                            inviteError = null
+                            availableMeetings = emptyList()
+                            // TODO: Show success toast/snackbar
+                        } else {
+                            inviteError = "Greška pri slanju pozivnice"
+                        }
+                    } catch (e: Exception) {
+                        inviteError = e.message ?: "Greška"
+                    }
+                }
+            }
         )
     }
 }
@@ -712,13 +794,15 @@ private fun createCircleOverlay(center: GeoPoint, radiusInMeters: Double, contex
     }
 }
 
+
 @Composable
 fun StudentDetailCard(
     student: NearbyUserDto,
     onDismiss: () -> Unit,
     onViewProfile: () -> Unit,
+    onInviteClick: () -> Unit, // ✅ ADDED
     modifier: Modifier = Modifier
-) {
+){
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -764,7 +848,7 @@ fun StudentDetailCard(
                 ) {
                     if (student.picture != null) {
                         AsyncImage(
-                            model = BASE_IMAGE_URL + student.picture,
+                            model = getImageUrl(student.picture),
                             contentDescription = "Profilna slika",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
@@ -889,7 +973,7 @@ fun StudentDetailCard(
                 }
 
                 Button(
-                    onClick = { },
+                    onClick = onInviteClick,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(

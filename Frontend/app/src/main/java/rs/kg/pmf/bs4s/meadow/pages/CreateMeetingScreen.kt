@@ -40,6 +40,15 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private fun getImageUrl(picture: String?): String? {
+    if (picture.isNullOrBlank()) return null
+    return if (picture.startsWith("http://") || picture.startsWith("https://")) {
+        picture
+    } else {
+        "$BASE_IMAGE_URL$picture"
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateMeetingScreen(
@@ -900,9 +909,7 @@ private fun UserPickerItem(
                 modifier = Modifier.weight(1f)
             ) {
                 AsyncImage(
-                    model = if (!user.picture.isNullOrEmpty())
-                        "$BASE_IMAGE_URL${user.picture}"
-                    else null,
+                    model = getImageUrl(user.picture),
                     contentDescription = null,
                     modifier = Modifier
                         .size(40.dp)

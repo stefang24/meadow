@@ -16,15 +16,18 @@ public class MeetingsController : ControllerBase
 {
     private readonly MeadowDbContext _context;
     private readonly MeetingService _meetingService;
+    private readonly FirebaseService _firebaseService;
     private readonly ILogger<MeetingsController> _logger;
 
     public MeetingsController(
         MeadowDbContext context,
         MeetingService meetingService,
+        FirebaseService firebaseService,
         ILogger<MeetingsController> logger)
     {
         _context = context;
         _meetingService = meetingService;
+        _firebaseService = firebaseService;
         _logger = logger;
     }
 
@@ -80,6 +83,18 @@ public class MeetingsController : ControllerBase
             catch (FormatException ex)
             {
                 return BadRequest($"Invalid date/time format: {ex.Message}");
+            }
+
+            var validInterestIds = await _context.Interests
+            .Where(i => request.InterestIds.Contains(i.Id))
+            .Select(i => i.Id)
+            .ToListAsync();
+
+            if (validInterestIds.Count != request.InterestIds.Count)
+            {
+                var invalidIds = request.InterestIds.Except(validInterestIds).ToList();
+                _logger.LogWarning("CreateMeeting called with invalid interest IDs: {InvalidIds}", string.Join(",", invalidIds));
+                return BadRequest($"Invalid interest IDs: {string.Join(", ", invalidIds)}");
             }
 
             // Create meeting
@@ -197,6 +212,21 @@ public class MeetingsController : ControllerBase
                 .ThenBy(m => m.StartTime)
                 .ToListAsync();
 
+            // ✅ ADDED: Filter out past meetings and full meetings for public view
+            meetings = meetings
+                .Where(m => !IsPastMeeting(m))
+                .Where(m =>
+                {
+                    var activeParticipants = m.Participants.Count(p => p.IsActive);
+                    return activeParticipants < m.ParticipantsCount;
+                })
+                .ToList();
+
+            //var response = meetings
+            //.Select(m => MapToMeetingResponse(m, currentUserId))
+            //.Where(r => r != null)
+            //.ToList();
+
             var response = meetings.Select(m => MapToMeetingResponse(m, currentUserId)).ToList();
 
             return Ok(response);
@@ -204,6 +234,72 @@ public class MeetingsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting public meetings");
+            return StatusCode(500, "Error fetching meetings");
+        }
+    }
+
+    /// <summary>
+    /// Get meetings available for inviting a specific user
+    /// GET /api/meetings/available-for-invite/{userId}
+    /// </summary>
+    [HttpGet("available-for-invite/{userId}")]
+    public async Task<IActionResult> GetMeetingsAvailableForInvite(long userId)
+    {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == 0) return Unauthorized();
+
+        try
+        {
+            var meetings = await _context.Meetings
+                .Where(m => m.IsActive && m.CreatorUserId == currentUserId)
+                .Include(m => m.Creator)
+                .Include(m => m.MeetingInterests)
+                    .ThenInclude(mi => mi.Interest)
+                .Include(m => m.Participants)
+                    .ThenInclude(p => p.User)
+                .Include(m => m.Invitations)
+                .Include(m => m.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.Faculty)
+                .Include(m => m.FacultyStudyProgram)
+                    .ThenInclude(fsp => fsp.StudyProgram)
+                .OrderBy(m => m.MeetingDate)
+                .ThenBy(m => m.StartTime)
+                .ToListAsync();
+
+            // ✅ Filter meetings:
+            // 1. Not past
+            // 2. Not full
+            // 3. User not already invited
+            // 4. User not already a participant
+            var availableMeetings = meetings
+                .Where(m => {
+                    // Check if past
+                    if (IsPastMeeting(m)) return false;
+
+                    // Check if full
+                    var activeParticipants = m.Participants.Count(p => p.IsActive);
+                    if (activeParticipants >= m.ParticipantsCount) return false;
+
+                    // Check if user already invited
+                    if (m.Invitations.Any(i => i.InvitedUserId == userId && i.Status == "Pending")) return false;
+
+                    // Check if user already participant
+                    if (m.Participants.Any(p => p.UserId == userId && p.IsActive)) return false;
+
+                    return true;
+                })
+                .ToList();
+
+            var response = availableMeetings
+                .Select(m => MapToMeetingResponse(m, currentUserId))
+                .Where(r => r != null)
+                .ToList();
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting available meetings for invite");
             return StatusCode(500, "Error fetching meetings");
         }
     }
@@ -226,8 +322,8 @@ public class MeetingsController : ControllerBase
                 .Include(m => m.MeetingInterests)
                     .ThenInclude(mi => mi.Interest)
                 .Include(m => m.Participants)
-                    .ThenInclude(p => p.User) // ✅ DODATO: Učitaj User podatke
-                .Include(m => m.Invitations)  // ✅ DODATO: Učitaj Invitations
+                    .ThenInclude(p => p.User)
+                .Include(m => m.Invitations)
                 .Include(m => m.FacultyStudyProgram)
                     .ThenInclude(fsp => fsp.Faculty)
                 .Include(m => m.FacultyStudyProgram)
@@ -236,7 +332,13 @@ public class MeetingsController : ControllerBase
                 .ThenBy(m => m.StartTime)
                 .ToListAsync();
 
-            var response = meetings.Select(m => MapToMeetingResponse(m, currentUserId)).ToList();
+            // ✅ ADDED: Filter out past meetings but keep full ones (user needs to manage their meetings)
+            meetings = meetings.Where(m => !IsPastMeeting(m)).ToList(); //Remove if it doesnt need to filter out past
+
+            var response = meetings
+            .Select(m => MapToMeetingResponse(m, currentUserId))
+            .Where(r => r != null)
+            .ToList();
 
             return Ok(response);
         }
@@ -277,7 +379,10 @@ public class MeetingsController : ControllerBase
                 .ThenBy(m => m.StartTime)
                 .ToListAsync();
 
-            var response = meetings.Select(m => MapToMeetingResponse(m, currentUserId)).ToList();
+            var response = meetings
+            .Select(m => MapToMeetingResponse(m, currentUserId))
+            .Where(r => r != null)
+            .ToList();
 
             return Ok(response);
         }
@@ -378,12 +483,21 @@ public class MeetingsController : ControllerBase
                 return BadRequest($"Invalid date/time format: {ex.Message}");
             }
 
+            var currentParticipants = await _context.MeetingParticipants
+            .CountAsync(mp => mp.MeetingId == meetingId && mp.IsActive);
+
+            if (request.ParticipantsCount < currentParticipants)
+            {
+                return BadRequest($"Ne možete smanjiti kapacitet ispod trenutnog broja učesnika ({currentParticipants})");
+            }
+
             // Update meeting
             meeting.Title = request.Title;
             meeting.PreferredGender = request.PreferredGender;
             meeting.MeetingDate = meetingDate; // ✅ Now UTC
             meeting.StartTime = startTime;
             meeting.EndTime = endTime;
+            meeting.ParticipantsCount = request.ParticipantsCount;
             meeting.IsOnline = request.IsOnline;
             meeting.Location = request.Location;
             meeting.OnlineMeetingLink = request.OnlineMeetingLink;
@@ -457,6 +571,9 @@ public class MeetingsController : ControllerBase
         var currentUserId = GetCurrentUserId();
         if (currentUserId == 0) return Unauthorized();
 
+        // ✅ FIXED: Use transaction to prevent race conditions
+        using var transaction = await _context.Database.BeginTransactionAsync();
+
         try
         {
             var meeting = await _context.Meetings
@@ -464,22 +581,34 @@ public class MeetingsController : ControllerBase
                 .FirstOrDefaultAsync(m => m.Id == meetingId && m.IsActive);
 
             if (meeting == null)
+            {
+                await transaction.RollbackAsync();
                 return NotFound("Meeting not found");
+            }
 
             if (meeting.MeetingVisibility != "Public")
+            {
+                await transaction.RollbackAsync();
                 return BadRequest("Cannot join private meetings directly");
+            }
 
             // Check if already a participant
             var existingParticipant = meeting.Participants
                 .FirstOrDefault(p => p.UserId == currentUserId);
 
             if (existingParticipant != null && existingParticipant.IsActive)
+            {
+                await transaction.RollbackAsync();
                 return BadRequest("You are already a participant");
+            }
 
-            // Check if meeting is full
+            // ✅ FIXED: Re-check count within transaction for thread safety
             var activeParticipantsCount = meeting.Participants.Count(p => p.IsActive);
             if (activeParticipantsCount >= meeting.ParticipantsCount)
+            {
+                await transaction.RollbackAsync();
                 return BadRequest("Meeting is full");
+            }
 
             // Add participant
             if (existingParticipant != null)
@@ -500,18 +629,48 @@ public class MeetingsController : ControllerBase
             }
 
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
 
-            // Add to chat if exists
+            // Add to chat if exists (outside transaction)
             if (meeting.ChatId.HasValue)
             {
                 await _meetingService.AddUserToMeetingChat(meeting.ChatId.Value, currentUserId);
             }
 
+            // ✅ ADDED: Auto-accept pending invitation if exists
+            try
+            {
+                var pendingInvitation = await _context.MeetingInvitations
+                    .FirstOrDefaultAsync(i =>
+                        i.MeetingId == meetingId &&
+                        i.InvitedUserId == currentUserId &&
+                        i.Status == "Pending"
+                    );
+
+                if (pendingInvitation != null)
+                {
+                    pendingInvitation.Status = "Accepted";
+                    pendingInvitation.RespondedAt = DateTime.UtcNow;
+                    await _context.SaveChangesAsync();
+
+                    _logger.LogInformation("Auto-accepted invitation {InvitationId} when user {UserId} joined meeting {MeetingId}",
+                                          pendingInvitation.Id, currentUserId, meetingId);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error auto-accepting invitation when joining meeting");
+                // Don't fail the operation if this fails
+            }
+
+
+            _logger.LogInformation("User {UserId} successfully joined meeting {MeetingId}", currentUserId, meetingId);
             return Ok(new { message = "Successfully joined the meeting" });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error joining meeting");
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Error joining meeting {MeetingId} for user {UserId}", meetingId, currentUserId);
             return StatusCode(500, "Error joining meeting");
         }
     }
@@ -600,6 +759,9 @@ public class MeetingsController : ControllerBase
         var currentUserId = GetCurrentUserId();
         if (currentUserId == 0) return Unauthorized();
 
+        // ✅ FIXED: Use transaction to prevent race conditions
+        using var transaction = await _context.Database.BeginTransactionAsync();
+
         try
         {
             var meeting = await _context.Meetings
@@ -608,24 +770,36 @@ public class MeetingsController : ControllerBase
                 .FirstOrDefaultAsync(m => m.Id == meetingId && m.IsActive);
 
             if (meeting == null)
+            {
+                await transaction.RollbackAsync();
                 return NotFound("Meeting not found");
+            }
 
             if (meeting.CreatorUserId != currentUserId)
+            {
+                await transaction.RollbackAsync();
                 return Forbid();
+            }
 
-            // Check if meeting is full
+            // ✅ FIXED: Re-check count within transaction
             var activeParticipantsCount = meeting.Participants.Count(p => p.IsActive);
             var availableSlots = meeting.ParticipantsCount - activeParticipantsCount;
 
             if (request.UserIds.Count > availableSlots)
+            {
+                await transaction.RollbackAsync();
                 return BadRequest($"Cannot invite {request.UserIds.Count} users. Only {availableSlots} slots available.");
+            }
 
             // Filter out already invited users
             var alreadyInvitedUserIds = meeting.Invitations.Select(i => i.InvitedUserId).ToList();
             var newInvites = request.UserIds.Where(id => !alreadyInvitedUserIds.Contains(id)).ToList();
 
             if (!newInvites.Any())
+            {
+                await transaction.RollbackAsync();
                 return BadRequest("All selected users have already been invited");
+            }
 
             // Create invitations
             var invitations = newInvites.Select(userId => new MeetingInvitation
@@ -638,8 +812,9 @@ public class MeetingsController : ControllerBase
 
             _context.MeetingInvitations.AddRange(invitations);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
 
-            // Send notifications
+            // Send notifications (outside transaction)
             var creator = await _context.Users.FindAsync(currentUserId);
             await _meetingService.SendInvitationNotifications(
                 meeting,
@@ -647,11 +822,14 @@ public class MeetingsController : ControllerBase
                 $"{creator.FirstName} {creator.LastName}"
             );
 
+            _logger.LogInformation("User {UserId} invited {InviteCount} users to meeting {MeetingId}",
+                                  currentUserId, newInvites.Count, meetingId);
             return Ok(new { message = $"Successfully invited {newInvites.Count} users" });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error inviting users");
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Error inviting users to meeting {MeetingId}", meetingId);
             return StatusCode(500, "Error inviting users");
         }
     }
@@ -707,6 +885,9 @@ public class MeetingsController : ControllerBase
         var currentUserId = GetCurrentUserId();
         if (currentUserId == 0) return Unauthorized();
 
+        // ✅ FIXED: Use transaction for atomicity
+        using var transaction = await _context.Database.BeginTransactionAsync();
+
         try
         {
             var invitation = await _context.MeetingInvitations
@@ -715,13 +896,22 @@ public class MeetingsController : ControllerBase
                 .FirstOrDefaultAsync(i => i.Id == invitationId && i.InvitedUserId == currentUserId);
 
             if (invitation == null)
+            {
+                await transaction.RollbackAsync();
                 return NotFound("Invitation not found");
+            }
 
             if (invitation.Status != "Pending")
+            {
+                await transaction.RollbackAsync();
                 return BadRequest("Invitation has already been responded to");
+            }
 
             if (request.Response != "Accepted" && request.Response != "Declined")
+            {
+                await transaction.RollbackAsync();
                 return BadRequest("Invalid response");
+            }
 
             // Update invitation status
             invitation.Status = request.Response;
@@ -729,13 +919,22 @@ public class MeetingsController : ControllerBase
 
             if (request.Response == "Accepted")
             {
-                // Check if meeting is full
+                // ✅ FIXED: Re-check count within transaction and provide clear error
                 var activeParticipantsCount = invitation.Meeting.Participants.Count(p => p.IsActive);
                 if (activeParticipantsCount >= invitation.Meeting.ParticipantsCount)
                 {
                     invitation.Status = "Declined";
                     await _context.SaveChangesAsync();
-                    return BadRequest("Meeting is now full");
+                    await transaction.CommitAsync();
+
+                    _logger.LogWarning("User {UserId} tried to accept invitation {InvitationId} but meeting {MeetingId} is full",
+                                      currentUserId, invitationId, invitation.MeetingId);
+
+                    return BadRequest(new
+                    {
+                        message = "Meeting is now full",
+                        reason = "meeting_full"
+                    });
                 }
 
                 // Add as participant
@@ -748,8 +947,9 @@ public class MeetingsController : ControllerBase
                 });
 
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
 
-                // Handle chat creation/addition
+                // Handle chat creation/addition (outside transaction)
                 if (invitation.Meeting.ChatId.HasValue)
                 {
                     // Add to existing chat
@@ -770,30 +970,92 @@ public class MeetingsController : ControllerBase
                         await _context.SaveChangesAsync();
                     }
                 }
+
+                // ✅ ADDED: Send notification to meeting creator
+                try
+                {
+                    var meeting = invitation.Meeting;
+                    var acceptingUser = await _context.Users.FindAsync(currentUserId);
+                    var acceptingUserName = $"{acceptingUser.FirstName} {acceptingUser.LastName}";
+
+                    await _firebaseService.SendNotificationToMultipleUsers(
+                        new List<long> { meeting.CreatorUserId },
+                        "Pozivnica prihvaćena",
+                        $"{acceptingUserName} je prihvatio/la pozivnicu za \"{meeting.Title}\"",
+                        new Dictionary<string, string>
+                        {
+                            { "type", "invitation_accepted" },
+                            { "meetingId", meeting.Id.ToString() },
+                            { "userId", currentUserId.ToString() }
+                        }
+                    );
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error sending invitation acceptance notification");
+                    // Don't fail the whole operation if notification fails
+                }
+
+                _logger.LogInformation("User {UserId} accepted invitation {InvitationId} for meeting {MeetingId}",
+                                      currentUserId, invitationId, invitation.MeetingId);
             }
             else
             {
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                _logger.LogInformation("User {UserId} declined invitation {InvitationId} for meeting {MeetingId}",
+                                      currentUserId, invitationId, invitation.MeetingId);
             }
 
             return Ok(new { message = $"Invitation {request.Response.ToLower()}" });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error responding to invitation");
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Error responding to invitation {InvitationId} for user {UserId}", invitationId, currentUserId);
             return StatusCode(500, "Error responding to invitation");
         }
     }
 
-    // Helper method to map Meeting entity to MeetingResponse DTO
-    private MeetingResponse MapToMeetingResponse(Meeting meeting, long currentUserId)
+    /// <summary>
+    /// Check if meeting has passed
+    /// </summary>
+    private bool IsPastMeeting(Meeting meeting)
     {
-        var activeParticipants = meeting.Participants.Where(p => p.IsActive).ToList();
-        var isParticipant = activeParticipants.Any(p => p.UserId == currentUserId);
-        var myInvitation = meeting.Invitations?.FirstOrDefault(i => i.InvitedUserId == currentUserId);
-
         try
         {
+            var meetingDateTime = meeting.MeetingDate.Date.Add(meeting.StartTime);
+            return meetingDateTime < DateTime.UtcNow;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // Helper method to map Meeting entity to MeetingResponse DTO
+    private MeetingResponse? MapToMeetingResponse(Meeting meeting, long currentUserId)
+    {
+        try
+        {
+            // ✅ FIXED: Validate required data before processing
+            if (meeting == null)
+            {
+                _logger.LogError("MapToMeetingResponse called with null meeting");
+                return null;
+            }
+
+            if (meeting.Creator == null)
+            {
+                _logger.LogError("Meeting {MeetingId} has null Creator", meeting.Id);
+                return null;
+            }
+
+            var activeParticipants = meeting.Participants?.Where(p => p.IsActive).ToList() ?? new List<MeetingParticipant>();
+            var isParticipant = activeParticipants.Any(p => p.UserId == currentUserId);
+            var myInvitation = meeting.Invitations?.FirstOrDefault(i => i.InvitedUserId == currentUserId);
+
             return new MeetingResponse
             {
                 Id = meeting.Id,
@@ -820,19 +1082,19 @@ public class MeetingsController : ControllerBase
                 IsParticipant = isParticipant,
                 CurrentParticipantsCount = activeParticipants.Count,
                 IsFull = activeParticipants.Count >= meeting.ParticipantsCount,
-                Interests = meeting.MeetingInterests.Select(mi => new InterestDto
+                Interests = meeting.MeetingInterests?.Select(mi => new InterestDto
                 {
                     Id = mi.Interest.Id,
                     Name = mi.Interest.Name,
                     Category = mi.Interest.Category,
                     IconUrl = mi.Interest.IconUrl
-                }).ToList(),
+                }).ToList() ?? new List<InterestDto>(),
                 Participants = activeParticipants.Select(p => new MeetingParticipantDto
                 {
-                    UserId = p.User.Id,
-                    FirstName = p.User.FirstName,
-                    LastName = p.User.LastName,
-                    Picture = p.User.Picture,
+                    UserId = p.User?.Id ?? 0,
+                    FirstName = p.User?.FirstName ?? "Unknown",
+                    LastName = p.User?.LastName ?? "",
+                    Picture = p.User?.Picture,
                     JoinedAt = p.JoinedAt
                 }).ToList(),
                 MyInvitationStatus = myInvitation?.Status
@@ -840,10 +1102,15 @@ public class MeetingsController : ControllerBase
         }
         catch (Exception ex)
         {
-            Console.WriteLine(ex.StackTrace);
-            Console.WriteLine("KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK");
-            return new MeetingResponse();
+            // ✅ FIXED: Better error logging with context
+            _logger.LogError(ex, "Error mapping meeting {MeetingId} to response for user {CurrentUserId}. " +
+                                 "Creator null: {CreatorNull}, Participants count: {ParticipantsCount}, Interests count: {InterestsCount}",
+                             meeting?.Id,
+                             currentUserId,
+                             meeting?.Creator == null,
+                             meeting?.Participants?.Count,
+                             meeting?.MeetingInterests?.Count);
+            return null;
         }
-        
     }
 }

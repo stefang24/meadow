@@ -115,7 +115,9 @@ namespace Meadow.Controllers
                     .Where(r => !blockedUserIds.Contains(r.Id))
                     .ToList();
 
-                result = JsonHelper.Serialize(filteredRecommendations);
+                response.Recommendations = filteredRecommendations;
+
+                result = JsonHelper.Serialize<RecommendUsersResponseDto>(response);
 
                 return Content(result, "application/json");
             }

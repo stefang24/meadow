@@ -9,6 +9,11 @@ namespace Meadow.Models.DTOs
 
         public int? PreferredGender { get; set; }
 
+        // ✅ ADDED: Missing capacity field
+        [Required]
+        [Range(2, 50)]
+        public int ParticipantsCount { get; set; }
+
         // ✅ Changed to string
         [Required]
         public string MeetingDate { get; set; }

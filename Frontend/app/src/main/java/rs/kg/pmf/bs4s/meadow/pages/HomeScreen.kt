@@ -418,7 +418,7 @@ private fun RecommendationCard(
                             .fillMaxSize()
                             .clip(CircleShape),
                         contentScale = ContentScale.Crop,
-                        error = painterResource(id = R.drawable.meadow_logo)
+                        //error = painterResource(id = R.drawable.meadow_logo)
                     )
                 }
 

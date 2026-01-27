@@ -28,6 +28,26 @@ import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+private fun getImageUrl(picture: String?): String? {
+    if (picture.isNullOrBlank()) return null
+    return if (picture.startsWith("http://") || picture.startsWith("https://")) {
+        picture
+    } else {
+        "$BASE_IMAGE_URL$picture"
+    }
+}
+
+private fun isPastMeeting(meetingDate: String, startTime: String): Boolean {
+    return try {
+        val date = java.time.LocalDate.parse(meetingDate.take(10))
+        val time = java.time.LocalTime.parse(startTime.take(5))
+        val meetingDateTime = java.time.LocalDateTime.of(date, time)
+        meetingDateTime.isBefore(java.time.LocalDateTime.now())
+    } catch (e: Exception) {
+        false
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeetingsListScreen(
@@ -242,9 +262,7 @@ private fun MeetingCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AsyncImage(
-                        model = if (!meeting.creatorPicture.isNullOrEmpty())
-                            "$BASE_IMAGE_URL${meeting.creatorPicture}"
-                        else null,
+                        model = getImageUrl(meeting.creatorPicture),
                         contentDescription = null,
                         modifier = Modifier
                             .size(32.dp)
@@ -258,19 +276,54 @@ private fun MeetingCard(
                     )
                 }
 
-                // Status badge
-                if (meeting.isFull) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            "POPUNJENO",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
-                        )
+                // Status badges
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Full badge
+                    if (meeting.isFull) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                "PUNO",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+
+                    // ✅ ADDED: Past meeting badge
+                    if (isPastMeeting(meeting.meetingDate, meeting.startTime)) {
+                        Surface(
+                            color = Color.Gray.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                "ZAVRŠENO",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Gray
+                            )
+                        }
+                    }
+
+                    // ✅ ADDED: Invitation status badge
+                    if (meeting.myInvitationStatus == "Pending") {
+                        Surface(
+                            color = YellowAccent.copy(alpha = 0.3f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                "POZVAN/A",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF57C00)
+                            )
+                        }
                     }
                 }
             }

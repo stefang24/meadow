@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.models.*
 
@@ -236,11 +237,12 @@ class MeetingDetailsViewModel(
             try {
                 val response = meetingsApi.joinMeeting(meetingId)
                 if (response.isSuccessful) {
+                    // ✅ FIXED: Refresh meeting details after joining
+                    loadMeetingDetails()
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         actionSuccess = "Uspešno ste se pridružili!"
                     )
-                    loadMeetingDetails() // Refresh
                 } else {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
@@ -263,11 +265,12 @@ class MeetingDetailsViewModel(
             try {
                 val response = meetingsApi.leaveMeeting(meetingId)
                 if (response.isSuccessful) {
+                    // ✅ FIXED: Refresh meeting details after leaving
+                    loadMeetingDetails()
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         actionSuccess = "Napustili ste sastanak"
                     )
-                    loadMeetingDetails() // Refresh
                 } else {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
@@ -475,16 +478,41 @@ class InvitationsViewModel(
                     )
                     loadInvitations() // Refresh list
                 } else {
+                    // ✅ FIXED: Parse error response body for specific errors
+                    val errorMessage = try {
+                        val errorBody = response.errorBody()?.string()
+                        if (errorBody != null) {
+                            val json = JSONObject(errorBody)
+                            when {
+                                json.has("reason") && json.getString("reason") == "meeting_full" -> {
+                                    json.optString("message", "Sastanak je trenutno popunjen")
+                                }
+                                json.has("message") -> json.getString("message")
+                                else -> "Greška pri obradi pozivnice"
+                            }
+                        } else {
+                            "Greška: ${response.code()}"
+                        }
+                    } catch (e: Exception) {
+                        Log.e("InvitationsVM", "Error parsing error response", e)
+                        "Greška: ${response.code()}"
+                    }
+
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = "Greška"
+                        error = errorMessage
                     )
+                    loadInvitations() // Refresh to show updated status
                 }
             } catch (e: Exception) {
                 Log.e("InvitationsVM", "Error responding to invitation", e)
+                val errorMessage = when (e) {
+                    is java.io.IOException -> "Nema internet konekcije"
+                    else -> e.message ?: "Greška"
+                }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = e.message ?: "Greška"
+                    error = errorMessage
                 )
             }
         }

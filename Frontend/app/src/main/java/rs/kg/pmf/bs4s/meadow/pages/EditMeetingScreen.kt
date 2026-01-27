@@ -37,8 +37,8 @@ fun EditMeetingScreen(
     val meeting by viewModel.meeting
     val updateSuccess by viewModel.updateSuccess
 
-    var title by remember { mutableStateOf("") }
-    var preferredGender by remember { mutableStateOf(0) }
+    var title by remember { mutableStateOf(meeting?.title ?: "") }
+    var preferredGender by remember { mutableStateOf(meeting?.preferredGender ?: 0) }
     var isOnline by remember { mutableStateOf(false) }
     var location by remember { mutableStateOf("") }
     var onlineLink by remember { mutableStateOf("") }
@@ -54,6 +54,8 @@ fun EditMeetingScreen(
     var showEndTimePicker by remember { mutableStateOf(false) }
 
     var validationError by remember { mutableStateOf<String?>(null) }
+    var participantsCount by remember { mutableStateOf(meeting?.participantsCount ?: 4) }
+
 
     // Populate fields when meeting loads
     LaunchedEffect(meeting) {
@@ -183,6 +185,7 @@ fun EditMeetingScreen(
                     )
                 )
 
+
                 // Date & Time
                 Card(
                     modifier = Modifier
@@ -227,6 +230,9 @@ fun EditMeetingScreen(
                         }
                     }
                 }
+
+
+
 
                 // Preferred Gender (optional filter)
                 Card(
@@ -433,6 +439,7 @@ fun EditMeetingScreen(
                                 UpdateMeetingRequest(
                                     title = title,
                                     preferredGender = if (preferredGender == 0) null else preferredGender,
+                                    participantsCount = participantsCount,
                                     meetingDate = selectedDate.toString(),
                                     startTime = "$startTime:00",
                                     endTime = "$endTime:00",

@@ -20,6 +20,15 @@ interface MeetingsApi {
     ): Response<CreateMeetingResponse>
 
     /**
+     * Get meetings available for inviting a specific user
+     * GET /api/meetings/available-for-invite/{userId}
+     */
+    @GET("api/meetings/available-for-invite/{userId}")
+    suspend fun getMeetingsAvailableForInvite(
+        @Path("userId") userId: Long
+    ): Response<List<MeetingResponse>>
+
+    /**
      * Get all public meetings
      * GET /api/meetings/public
      */

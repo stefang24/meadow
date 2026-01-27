@@ -30,6 +30,13 @@ public class MeetingService
         int? preferredGender,
         long? facultyStudyProgramId)
     {
+        // ✅ FIXED: Add parameter validation
+        if (interestIds == null || !interestIds.Any())
+        {
+            _logger.LogWarning("GetMatchedUsersForMeeting called with empty interest IDs for user {UserId}", currentUserId);
+            return new List<MatchedUserDto>();
+        }
+
         try
         {
             // Get users who have blocked or been blocked by current user
@@ -101,12 +108,15 @@ public class MeetingService
                 })
                 .ToList();
 
+            _logger.LogInformation("Found {Count} matched users for user {UserId}", result.Count, currentUserId);
             return result;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error getting matched users for meeting");
-            return new List<MatchedUserDto>();
+            // ✅ FIXED: Better error logging and re-throw
+            _logger.LogError(ex, "Error getting matched users for meeting. UserId: {UserId}, InterestIds: {InterestIds}, PreferredGender: {Gender}, FacultyId: {FacultyId}",
+                            currentUserId, string.Join(",", interestIds), preferredGender, facultyStudyProgramId);
+            throw;
         }
     }
 
@@ -117,6 +127,19 @@ public class MeetingService
     {
         try
         {
+            // ✅ FIXED: Validate inputs
+            if (meeting == null)
+            {
+                _logger.LogError("CreateMeetingChat called with null meeting");
+                return null;
+            }
+
+            if (participantUserIds == null || !participantUserIds.Any())
+            {
+                _logger.LogWarning("CreateMeetingChat called with empty participant list for meeting {MeetingId}", meeting.Id);
+                return null;
+            }
+
             var chat = new Chat
             {
                 ChatType = meeting.MeetingFormat == 0 ? "Private" : "Group",
@@ -145,11 +168,15 @@ public class MeetingService
 
             await _context.SaveChangesAsync();
 
+            _logger.LogInformation("Created chat {ChatId} for meeting {MeetingId} with {ParticipantCount} participants",
+                                  chat.ChatId, meeting.Id, participantUserIds.Count);
             return chat.ChatId;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating meeting chat");
+            // ✅ FIXED: Better error logging
+            _logger.LogError(ex, "Error creating meeting chat for meeting {MeetingId}, format {Format}, creator {CreatorId}",
+                            meeting?.Id, meeting?.MeetingFormat, meeting?.CreatorUserId);
             return null;
         }
     }
@@ -161,6 +188,13 @@ public class MeetingService
     {
         try
         {
+            // ✅ FIXED: Validate inputs
+            if (meeting == null || invitedUserIds == null || !invitedUserIds.Any())
+            {
+                _logger.LogWarning("SendInvitationNotifications called with invalid parameters");
+                return;
+            }
+
             var notificationTitle = "Meeting Invitation";
             var notificationBody = $"{creatorName} invited you to \"{meeting.Title}\"";
             var notificationData = new Dictionary<string, string>
@@ -176,10 +210,15 @@ public class MeetingService
                 notificationBody,
                 notificationData
             );
+
+            _logger.LogInformation("Sent invitation notifications for meeting {MeetingId} to {UserCount} users",
+                                  meeting.Id, invitedUserIds.Count);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error sending invitation notifications");
+            // ✅ FIXED: Better error logging
+            _logger.LogError(ex, "Error sending invitation notifications for meeting {MeetingId} to users: {UserIds}",
+                            meeting?.Id, invitedUserIds != null ? string.Join(",", invitedUserIds) : "null");
         }
     }
 
@@ -201,6 +240,7 @@ public class MeetingService
                     existingParticipant.LeftAt = null;
                     existingParticipant.JoinedAt = DateTime.UtcNow;
                     await _context.SaveChangesAsync();
+                    _logger.LogInformation("Reactivated user {UserId} in chat {ChatId}", userId, chatId);
                 }
                 return true;
             }
@@ -214,11 +254,13 @@ public class MeetingService
             });
 
             await _context.SaveChangesAsync();
+            _logger.LogInformation("Added user {UserId} to chat {ChatId}", userId, chatId);
             return true;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error adding user to meeting chat");
+            // ✅ FIXED: Better error logging
+            _logger.LogError(ex, "Error adding user {UserId} to meeting chat {ChatId}", userId, chatId);
             return false;
         }
     }
@@ -240,20 +282,35 @@ public class MeetingService
 
                 var chat = await _context.Chats.FindAsync(chatId);
 
-                if (chat.ChatType == "Private")
+                if (chat != null && chat.ChatType == "Private")
                 {
-                    _context.Chats.Remove(chat);
-                    await _context.SaveChangesAsync();
+                    // ✅ FIXED: Check if all participants have left before deleting
+                    var allParticipants = await _context.ChatParticipants
+                        .Where(cp => cp.ChatId == chatId)
+                        .ToListAsync();
+
+                    var allLeft = allParticipants.All(cp => cp.LeftAt != null);
+
+                    if (allLeft)
+                    {
+                        // Soft delete instead of hard delete to preserve message history
+                        chat.IsActive = false;
+                        await _context.SaveChangesAsync();
+                        _logger.LogInformation("Marked private chat {ChatId} as inactive after all participants left", chatId);
+                    }
                 }
 
+                _logger.LogInformation("Removed user {UserId} from chat {ChatId}", userId, chatId);
                 return true;
             }
 
+            _logger.LogWarning("Attempted to remove user {UserId} from chat {ChatId} but participant not found", userId, chatId);
             return false;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error removing user from meeting chat");
+            // ✅ FIXED: Better error logging
+            _logger.LogError(ex, "Error removing user {UserId} from meeting chat {ChatId}", userId, chatId);
             return false;
         }
     }
@@ -270,15 +327,31 @@ public class MeetingService
                 .FirstOrDefaultAsync(m => m.Id == meetingId);
 
             if (meeting == null)
+            {
+                _logger.LogWarning("Attempted to delete non-existent meeting {MeetingId}", meetingId);
                 return false;
+            }
 
             // Mark meeting as inactive
             meeting.IsActive = false;
 
-            // Mark chat as inactive if exists
+            // Mark chat as inactive if exists and mark all participants as left
             if (meeting.Chat != null)
             {
                 meeting.Chat.IsActive = false;
+
+                // ✅ ADDED: Mark all participants as left so they can't type
+                var chatParticipants = await _context.ChatParticipants
+                    .Where(cp => cp.ChatId == meeting.ChatId && cp.LeftAt == null)
+                    .ToListAsync();
+
+                foreach (var participant in chatParticipants)
+                {
+                    participant.LeftAt = DateTime.UtcNow;
+                }
+
+                _logger.LogInformation("Deactivated chat {ChatId} and marked {Count} participants as left for deleted meeting {MeetingId}",
+                                      meeting.ChatId, chatParticipants.Count, meetingId);
             }
 
             await _context.SaveChangesAsync();
@@ -286,7 +359,8 @@ public class MeetingService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error deleting meeting with chat");
+            // ✅ FIXED: Better error logging
+            _logger.LogError(ex, "Error deleting meeting {MeetingId} with chat", meetingId);
             return false;
         }
     }

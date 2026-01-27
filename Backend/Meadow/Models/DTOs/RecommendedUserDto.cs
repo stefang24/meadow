@@ -11,6 +11,7 @@
         public string StudyProgramName { get; set; } = string.Empty;
         public string FacultyName { get; set; } = string.Empty;
         public string UniversityName { get; set; } = string.Empty;
+        public string Picture { get; set; } = string.Empty;
         public List<RecommendedUserInterestDto> Interests { get; set; } = new();
         public double SimilarityScore { get; set; }
         public double FinalScore { get; set; }

@@ -36,6 +36,43 @@ import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+private fun getImageUrl(picture: String?): String? {
+    if (picture.isNullOrBlank()) return null
+    return if (picture.startsWith("http://") || picture.startsWith("https://")) {
+        picture
+    } else {
+        "$BASE_IMAGE_URL$picture"
+    }
+}
+
+private fun isPastMeeting(meetingDate: String, startTime: String): Boolean {
+    return try {
+        val date = java.time.LocalDate.parse(meetingDate.take(10))
+        val time = java.time.LocalTime.parse(startTime.take(5))
+        val meetingDateTime = java.time.LocalDateTime.of(date, time)
+        meetingDateTime.isBefore(java.time.LocalDateTime.now())
+    } catch (e: Exception) {
+        false
+    }
+}
+
+private fun formatJoinedDate(joinedAt: String): String {
+    return try {
+        val dateTime = java.time.LocalDateTime.parse(joinedAt.take(19))
+        val now = java.time.LocalDateTime.now()
+        val minutesAgo = java.time.Duration.between(dateTime, now).toMinutes()
+
+        when {
+            minutesAgo < 1 -> "upravo"
+            minutesAgo < 60 -> "pre $minutesAgo min"
+            minutesAgo < 1440 -> "pre ${minutesAgo / 60}h"
+            else -> dateTime.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        }
+    } catch (e: Exception) {
+        ""
+    }
+}
+
 // ============================================================================
 // MEETING DETAILS SCREEN
 // ============================================================================
@@ -80,7 +117,8 @@ fun MeetingDetailsScreen(
                             Icon(Icons.Default.Delete, "Obriši", tint = MaterialTheme.colorScheme.error)
                         }
                     }
-                    if (meeting?.chatId != null) {
+                    // ✅ FIXED: Only show chat if user is participant AND chat exists
+                    if (meeting?.chatId != null && meeting.isParticipant) {
                         IconButton(onClick = { onChatClick(meeting.chatId!!) }) {
                             Icon(Icons.Default.Chat, "Chat", tint = PurplePrimary)
                         }
@@ -148,9 +186,7 @@ fun MeetingDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             AsyncImage(
-                                model = if (!meeting.creatorPicture.isNullOrEmpty())
-                                    "$BASE_IMAGE_URL${meeting.creatorPicture}"
-                                else null,
+                                model = getImageUrl(meeting.creatorPicture),
                                 contentDescription = null,
                                 modifier = Modifier
                                     .size(48.dp)
@@ -265,6 +301,75 @@ fun MeetingDetailsScreen(
                         }
                     }
 
+                    // ✅ NEW: Participants Section
+                    if (meeting.participants.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    "Učesnici (${meeting.currentParticipantsCount}/${meeting.participantsCount})",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                // Active participants
+                                meeting.participants.forEach { participant ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        AsyncImage(
+                                            model = getImageUrl(participant.picture),
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(SoftPurple)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "${participant.firstName} ${participant.lastName}",
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 14.sp
+                                            )
+                                            Text(
+                                                "Pridružio/la se ${formatJoinedDate(participant.joinedAt)}",
+                                                fontSize = 12.sp,
+                                                color = Color.Gray
+                                            )
+                                        }
+                                        if (participant.userId == meeting.creatorUserId) {
+                                            Surface(
+                                                color = PurplePrimary.copy(alpha = 0.1f),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    "Kreator",
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = PurplePrimary
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (participant != meeting.participants.last()) {
+                                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Status Messages
                     if (meeting.isFull) {
                         Card(
@@ -365,14 +470,16 @@ fun MeetingDetailsScreen(
                         }
 
                         !meeting.isFull -> {
+                            val isPast = isPastMeeting(meeting.meetingDate, meeting.startTime)
+
                             Button(
                                 onClick = { viewModel.joinMeeting() },
                                 modifier = Modifier.fillMaxWidth().height(56.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PurplePrimary
+                                    containerColor = if (isPast) Color.Gray else PurplePrimary
                                 ),
                                 shape = RoundedCornerShape(12.dp),
-                                enabled = !uiState.isLoading
+                                enabled = !uiState.isLoading && !isPast // ✅ CHANGED: Disable if past
                             ) {
                                 if (uiState.isLoading) {
                                     CircularProgressIndicator(
@@ -382,7 +489,11 @@ fun MeetingDetailsScreen(
                                 } else {
                                     Icon(Icons.Default.Group, null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Pridruži se", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (isPast) "Sastanak je prošao" else "Pridruži se", // ✅ CHANGED
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         }
@@ -538,7 +649,7 @@ fun InvitationsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    //.padding(paddingValues)
             ) {
                 // Status Messages
                 uiState.success?.let { message ->
@@ -670,9 +781,7 @@ private fun InvitationCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AsyncImage(
-                        model = if (!invitation.invitedByPicture.isNullOrEmpty())
-                            "$BASE_IMAGE_URL${invitation.invitedByPicture}"
-                        else null,
+                        model = getImageUrl(invitation.invitedByPicture),
                         contentDescription = null,
                         modifier = Modifier
                             .size(32.dp)
