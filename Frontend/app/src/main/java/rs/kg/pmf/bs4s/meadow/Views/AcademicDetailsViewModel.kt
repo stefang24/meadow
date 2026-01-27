@@ -73,7 +73,6 @@ class AcademicDetailsViewModel(
 
     val selectedCity = mutableStateOf<String?>(null)
     val selectedLevel = mutableStateOf<String?>(null)
-    val selectedYear = mutableStateOf<String?>(null)
     val selectedGender = mutableStateOf<String?>(null)
 
     val selectedImageUri = mutableStateOf<Uri?>(null)
@@ -268,10 +267,6 @@ class AcademicDetailsViewModel(
                         _error.value = "Molimo izaberite nivo studija."
                         return@launch
                     }
-                    selectedYear.value == null -> {
-                        _error.value = "Molimo izaberite godinu studija."
-                        return@launch
-                    }
                     selectedGender.value == null -> {
                         _error.value = "Molimo izaberite pol."
                         return@launch
@@ -300,7 +295,6 @@ class AcademicDetailsViewModel(
                 Log.d("DTO_SUBMIT", "  ├─ Program ID: ${selectedProgram.value!!.id}")
                 Log.d("DTO_SUBMIT", "  ├─ Program Name: ${selectedProgram.value!!.name}")
                 Log.d("DTO_SUBMIT", "  ├─ Study Level: ${selectedLevel.value}")
-                Log.d("DTO_SUBMIT", "  └─ Study Year: ${selectedYear.value}")
                 Log.d("DTO_SUBMIT", "")
 
                 selectedImageUri.value?.let { uri ->
@@ -474,7 +468,6 @@ class AcademicDetailsViewModel(
                 selectedProgram.value != null &&
                 selectedCity.value != null &&
                 selectedLevel.value != null &&
-                selectedYear.value != null &&
                 selectedGender.value != null &&
                 selectedImageUri.value != null
     }
@@ -487,7 +480,6 @@ class AcademicDetailsViewModel(
         selectedProgram.value = null
         selectedCity.value = null
         selectedLevel.value = null
-        selectedYear.value = null
         selectedGender.value = null
         selectedImageUri.value = null
         _searchQuery.value = ""

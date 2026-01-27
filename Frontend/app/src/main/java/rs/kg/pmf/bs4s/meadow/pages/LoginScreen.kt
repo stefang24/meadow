@@ -41,20 +41,23 @@ fun Login(
 
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
-            if(uiState.isBanned)
-            {
-                navController.navigate(Routes.BannedScreen) {
-                    popUpTo(Routes.Login) { inclusive = true }  // da se ne vrati na login back dugmetom
+            when {
+                uiState.isBanned -> {
+                    navController.navigate(Routes.BannedScreen) {
+                        popUpTo(Routes.Login) { inclusive = true }
+                    }
+                }
+                !uiState.profileCompleted -> {
+                    navController.navigate(Routes.AcademicDetails) {
+                        popUpTo(Routes.Login) { inclusive = true }
+                    }
+                }
+                else -> {
+                    navController.navigate(Routes.Home) {
+                        popUpTo(Routes.Login) { inclusive = true }
+                    }
                 }
             }
-            else {
-
-                navController.navigate(Routes.Home) {
-                    popUpTo(Routes.Login) { inclusive = true }  // da se ne vrati na login back dugmetom
-                }
-
-            }
-
         }
     }
 

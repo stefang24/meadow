@@ -267,11 +267,9 @@ fun RegistrationScreen(
                     // Password validacija (kao na backu)
                     passwordError = when {
                         viewModel.password.isBlank() -> "Lozinka je obavezna"
-                        viewModel.password.length < 6 -> "Lozinka mora imati najmanje 6 karaktera"
-                        viewModel.password.length > 50 -> "Lozinka ne sme biti duža od 50 karaktera"
-                        !hasUpperCase(viewModel.password) -> "Lozinka mora sadržati najmanje jedno veliko slovo"
-                        !hasLowerCase(viewModel.password) -> "Lozinka mora sadržati najmanje jedno malo slovo"
-                        !hasDigit(viewModel.password) -> "Lozinka mora sadržati najmanje jednu cifru"
+                        viewModel.password.length < 8 -> "Lozinka mora imati najmanje 8 karaktera"
+                        viewModel.password.length > 20 -> "Lozinka ne sme biti duža od 20 karaktera"
+                        !isValidPassword(viewModel.password) -> "Lozinka mora sadržati najmanje jedno veliko slovo, jedno malo slovo i jednu cifru"
                         else -> null
                     }
 
@@ -338,15 +336,10 @@ fun isAcademicEmail(email: String): Boolean {
     return AcademicEmailDomains.list.any { domain == it || domain.endsWith(".$it") }
 }
 
-// Password validacije
-fun hasUpperCase(password: String): Boolean {
-    return password.any { it.isUpperCase() }
-}
-
-fun hasLowerCase(password: String): Boolean {
-    return password.any { it.isLowerCase() }
-}
-
-fun hasDigit(password: String): Boolean {
-    return password.any { it.isDigit() }
+fun isValidPassword(password: String): Boolean {
+    // Regex: (?=.*[a-z]) - najmanje jedno malo slovo
+    //        (?=.*[A-Z]) - najmanje jedno veliko slovo
+    //        (?=.*\d)    - najmanje jedna cifra
+    val passwordRegex = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$".toRegex()
+    return passwordRegex.matches(password)
 }

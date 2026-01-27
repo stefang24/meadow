@@ -1,5 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -71,6 +72,8 @@ fun ChatScreen(
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
+    var blockedUserIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -110,6 +113,17 @@ fun ChatScreen(
     }
 
     LaunchedEffect(chatId) {
+        try {
+            val securityService = RetrofitClient.securityService
+            val response = securityService.getBlockedUsers()
+            if (response.isSuccessful) {
+                val blocked = response.body()?.blockedUsers?.map { it.userId }?.toSet() ?: emptySet()
+                blockedUserIds = blocked
+            }
+        } catch (e: Exception) {
+            Log.d(null, e.message ?: "Greška")
+        }
+
         isLoading = true
         errorMessage = null
 
@@ -173,7 +187,16 @@ fun ChatScreen(
 
         chatManager.setOnUserTyping { typingChatId, userId, userName ->
             if (typingChatId == chatId && userId != currentUserId) {
-                typingUsers = typingUsers + (userId to userName)
+                // ✅ Filter out blocked users from typing indicator
+                if (userId !in blockedUserIds) {
+                    typingUsers = typingUsers + (userId to userName)
+
+                    // ✅ Auto-clear typing after 3 seconds if stop signal not received
+                    coroutineScope.launch {
+                        delay(3000)
+                        typingUsers = typingUsers - userId
+                    }
+                }
             }
         }
 
@@ -201,7 +224,7 @@ fun ChatScreen(
 
             typingJob?.cancel()
             typingJob = coroutineScope.launch {
-                delay(2000)
+                delay(2000) // Wait 2 seconds of inactivity
                 if (isTyping) {
                     isTyping = false
                     chatManager.notifyStoppedTyping(chatId)
@@ -211,6 +234,15 @@ fun ChatScreen(
             typingJob?.cancel()
             if (isTyping) {
                 isTyping = false
+                chatManager.notifyStoppedTyping(chatId)
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            typingJob?.cancel()
+            if (isTyping) {
                 chatManager.notifyStoppedTyping(chatId)
             }
         }
@@ -252,10 +284,17 @@ fun ChatScreen(
                                 },
                             )
                             if (typingUsers.isNotEmpty()) {
+                                val typingText = when {
+                                    typingUsers.size == 1 -> "${typingUsers.values.first()} piše..."
+                                    typingUsers.size == 2 -> "${typingUsers.values.joinToString(" i ")} pišu..."
+                                    else -> "${typingUsers.values.take(2).joinToString(", ")} i još ${typingUsers.size - 2} pišu..."
+                                }
+
                                 Text(
-                                    text = "${typingUsers.values.first()} piše...",
+                                    text = typingText,
                                     fontSize = 12.sp,
-                                    color = Color.White
+                                    color = Color.White,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -362,11 +401,15 @@ fun ChatScreen(
                                 start = 8.dp,
                                 end = 8.dp,
                                 top = 8.dp,
-                                bottom = 16.dp // Dodatni bottom padding da poslednja poruka nije skroz na dnu
+                                bottom = 16.dp
                             )
                         ) {
                             items(messages) { message ->
-                                MessageBubble(message = message, navController)
+                                MessageBubble(
+                                    message = message,
+                                    navController = navController,
+                                    isBlocked = message.senderId in blockedUserIds
+                                )
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
                         }
@@ -463,7 +506,10 @@ fun ChatScreen(
 }
 
 @Composable
-fun MessageBubble(message: MessageItem, navController: NavController) {
+fun MessageBubble(
+    message: MessageItem,
+    navController: NavController,
+    isBlocked: Boolean = false) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.isSentByMe) Arrangement.End else Arrangement.Start
@@ -489,10 +535,14 @@ fun MessageBubble(message: MessageItem, navController: NavController) {
         ) {
             if (!message.isSentByMe) {
                 Text(
-                    text = message.senderName,
+                    text = if (isBlocked) {
+                        "Blokiran korisnik"
+                    } else {
+                        message.senderName
+                    },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (isBlocked) Color.Gray else MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(start = 12.dp, bottom = 2.dp)
                         .clickable {
@@ -508,11 +558,19 @@ fun MessageBubble(message: MessageItem, navController: NavController) {
                     bottomStart = 16.dp,
                     bottomEnd = 16.dp
                 ),
-                color = if (message.isSentByMe) Color(0xFFDCF8C6) else Color.White,
-                shadowElevation = 1.dp
+                color = when {
+                    isBlocked -> Color(0xFFEEEEEE) // ✅ Gray for blocked
+                    message.isSentByMe -> Color(0xFFDCF8C6)
+                    else -> Color.White
+                },
+                shadowElevation = if (isBlocked) 0.dp else 1.dp
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    Text(text = message.content, fontSize = 15.sp, color = Color.Black)
+                    Text(text = if (isBlocked) {
+                        "***************"
+                    } else {
+                        message.content
+                    }, fontSize = 15.sp, color = if (isBlocked) Color.Gray else Color.Black)
                     Spacer(modifier = Modifier.height(4.dp))
 
                     Row(
@@ -606,7 +664,7 @@ fun ChatMembersContent(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${members.size} members",
+                    text = "${members.size} članova",
                     fontSize = 14.sp,
                     color = Color.Gray
                 )
