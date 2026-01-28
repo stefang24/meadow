@@ -104,7 +104,12 @@ fun SearchScreen(
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {
-                FilterSection(viewModel = viewModel)
+                FilterSection(
+                    viewModel = viewModel,
+                    onFiltersApplied = {
+                        isFilterExpanded = false
+                    }
+                )
             }
         }
 

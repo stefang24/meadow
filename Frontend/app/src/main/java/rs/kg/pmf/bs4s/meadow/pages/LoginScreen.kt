@@ -102,7 +102,7 @@ fun Login(
                 value = uiState.email,
                 onValueChange = { viewModel.onEmailChange(it) },
                 label = { Text("Akademski email") },
-                placeholder = { Text("akademskimemail@primer.ac.rs") },
+                placeholder = { Text("akademski.email@univerzitet.rs") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),

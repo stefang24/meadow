@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -176,6 +178,11 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     var editedCity by rememberSaveable { mutableStateOf("") }
     var editedStudyLevel by rememberSaveable { mutableStateOf("") }
 
+    // Error states for name validation
+    var firstNameError by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastNameError by rememberSaveable { mutableStateOf<String?>(null) }
+
+
     val isUploadingImage by viewModel.isUploadingImage.collectAsState()
     val uploadError by viewModel.uploadError.collectAsState()
 
@@ -196,6 +203,18 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     var isUniExpanded by remember { mutableStateOf(false) }
     var isFacultyExpanded by remember { mutableStateOf(false) }
     var isProgramExpanded by remember { mutableStateOf(false) }
+    var isGenderExpanded by remember { mutableStateOf(false) }
+    var isCityExpanded by remember { mutableStateOf(false) }
+    var isStudyLevelExpanded by remember { mutableStateOf(false) }
+
+    // Liste za dropdown menije
+    val cities = listOf("Beograd", "Novi Sad", "Kragujevac", "Niš", "Subotica")
+    val studyLevels = listOf(
+        "OAS1", "OAS2", "OAS3", "OAS4", "OAS5", "OAS6",
+        "MAS1", "MAS2",
+        "DAS1", "DAS2", "DAS3"
+    )
+    val genders = listOf("Muški", "Ženski", "Ne želim da navedem")
 
     var profileImageUrl by rememberSaveable { mutableStateOf(userProfile?.picture) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
@@ -271,22 +290,22 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     var isLoadingAvailableMeetings by remember { mutableStateOf(false) }
 
     // ✅ ADDED: Load available meetings when dialog opens
-        LaunchedEffect(showInviteDialog) {
-            if (showInviteDialog && id != currentUserId) {
-                isLoadingAvailableMeetings = true
-                try {
-                    val response = RetrofitClient.meetingsApi.getMeetingsAvailableForInvite(id)
-                    if (response.isSuccessful && response.body() != null) {
-                        availableMeetings = response.body()!!
-                    }
-                } catch (e: Exception) {
-                    Log.e("ProfileScreen", "Error loading available meetings", e)
-                    inviteError = "Greška pri učitavanju sastanaka"
-                } finally {
-                    isLoadingAvailableMeetings = false
+    LaunchedEffect(showInviteDialog) {
+        if (showInviteDialog && id != currentUserId) {
+            isLoadingAvailableMeetings = true
+            try {
+                val response = RetrofitClient.meetingsApi.getMeetingsAvailableForInvite(id)
+                if (response.isSuccessful && response.body() != null) {
+                    availableMeetings = response.body()!!
                 }
+            } catch (e: Exception) {
+                Log.e("ProfileScreen", "Error loading available meetings", e)
+                inviteError = "Greška pri učitavanju sastanaka"
+            } finally {
+                isLoadingAvailableMeetings = false
             }
         }
+    }
     LaunchedEffect(isUploadingImage) {
         if (!isUploadingImage && uploadError == null && selectedImageUri != null) {
             // Upload successful - clear selection and update original
@@ -320,22 +339,44 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
 
     fun updateProfile() {
+        // Validacija minimalne dužine imena i prezimena
+        val trimmedFirstName = editedFirstName.trim()
+        val trimmedLastName = editedLastName.trim()
+
+        if (trimmedFirstName.length < 3 || trimmedLastName.length < 3) {
+            return // Ne dozvoli čuvanje ako ime ili prezime ima manje od 3 slova
+        }
+
         if(selectedUniversity == null || selectedFaculty == null || selectedProgram == null)
         {
             return;
         }
+
+        // Kapitalizuj prvo slovo imena i prezimena
+        val capitalizedFirstName = trimmedFirstName.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase() else it.toString()
+        }
+        val capitalizedLastName = trimmedLastName.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase() else it.toString()
+        }
+
         userProfile!!.facultyStudyProgramId = filteredPrograms.find { program ->
             program.facultyId == selectedFaculty!!.id && program.studyProgramId == selectedProgram!!.id
         }!!.id
         userProfile!!.universityName = selectedUniversity!!.name;
         userProfile!!.facultyName = selectedFaculty!!.name;
         userProfile!!.programName = selectedProgram!!.name;
-        userProfile!!.firstName = editedFirstName;
-        userProfile!!.lastName = editedLastName;
+        userProfile!!.firstName = capitalizedFirstName;
+        userProfile!!.lastName = capitalizedLastName;
         userProfile!!.gender = editedGender
         userProfile!!.city = editedCity
         userProfile!!.studyLevel = editedStudyLevel
         viewModel.updateProfile(userProfile!!);
+
+        // Reset error states after successful update
+        firstNameError = null
+        lastNameError = null
+
         isEditing = !isEditing;
     }
 
@@ -526,6 +567,9 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                 selectedFaculty = allFaculties.find { faculty -> faculty.name == userProfile!!.facultyName }
                 selectedProgram = allPrograms.find { program -> program.name == userProfile!!.programName }
 
+                // Reset error states
+                firstNameError = null
+                lastNameError = null
             }
 
             if(!isEditing) {
@@ -803,7 +847,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth(),
-                                    //.padding(horizontal = 16.dp),
+                                //.padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 // Report Button
@@ -1029,38 +1073,184 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
                         OutlinedTextField(
                             value = editedFirstName,
-                            onValueChange = { editedFirstName = it },
+                            onValueChange = { newValue ->
+                                // Dozvoli samo slova i razmake, maksimalno 17 karaktera
+                                if (newValue.length <= 17 && (newValue.isEmpty() || newValue.all { it.isLetter() || it.isWhitespace() })) {
+                                    editedFirstName = newValue
+                                    // Validacija i postavljanje error poruke
+                                    firstNameError = when {
+                                        newValue.trim().isEmpty() -> null
+                                        newValue.trim().length < 3 -> "Ime mora imati najmanje 3 slova"
+                                        else -> null
+                                    }
+                                }
+                            },
                             label = { Text("Ime") },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            placeholder = { Text("Unesite vaše ime (3-17 slova)") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PurplePrimary,
+                                unfocusedBorderColor = Color(0xFFE0E0E0)
+                            ),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Next
+                            ),
+                            singleLine = true,
+                            isError = firstNameError != null,
+                            supportingText = {
+                                if (firstNameError != null) {
+                                    Text(
+                                        text = firstNameError!!,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
                         )
 
                         OutlinedTextField(
                             value = editedLastName,
-                            onValueChange = { editedLastName = it },
+                            onValueChange = { newValue ->
+                                // Dozvoli samo slova i razmake, maksimalno 17 karaktera
+                                if (newValue.length <= 17 && (newValue.isEmpty() || newValue.all { it.isLetter() || it.isWhitespace() })) {
+                                    editedLastName = newValue
+                                    // Validacija i postavljanje error poruke
+                                    lastNameError = when {
+                                        newValue.trim().isEmpty() -> null
+                                        newValue.trim().length < 3 -> "Prezime mora imati najmanje 3 slova"
+                                        else -> null
+                                    }
+                                }
+                            },
                             label = { Text("Prezime") },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            placeholder = { Text("Unesite vaše prezime (3-17 slova)") },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PurplePrimary,
+                                unfocusedBorderColor = Color(0xFFE0E0E0)
+                            ),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Next
+                            ),
+                            singleLine = true,
+                            isError = lastNameError != null,
+                            supportingText = {
+                                if (lastNameError != null) {
+                                    Text(
+                                        text = lastNameError!!,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
                         )
 
-                        OutlinedTextField(
-                            value = editedGender,
-                            onValueChange = { editedGender = it },
-                            label = { Text("Pol") },
+                        ExposedDropdownMenuBox(
+                            expanded = isGenderExpanded,
+                            onExpandedChange = { isGenderExpanded = !isGenderExpanded },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        )
+                        ) {
+                            OutlinedTextField(
+                                value = editedGender,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Pol") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isGenderExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PurplePrimary,
+                                    unfocusedBorderColor = Color(0xFFE0E0E0)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            )
 
-                        OutlinedTextField(
-                            value = editedCity,
-                            onValueChange = { editedCity = it },
-                            label = { Text("Grad") },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        )
+                            ExposedDropdownMenu(
+                                expanded = isGenderExpanded,
+                                onDismissRequest = { isGenderExpanded = false }
+                            ) {
+                                genders.forEach { gender ->
+                                    DropdownMenuItem(
+                                        text = { Text(gender) },
+                                        onClick = {
+                                            editedGender = gender
+                                            isGenderExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
-                        OutlinedTextField(
-                            value = editedStudyLevel,
-                            onValueChange = { editedStudyLevel = it },
-                            label = { Text("Nivo studija") },
+                        ExposedDropdownMenuBox(
+                            expanded = isCityExpanded,
+                            onExpandedChange = { isCityExpanded = !isCityExpanded },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        )
+                        ) {
+                            OutlinedTextField(
+                                value = editedCity,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Grad") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isCityExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PurplePrimary,
+                                    unfocusedBorderColor = Color(0xFFE0E0E0)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = isCityExpanded,
+                                onDismissRequest = { isCityExpanded = false }
+                            ) {
+                                cities.forEach { city ->
+                                    DropdownMenuItem(
+                                        text = { Text(city) },
+                                        onClick = {
+                                            editedCity = city
+                                            isCityExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        ExposedDropdownMenuBox(
+                            expanded = isStudyLevelExpanded,
+                            onExpandedChange = { isStudyLevelExpanded = !isStudyLevelExpanded },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = editedStudyLevel,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Nivo studija") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isStudyLevelExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PurplePrimary,
+                                    unfocusedBorderColor = Color(0xFFE0E0E0)
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = isStudyLevelExpanded,
+                                onDismissRequest = { isStudyLevelExpanded = false }
+                            ) {
+                                studyLevels.forEach { level ->
+                                    DropdownMenuItem(
+                                        text = { Text(level) },
+                                        onClick = {
+                                            editedStudyLevel = level
+                                            isStudyLevelExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
                         ExposedDropdownMenuBox(
                             expanded = isUniExpanded,
@@ -1168,7 +1358,10 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                 containerColor = PurplePrimary,
                                 contentColor = OffWhite
                             ),
-                            border = BorderStroke(2.dp, Black)
+                            border = BorderStroke(2.dp, Black),
+                            enabled = firstNameError == null && lastNameError == null &&
+                                    editedFirstName.trim().length >= 3 &&
+                                    editedLastName.trim().length >= 3
                         ) {
                             Text("Sačuvaj promene")
                         }
@@ -1176,7 +1369,11 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                         Spacer(modifier = Modifier.height(8.dp))
 
                         OutlinedButton(
-                            onClick = { isEditing = false },
+                            onClick = {
+                                isEditing = false
+                                firstNameError = null
+                                lastNameError = null
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp),

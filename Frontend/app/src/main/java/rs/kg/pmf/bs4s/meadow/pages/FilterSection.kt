@@ -15,7 +15,10 @@ import rs.kg.pmf.bs4s.meadow.Views.SearchViewModel
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 
 @Composable
-fun FilterSection(viewModel: SearchViewModel) {
+fun FilterSection(
+    viewModel: SearchViewModel,
+    onFiltersApplied: () -> Unit = {}
+) {
     val lookups by viewModel.lookupsState.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val filters = uiState.pendingFilters
@@ -58,9 +61,9 @@ fun FilterSection(viewModel: SearchViewModel) {
         FilterDropdown(
             label = "Fakultet",
             options = lookups.faculties.map { it.name },
-            selectedOptions = filters.facultyNames.toList(), // CHANGED - directly use names
+            selectedOptions = filters.facultyNames.toList(),
             onOptionToggle = { name, isSelected ->
-                viewModel.updatePendingFilter(FilterType.FACULTY, name, isSelected) // Pass name directly
+                viewModel.updatePendingFilter(FilterType.FACULTY, name, isSelected)
             }
         )
 
@@ -99,34 +102,77 @@ fun FilterSection(viewModel: SearchViewModel) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Apply Filters Button with border
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    width = 2.dp,
-                    color = Black,
-                    shape = RoundedCornerShape(8.dp)
-                )
+        // Buttons Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(
-                onClick = { viewModel.applyFilters() },
+            // Clear Filters Button
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = YellowAccent
-                ),
-                shape = RoundedCornerShape(8.dp),
-                enabled = !uiState.isLoading,
-                contentPadding = PaddingValues(vertical = 12.dp)
+                    .weight(1f)
+                    .border(
+                        width = 2.dp,
+                        color = Black,
+                        shape = RoundedCornerShape(8.dp)
+                    )
             ) {
-                Text(
-                    text = "Primeni filtere",
-                    color = Black,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+                Button(
+                    onClick = {
+                        viewModel.clearFilters()
+                        onFiltersApplied()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    enabled = !uiState.isLoading,
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Text(
+                        text = "Obriši filtere",
+                        color = Black,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
+            }
+
+            // Apply Filters Button
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .border(
+                        width = 2.dp,
+                        color = Black,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+            ) {
+                Button(
+                    onClick = {
+                        viewModel.applyFilters()
+                        onFiltersApplied()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = YellowAccent
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    enabled = !uiState.isLoading,
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Text(
+                        text = "Primeni filtere",
+                        color = Black,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
             }
         }
 
