@@ -7,5 +7,6 @@ data class InterestItem(
     val label: String,
     val icon: ImageVector,
     val type: InterestType,
-    val isSelected: Boolean = false
+    val isSelected: Boolean = false,
+    val iconUrl: String? = null  // ✅ ADDED
 )

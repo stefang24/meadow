@@ -384,7 +384,8 @@ namespace Meadow.Services
 
             var encodedToken = Uri.EscapeDataString(user.PasswordResetToken);
 
-            var resetUrl = $"http://192.168.0.26:5000/api/user/reset-password-redirect?token={encodedToken}";
+            var resetUrl = $"{ConfigProvider.AppBaseUrl}/api/user/reset-password-redirect?token={encodedToken}";
+            //var resetUrl = $"http://192.168.0.26:5000/api/user/reset-password-redirect?token={encodedToken}";
 
             await _emailService.SendPasswordResetEmail(user.Email, resetUrl);
 

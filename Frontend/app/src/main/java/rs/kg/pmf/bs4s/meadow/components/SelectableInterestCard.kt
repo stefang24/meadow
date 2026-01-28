@@ -102,13 +102,26 @@ fun SelectableInterestCard(item: InterestItem, onClick: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Ikona
-                Icon(
-                    imageVector = item.icon,
-                    contentDescription = item.label,
-                    modifier = Modifier.size(48.dp),
-                    tint = if (item.isSelected) PurplePrimary else Black.copy(alpha = 0.8f)
-                )
+                // ✅ UPDATED: Show image from URL if available, otherwise fallback to icon
+                if (item.iconUrl != null) {
+                    coil.compose.AsyncImage(
+                        model = item.iconUrl,
+                        contentDescription = item.label,
+                        modifier = Modifier.size(48.dp),
+                        colorFilter = if (item.isSelected)
+                            androidx.compose.ui.graphics.ColorFilter.tint(PurplePrimary)
+                        else
+                            androidx.compose.ui.graphics.ColorFilter.tint(Black.copy(alpha = 0.8f))
+                    )
+                } else {
+                    // Fallback to Material Icon if no URL
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = item.label,
+                        modifier = Modifier.size(48.dp),
+                        tint = if (item.isSelected) PurplePrimary else Black.copy(alpha = 0.8f)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 

@@ -166,11 +166,14 @@ class InterestsViewModel(private val apiService: ApiService) : ViewModel() {
                     InterestItem(
                         id = interest.id,
                         label = interest.name,
-                        icon = getIconForInterest(interest.name, interest.category),
+                        icon = getIconForInterest(interest.name, interest.category), // Keep as fallback
+                        iconUrl = interest.iconUrl, // ✅ ADDED: Pass iconUrl from backend
                         type = when(interest.category) {
-                            "Akademski" -> InterestType.Akademski
+                            // ✅ FIXED: Map category names correctly
+                            "Akademska" -> InterestType.Akademski  // Changed from "Akademski"
                             "Aktivnost" -> InterestType.Aktivnost
-                            else -> InterestType.Stil
+                            "Stilovi" -> InterestType.Stil         // Changed from else
+                            else -> InterestType.Akademski         // Fallback
                         },
                         isSelected = userInterestIds.contains(interest.id)
                     )

@@ -50,6 +50,11 @@ dependencies {
     val nav_version = "2.9.6"
 
     implementation(libs.androidx.core.ktx)
+    // Existing Coil dependency
+    implementation("io.coil-kt:coil-compose:2.5.0")
+
+    // ✅ ADD THIS: SVG support for Coil
+    implementation("io.coil-kt:coil-svg:2.5.0")
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
