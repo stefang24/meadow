@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -43,20 +45,49 @@ fun TypeaheadFilterCompact(
     var localSearchTerm by remember { mutableStateOf("") }
     var hasSearched by remember { mutableStateOf(false) }
     var isDebouncing by remember { mutableStateOf(false) }
+    var isInitialLoad by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
     val listState = rememberLazyListState()
 
+    // Automatski učitaj sve interese kada se dialog otvori
+    LaunchedEffect(showDialog) {
+        if (showDialog && !isInitialLoad) {
+            isInitialLoad = true
+            isDebouncing = true
+            // Pokreni search sa "a" da učita većinu interesa
+            delay(100L)
+            viewModel.searchInterests("a", resetPage = true)
+            isDebouncing = false
+            hasSearched = true
+        }
+    }
+
     // Debounced search
     LaunchedEffect(localSearchTerm) {
         if (localSearchTerm.isBlank()) {
-            viewModel.clearInterestTypeahead()
-            hasSearched = false
+            // Ne clearuj rezultate ako je ovo inicijalni load
+            if (!isInitialLoad) {
+                // Ako je korisnik već pretraživao i sada obrisao tekst,
+                // ponovo učitaj sve interese
+                if (hasSearched) {
+                    isDebouncing = true
+                    delay(300L)
+                    viewModel.searchInterests("a", resetPage = true)
+                    isDebouncing = false
+                } else {
+                    viewModel.clearInterestTypeahead()
+                    hasSearched = false
+                }
+            }
             isDebouncing = false
             return@LaunchedEffect
         }
+
+        // Ako korisnik počne da piše, više nije initial load
+        isInitialLoad = false
 
         // Označavamo da čekamo debounce
         isDebouncing = true
@@ -146,6 +177,7 @@ fun TypeaheadFilterCompact(
                 localSearchTerm = ""
                 hasSearched = false
                 isDebouncing = false
+                isInitialLoad = false
                 viewModel.clearInterestTypeahead()
             },
             properties = DialogProperties(
@@ -192,6 +224,7 @@ fun TypeaheadFilterCompact(
                                 localSearchTerm = ""
                                 hasSearched = false
                                 isDebouncing = false
+                                isInitialLoad = false
                                 viewModel.clearInterestTypeahead()
                             }
                         ) {
@@ -278,22 +311,29 @@ fun TypeaheadFilterCompact(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 150.dp)
+                                .verticalScroll(rememberScrollState())
                         ) {
-                            selectedItems.forEach { itemName ->
-                                SelectedItemChip(
-                                    text = itemName,
-                                    onRemove = {
-                                        viewModel.updatePendingFilter(
-                                            FilterType.INTEREST_NAME,
-                                            itemName,
-                                            false
-                                        )
-                                    }
-                                )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                selectedItems.forEach { itemName ->
+                                    SelectedItemChip(
+                                        text = itemName,
+                                        onRemove = {
+                                            viewModel.updatePendingFilter(
+                                                FilterType.INTEREST_NAME,
+                                                itemName,
+                                                false
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
 
@@ -303,7 +343,7 @@ fun TypeaheadFilterCompact(
                     }
 
                     // Search results or empty state
-                    if (localSearchTerm.isBlank()) {
+                    if (localSearchTerm.isBlank() && !isInitialLoad && !hasSearched) {
                         Box(
                             modifier = Modifier.weight(1f),
                             contentAlignment = Alignment.Center
@@ -315,33 +355,39 @@ fun TypeaheadFilterCompact(
                             }
                         }
                     } else {
+                        // Filtriraj rezultate pre nego što ih prikaže LazyColumn
+                        val filteredResults = typeaheadState.results.filter { interest ->
+                            !selectedItems.contains(interest.name)
+                        }
+
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            items(typeaheadState.results, key = { it.id }) { interest ->
-                                if (!selectedItems.contains(interest.name)) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                viewModel.updatePendingFilter(
-                                                    FilterType.INTEREST_NAME,
-                                                    interest.name,
-                                                    true
-                                                )
-                                            }
-                                            .border(
-                                                width = 1.dp,
-                                                color = Black.copy(alpha = 0.2f),
-                                                shape = RoundedCornerShape(8.dp)
-                                            ),
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = Color.White
-                                    ) {
-                                        InterestDropdownItem(interest)
-                                    }
+                            items(
+                                items = filteredResults,
+                                key = { it.id }
+                            ) { interest ->
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.updatePendingFilter(
+                                                FilterType.INTEREST_NAME,
+                                                interest.name,
+                                                true
+                                            )
+                                        }
+                                        .border(
+                                            width = 1.dp,
+                                            color = Black.copy(alpha = 0.2f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color.White
+                                ) {
+                                    InterestDropdownItem(interest)
                                 }
                             }
 
@@ -365,7 +411,7 @@ fun TypeaheadFilterCompact(
 
                             // End of results
                             if (!typeaheadState.hasMorePages &&
-                                typeaheadState.results.isNotEmpty() &&
+                                filteredResults.isNotEmpty() &&
                                 !typeaheadState.isLoading &&
                                 !isDebouncing
                             ) {
@@ -407,6 +453,31 @@ fun TypeaheadFilterCompact(
                                     }
                                 }
                             }
+
+                            // Svi rezultati su već selektovani
+                            if (filteredResults.isEmpty() &&
+                                typeaheadState.results.isNotEmpty() &&
+                                !typeaheadState.isLoading &&
+                                !isDebouncing &&
+                                hasSearched
+                            ) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(32.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Svi rezultati su već izabrani",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Black.copy(alpha = 0.5f),
+                                            fontSize = 14.sp,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -428,6 +499,7 @@ fun TypeaheadFilterCompact(
                                 localSearchTerm = ""
                                 hasSearched = false
                                 isDebouncing = false
+                                isInitialLoad = false
                                 viewModel.clearInterestTypeahead()
                             },
                             modifier = Modifier

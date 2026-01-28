@@ -8,6 +8,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
+import rs.kg.pmf.bs4s.meadow.models.ChangePasswordResponse
 import rs.kg.pmf.bs4s.meadow.models.Faculty
 import rs.kg.pmf.bs4s.meadow.models.FacultyStudyProgram
 import rs.kg.pmf.bs4s.meadow.models.Interest
@@ -58,7 +59,7 @@ interface ApiService {
     @PUT(value = "api/user/change-password")
     suspend fun changePassword(
         @Body dto: ChangePasswordDto
-    ): String
+    ): Response<ChangePasswordResponse>
 
     // Original endpoint - returns Interest entities
     @GET("api/user/all-interests")

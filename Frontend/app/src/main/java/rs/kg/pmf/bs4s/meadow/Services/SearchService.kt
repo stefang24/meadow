@@ -25,11 +25,20 @@ class SearchService(
     suspend fun fetchAllLookups() {
         if (_lookups.value.universities.isEmpty()) {
             try {
+                // Hardkodovana lista gradova
+                val hardcodedCities = listOf(
+                    "Beograd",
+                    "Novi Sad",
+                    "Kragujevac",
+                    "Niš",
+                    "Subotica"
+                )
+
                 _lookups.update {
                     it.copy(
                         universities = lookupApi.getUniversities(),
                         faculties = lookupApi.getFaculties(),
-                        cities = lookupApi.getCities(),
+                        cities = hardcodedCities,
                         studyLevels = lookupApi.getStudyLevels(),
                         genders = lookupApi.getGenders()
                     )
@@ -42,6 +51,7 @@ class SearchService(
 
     suspend fun searchUsers(request: UserSearchRequestDto): PaginationResponse<UserSearchResponseDto> {
         return userSearchApi.searchUsers(
+            searchTerm = request.searchTerm?.takeIf { it.isNotBlank() },
             cities = request.cities?.takeIf { it.isNotEmpty() },
             genders = request.genders?.takeIf { it.isNotEmpty() },
             studyLevels = request.studyLevels?.takeIf { it.isNotEmpty() },
