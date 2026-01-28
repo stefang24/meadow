@@ -68,10 +68,17 @@ namespace Meadow.Controllers
         {
             if (dto == null || string.IsNullOrEmpty(dto.NewPassword))
             {
-                return BadRequest("Podaci za promenu šifre su neispravni.");
+                return BadRequest(new { success = false, message = "Podaci za promenu šifre su neispravni." });
             }
 
-            return Ok(await _userService.ChangePasswordAsync(dto));
+            var result = await _userService.ChangePasswordAsync(dto);
+
+            if (!result.Success)
+            {
+                return BadRequest(new { success = false, message = result.Message });
+            }
+
+            return Ok(new { success = true, message = result.Message });
         }
 
         [Authorize]
@@ -153,7 +160,7 @@ namespace Meadow.Controllers
                     return Conflict(new
                     {
                         message = "Ovaj email je već registrovan i verifikovan. Molimo prijavite se ili resetujte lozinku.",
-                        action = "LOGIN_OR_RESET" 
+                        action = "LOGIN_OR_RESET"
                     });
                 }
 
@@ -328,7 +335,7 @@ namespace Meadow.Controllers
         //        verifyWorks = verify
         //    });
         //}
-      
+
         [HttpPost("forgot-password")]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDto dto)
         {
@@ -350,7 +357,7 @@ namespace Meadow.Controllers
 
             Console.WriteLine($" Reset password redirect - token primljen (dužina: {token.Length})");
 
-          
+
             var escapedToken = Uri.EscapeDataString(token);
 
             var deepLink = $"{appScheme}://reset-password/confirm?token={escapedToken}";
@@ -359,7 +366,7 @@ namespace Meadow.Controllers
             return Redirect(deepLink);
         }
 
-      
+
         [HttpPost("reset-password")]
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto dto)
         {

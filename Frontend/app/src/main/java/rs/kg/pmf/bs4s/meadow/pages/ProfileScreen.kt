@@ -54,6 +54,7 @@ import rs.kg.pmf.bs4s.meadow.common.FacultySaver
 import rs.kg.pmf.bs4s.meadow.common.StudyProgramSaver
 import rs.kg.pmf.bs4s.meadow.common.UniversitySaver
 import rs.kg.pmf.bs4s.meadow.models.ChangePasswordDto
+import rs.kg.pmf.bs4s.meadow.models.ChangePasswordResponse
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import kotlin.math.log
 import androidx.compose.material.icons.Icons
@@ -94,6 +95,25 @@ import java.io.File
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.ui.text.input.VisualTransformation
+
+// Helper function to validate password requirements
+// Regex: 8-20 karaktera, obavezno jedno veliko slovo, obavezni brojevi
+private fun validatePasswordRequirements(password: String): String? {
+    val passwordRegex = "^(?=.*[A-Z])(?=.*\\d)[A-Za-z\\d]{8,20}$".toRegex()
+
+    return when {
+        password.isEmpty() -> "Šifra je obavezna"
+        password.length < 8 -> "Šifra mora imati najmanje 8 karaktera"
+        password.length > 20 -> "Šifra može imati najviše 20 karaktera"
+        !password.contains(Regex("[A-Z]")) -> "Šifra mora sadržati najmanje jedno veliko slovo"
+        !password.contains(Regex("\\d")) -> "Šifra mora sadržati najmanje jedan broj"
+        !passwordRegex.matches(password) -> "Šifra sadrži nedozvoljene karaktere"
+        else -> null
+    }
+}
 
 // Helper function to check if meeting has passed
 private fun isPastMeeting(meetingDate: String, startTime: String): Boolean {
@@ -189,6 +209,14 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     var currentPassword by rememberSaveable { mutableStateOf("") }
     var newPassword by rememberSaveable { mutableStateOf("") }
     var confirmPassword by rememberSaveable { mutableStateOf("") }
+
+    // Password validation states
+    var currentPasswordError by rememberSaveable { mutableStateOf<String?>(null) }
+    var newPasswordError by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmPasswordError by rememberSaveable { mutableStateOf<String?>(null) }
+    var passwordChangeSuccess by rememberSaveable { mutableStateOf(false) }
+    var passwordChangeError by rememberSaveable { mutableStateOf<String?>(null) }
+    var isChangingPassword by rememberSaveable { mutableStateOf(false) }
 
     val allUniversities = viewModel.universities.collectAsState().value // List<University>
     val allFaculties = viewModel.faculties.collectAsState().value // List<Faculty>
@@ -1410,46 +1438,200 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
                 PasswordTextField(
                     value = currentPassword,
-                    onValueChange = { currentPassword = it },
-                    label = "Trenutna šifra"
+                    onValueChange = {
+                        currentPassword = it
+                        currentPasswordError = null
+                    },
+                    label = "Trenutna šifra",
+                    error = currentPasswordError
                 )
 
                 PasswordTextField(
                     value = newPassword,
-                    onValueChange = { newPassword = it },
-                    label = "Nova šifra"
+                    onValueChange = {
+                        newPassword = it
+                        newPasswordError = null
+                    },
+                    label = "Nova šifra",
+                    error = newPasswordError
                 )
 
                 PasswordTextField(
                     value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
-                    label = "Potvrdi novu šifru"
+                    onValueChange = {
+                        confirmPassword = it
+                        confirmPasswordError = null
+                    },
+                    label = "Potvrdi novu šifru",
+                    error = confirmPasswordError
                 )
 
                 Spacer(Modifier.height(24.dp))
 
+                // Success message
+                if (passwordChangeSuccess) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFF4CAF50).copy(alpha = 0.1f)
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFF4CAF50))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = Color(0xFF4CAF50)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = "Šifra je uspešno promenjena!",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF2E7D32),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+
+                // Error message
+                if (passwordChangeError != null) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.1f)
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = passwordChangeError!!,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 Button(
                     onClick = {
-                        if (newPassword != confirmPassword) {
-                            Log.e("Password", "Nove šifre se ne podudaraju!")
-                            return@Button
-                        }
-                        if (newPassword.isBlank() || currentPassword.isBlank()) {
-                            Log.e("Password", "Sva polja su obavezna!")
-                            return@Button
-                        }
+                        coroutineScope.launch {
+                            // Reset error states
+                            currentPasswordError = null
+                            newPasswordError = null
+                            confirmPasswordError = null
+                            passwordChangeSuccess = false
+                            passwordChangeError = null
 
-                        val dto = ChangePasswordDto(
-                            userId = id,
-                            currentPassword = currentPassword,
-                            newPassword = newPassword
-                        )
-                        viewModel.changePassword(dto)
+                            // Validate current password
+                            if (currentPassword.isBlank()) {
+                                currentPasswordError = "Trenutna šifra je obavezna"
+                                return@launch
+                            }
 
-                        currentPassword = ""
-                        newPassword = ""
-                        confirmPassword = ""
-                        isPassword = false
+                            // Validate new password
+                            val newPasswordValidation = validatePasswordRequirements(newPassword)
+                            if (newPasswordValidation != null) {
+                                newPasswordError = newPasswordValidation
+                                return@launch
+                            }
+
+                            // Check if passwords match
+                            if (newPassword != confirmPassword) {
+                                confirmPasswordError = "Šifre se ne podudaraju"
+                                return@launch
+                            }
+
+                            try {
+                                isChangingPassword = true
+
+                                val dto = ChangePasswordDto(
+                                    userId = id,
+                                    currentPassword = currentPassword,
+                                    newPassword = newPassword
+                                )
+
+                                Log.d("ProfileScreen", "Sending password change request for user: $id")
+
+                                // Call API with Response wrapper
+                                val response = RetrofitClient.apiService.changePassword(dto)
+
+                                if (response.isSuccessful) {
+                                    // HTTP 200 OK
+                                    val body = response.body()
+                                    Log.d("ProfileScreen", "Password change response - Success: ${body?.success}, Message: ${body?.message}")
+
+                                    if (body?.success == true) {
+                                        Log.d("ProfileScreen", "Password changed successfully")
+                                        // Show success message
+                                        passwordChangeSuccess = true
+
+                                        // Clear fields after short delay
+                                        delay(2000)
+                                        currentPassword = ""
+                                        newPassword = ""
+                                        confirmPassword = ""
+
+                                        // Hide success message after another delay
+                                        delay(1000)
+                                        passwordChangeSuccess = false
+                                    } else {
+                                        // success = false in response body
+                                        Log.e("ProfileScreen", "Password change failed: ${body?.message}")
+                                        currentPasswordError = body?.message ?: "Nepoznata greška"
+                                    }
+                                } else {
+                                    // HTTP error (400, 401, 500, etc.)
+                                    Log.e("ProfileScreen", "HTTP Error ${response.code()}: ${response.message()}")
+
+                                    // Try to parse error body
+                                    try {
+                                        val errorBody = response.errorBody()?.string()
+                                        Log.e("ProfileScreen", "Error body: $errorBody")
+
+                                        // Parse JSON error response
+                                        if (errorBody != null && errorBody.contains("message")) {
+                                            val messagePattern = """"message"\s*:\s*"([^"]+)"""".toRegex()
+                                            val matchResult = messagePattern.find(errorBody)
+                                            val errorMessage = matchResult?.groupValues?.get(1) ?: "Greška pri promeni šifre"
+
+                                            // Show error based on content
+                                            if (errorMessage.contains("neispravna", ignoreCase = true) ||
+                                                errorMessage.contains("Trenutna", ignoreCase = true)) {
+                                                currentPasswordError = errorMessage
+                                            } else {
+                                                passwordChangeError = errorMessage
+                                            }
+                                        } else {
+                                            currentPasswordError = "Greška: ${response.message()}"
+                                        }
+                                    } catch (parseError: Exception) {
+                                        Log.e("ProfileScreen", "Failed to parse error body", parseError)
+                                        currentPasswordError = "Greška pri promeni šifre"
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                Log.e("ProfileScreen", "Exception during password change: ${e.message}", e)
+                                passwordChangeError = "Greška pri promeni šifre: ${e.message}"
+                            } finally {
+                                isChangingPassword = false
+                            }
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1458,9 +1640,17 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                         containerColor = PurplePrimary,
                         contentColor = OffWhite
                     ),
-                    border = BorderStroke(2.dp, Black)
+                    border = BorderStroke(2.dp, Black),
+                    enabled = !isChangingPassword
                 ) {
-                    Text("Sačuvaj novu šifru")
+                    if (isChangingPassword) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = OffWhite
+                        )
+                    } else {
+                        Text("Sačuvaj novu šifru")
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -1760,15 +1950,46 @@ fun ProfileImageSection(
 }
 
 @Composable
-fun PasswordTextField(value: String, onValueChange: (String) -> Unit, label: String) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-    )
+fun PasswordTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    error: String? = null
+) {
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            isError = error != null,
+            trailingIcon = {
+                val image = if (passwordVisible)
+                    Icons.Filled.Visibility
+                else
+                    Icons.Filled.VisibilityOff
+
+                val description = if (passwordVisible) "Sakrij šifru" else "Prikaži šifru"
+
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(imageVector = image, contentDescription = description)
+                }
+            },
+            supportingText = {
+                if (error != null) {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        )
+    }
 }
 
 @Composable

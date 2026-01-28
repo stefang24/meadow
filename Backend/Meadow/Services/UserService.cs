@@ -181,21 +181,39 @@ namespace Meadow.Services
             return dbPath;
         }
 
-        public async Task<string> ChangePasswordAsync(ChangePasswordDto dto)
+        public async Task<ChangePasswordResponseDto> ChangePasswordAsync(ChangePasswordDto dto)
         {
             var user = await _repository.GetOnlyUserByIdAsync(dto.UserId);
-            if (user == null) return "Korisnik ne postoji.";
+            if (user == null)
+                return new ChangePasswordResponseDto
+                {
+                    Success = false,
+                    Message = "Korisnik ne postoji."
+                };
 
             bool currentOk = BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.Password);
-            if (!currentOk) return "Trenutna šifra je neispravna.";
+            if (!currentOk)
+                return new ChangePasswordResponseDto
+                {
+                    Success = false,
+                    Message = "Trenutna šifra je neispravna."
+                };
 
             if (dto.CurrentPassword == dto.NewPassword)
-                return "Nova šifra mora biti različita od stare.";
+                return new ChangePasswordResponseDto
+                {
+                    Success = false,
+                    Message = "Nova šifra mora biti različita od stare."
+                };
 
             user.Password = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
 
             await _repository.SaveChangesAsync();
-            return "Uspešno promenjena šifra.";
+            return new ChangePasswordResponseDto
+            {
+                Success = true,
+                Message = "Uspešno promenjena šifra."
+            };
         }
 
         public async Task<List<Interest>> GetAllInterestsAsync()
@@ -475,13 +493,14 @@ namespace Meadow.Services
                 existingUser.RefreshTokenExpires = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
 
                 await _repository.UpdateUserAsync(existingUser);
-                return new LoginResponse { 
-                    Id = existingUser.Id, 
-                    Jwt = GenerateJwtToken(existingUser, _jwtSettings), 
-                    Role  = existingUser.Role, 
+                return new LoginResponse
+                {
+                    Id = existingUser.Id,
+                    Jwt = GenerateJwtToken(existingUser, _jwtSettings),
+                    Role = existingUser.Role,
                     isBanned = banned,
                     RefreshToken = refreshToken,
-                     ProfileCompleted = profileCompleted 
+                    ProfileCompleted = profileCompleted
                 };
             }
 
