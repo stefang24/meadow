@@ -1,9 +1,12 @@
-﻿using Meadow.Context;
+﻿using Meadow.Common.Helpers.JsonHelper;
+using Meadow.Context;
 using Meadow.Hubs;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using System;
 
 namespace Meadow.Services;
 
@@ -169,9 +172,22 @@ public class MeetingService
                     JoinedAt = DateTime.UtcNow,
                     IsAdmin = userId == meeting.CreatorUserId
                 });
+
+                await _hubContext.Clients.User(userId.ToString())
+                    .SendAsync("PrivateChatCreated", JsonHelper.Serialize(new
+                    {
+                        chatId = chat.ChatId,
+                        chatType = "Private",
+                        createdBy = userId,
+                        createdByName = "",
+                        createdByImage = "",
+                        createdAt = chat.CreatedAt
+                    }));
             }
 
             await _context.SaveChangesAsync();
+
+
 
             _logger.LogInformation("Created chat {ChatId} for meeting {MeetingId} with {ParticipantCount} participants",
                                   chat.ChatId, meeting.Id, participantUserIds.Count);
@@ -265,12 +281,29 @@ public class MeetingService
             });
 
             await _context.SaveChangesAsync();
+
+            var chat = await _context.Chats.FindAsync(chatId);
+            
+            
             _logger.LogInformation("Added user {UserId} to chat {ChatId}", userId, chatId);
 
             var userConnections = ChatHub.GetConnections(userId);
             foreach (var connectionId in userConnections)
             {
                 await _hubContext.Groups.AddToGroupAsync(connectionId, $"Chat_{chatId}");
+            }
+
+            if (chat != null)
+            {
+                await _hubContext.Clients.User(userId.ToString())
+                        .SendAsync("GroupCreated", JsonHelper.Serialize(new
+                        {
+                            chatId = chat.ChatId,
+                            chatName = chat.ChatName,
+                            chatImageUrl = chat.ChatImageUrl,
+                            createdBy = userId,
+                            createdAt = chat.CreatedAt
+                        }));
             }
 
             return true;

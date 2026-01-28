@@ -255,7 +255,11 @@ fun ChatListItem(
         // Avatar with online indicator
         Box {
             AsyncImage(
-                model = BASE_IMAGE_URL +  chat.chatImageUrl,
+                model = if (chat.chatImageUrl?.startsWith("http") == true) {
+                    chat.chatImageUrl
+                } else {
+                    BASE_IMAGE_URL + chat.chatImageUrl
+                },
                 contentDescription = "Chat Avatar",
                 modifier = Modifier
                     .size(56.dp)
