@@ -30,6 +30,11 @@ class ChatManager(
     private var hubConnection: HubConnection? = null
     private val gson = Gson()
 
+    private var isReconnecting = false
+    private var deviceType: String = "Android"
+    private var deviceId: String = ""
+    private var shouldAutoReconnect = true // Flag za auto-reconnect
+
     // Callbacks
     private var onMessageReceived: ((ChatMessage) -> Unit)? = null
     private var onUserTyping: ((chatId: Long, userId: Long, userName: String) -> Unit)? = null
@@ -50,7 +55,25 @@ class ChatManager(
         deviceId: String,
         onConnected: () -> Unit
     ) {
-        onConnectedCallback = onConnected
+        // ✅ Ako je već connected, ne pokušavaj ponovo
+        if (isConnected()) {
+            Log.d("ChatManager", "⚠️ Already connected, skipping...")
+            onConnected()
+            return
+        }
+
+        // ✅ Ako se već reconnectuje, sačekaj
+        if (isReconnecting) {
+            Log.d("ChatManager", "⚠️ Already reconnecting, skipping...")
+            return
+        }
+
+        // ✅ Sačuvaj parametre za reconnect
+        this.deviceType = deviceType
+        this.deviceId = deviceId
+        this.onConnectedCallback = onConnected
+
+        Log.d("ChatManager", "🔌 Connecting to SignalR...")
 
         hubConnection = HubConnectionBuilder.create("$baseUrl" + "chatHub")
             .withAccessTokenProvider(Single.defer {
@@ -61,20 +84,121 @@ class ChatManager(
             .build()
 
         setupEventHandlers()
+        setupConnectionHandlers() // ✅ NOVO
 
         // Start connection
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 hubConnection?.start()?.blockingAwait()
                 withContext(Dispatchers.Main) {
+                    Log.d("ChatManager", "✅ Connected to SignalR")
                     onConnectedCallback?.invoke()
-                    Log.d("ChatManager", "Connected to SignalR")
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
+                    Log.e("ChatManager", "❌ Connection failed: ${e.message}", e)
                     onError?.invoke(e.message ?: "Connection failed")
-                    Log.e("ChatManager", "Connection failed", e)
+
+                    // ✅ Pokušaj reconnect nakon 3 sekunde
+                    if (shouldAutoReconnect) {
+                        scheduleReconnect()
+                    }
                 }
+            }
+        }
+    }
+
+    private fun setupConnectionHandlers() {
+        // ✅ Handler kada se veza prekine
+        hubConnection?.onClosed { error ->
+            Log.w("ChatManager", "🔌 Connection closed: ${error?.message}")
+
+            CoroutineScope(Dispatchers.Main).launch {
+                // Pokušaj reconnect ako nije намерно diskonektovan
+                if (shouldAutoReconnect && !isReconnecting) {
+                    scheduleReconnect()
+                }
+            }
+        }
+    }
+
+    private fun scheduleReconnect() {
+        if (isReconnecting) {
+            Log.d("ChatManager", "⚠️ Already reconnecting...")
+            return
+        }
+
+        isReconnecting = true
+        Log.d("ChatManager", "🔄 Scheduling reconnect in 3 seconds...")
+
+        CoroutineScope(Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(3000) // Čekaj 3 sekunde
+
+            if (shouldAutoReconnect && !isConnected()) {
+                Log.d("ChatManager", "🔄 Attempting to reconnect...")
+                attemptReconnect()
+            } else {
+                isReconnecting = false
+            }
+        }
+    }
+
+    private fun attemptReconnect(maxAttempts: Int = 5) {
+        CoroutineScope(Dispatchers.IO).launch {
+            var attempts = 0
+
+            while (attempts < maxAttempts && shouldAutoReconnect && !isConnected()) {
+                attempts++
+                Log.d("ChatManager", "🔄 Reconnect attempt $attempts/$maxAttempts")
+
+                try {
+                    // Zatvori staru konekciju ako postoji
+                    try {
+                        hubConnection?.stop()?.blockingAwait()
+                    } catch (e: Exception) {
+                        // Ignoriši greške pri zatvaranju
+                    }
+
+                    // Kreiraj novu konekciju
+                    hubConnection = HubConnectionBuilder.create("$baseUrl" + "chatHub")
+                        .withAccessTokenProvider(Single.defer {
+                            Single.just(authTokenProvider())
+                        })
+                        .withHeader("DeviceType", deviceType)
+                        .withHeader("DeviceId", deviceId)
+                        .build()
+
+                    setupEventHandlers()
+                    setupConnectionHandlers()
+
+                    // Pokušaj da se konektuješ
+                    hubConnection?.start()?.blockingAwait()
+
+                    withContext(Dispatchers.Main) {
+                        Log.d("ChatManager", "✅ Reconnected successfully!")
+                        isReconnecting = false
+                        onConnectedCallback?.invoke()
+                    }
+
+                    return@launch // Uspešan reconnect
+
+                } catch (e: Exception) {
+                    Log.e("ChatManager", "❌ Reconnect attempt $attempts failed: ${e.message}")
+
+                    if (attempts < maxAttempts) {
+                        // Eksponencijalno backoff: 3s, 6s, 12s, 24s, 48s
+                        val delayMs = (3000 * Math.pow(2.0, (attempts - 1).toDouble())).toLong()
+                        Log.d("ChatManager", "⏳ Waiting ${delayMs}ms before next attempt...")
+                        kotlinx.coroutines.delay(delayMs)
+                    }
+                }
+            }
+
+            // Ako svi pokušaji ne uspeju
+            withContext(Dispatchers.Main) {
+                isReconnecting = false
+                Log.e("ChatManager", "❌ Failed to reconnect after $maxAttempts attempts")
+                onError?.invoke("Failed to reconnect to chat server")
             }
         }
     }
@@ -370,13 +494,25 @@ class ChatManager(
     }
 
     fun disconnect() {
+        shouldAutoReconnect = false // ✅ Spreči auto-reconnect
+
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 hubConnection?.stop()?.blockingAwait()
-                Log.d("ChatManager", "Disconnected from SignalR")
+                Log.d("ChatManager", "🔌 Disconnected from SignalR")
             } catch (e: Exception) {
-                Log.e("ChatManager", "Error during disconnect", e)
+                Log.e("ChatManager", "❌ Error during disconnect: ${e.message}", e)
+            } finally {
+                isReconnecting = false
             }
+        }
+    }
+
+    // ✅ DODAJ funkciju za ručni reconnect:
+    fun reconnect() {
+        shouldAutoReconnect = true
+        if (!isConnected() && !isReconnecting) {
+            scheduleReconnect()
         }
     }
 

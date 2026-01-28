@@ -1,7 +1,12 @@
-﻿using Meadow.Context;
+﻿using Meadow.Common.Helpers.JsonHelper;
+using Meadow.Context;
+using Meadow.Hubs;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using System;
 
 namespace Meadow.Services;
 
@@ -10,15 +15,18 @@ public class MeetingService
     private readonly MeadowDbContext _context;
     private readonly FirebaseService _firebaseService;
     private readonly ILogger<MeetingService> _logger;
+    private readonly IHubContext<ChatHub> _hubContext;
 
     public MeetingService(
         MeadowDbContext context,
         FirebaseService firebaseService,
-        ILogger<MeetingService> logger)
+        ILogger<MeetingService> logger,
+        IHubContext<ChatHub> hubContext)
     {
         _context = context;
         _firebaseService = firebaseService;
         _logger = logger;
+        _hubContext = hubContext;
     }
 
     /// <summary>
@@ -164,9 +172,22 @@ public class MeetingService
                     JoinedAt = DateTime.UtcNow,
                     IsAdmin = userId == meeting.CreatorUserId
                 });
+
+                await _hubContext.Clients.User(userId.ToString())
+                    .SendAsync("PrivateChatCreated", JsonHelper.Serialize(new
+                    {
+                        chatId = chat.ChatId,
+                        chatType = "Private",
+                        createdBy = userId,
+                        createdByName = "",
+                        createdByImage = "",
+                        createdAt = chat.CreatedAt
+                    }));
             }
 
             await _context.SaveChangesAsync();
+
+
 
             _logger.LogInformation("Created chat {ChatId} for meeting {MeetingId} with {ParticipantCount} participants",
                                   chat.ChatId, meeting.Id, participantUserIds.Count);
@@ -241,6 +262,12 @@ public class MeetingService
                     existingParticipant.JoinedAt = DateTime.UtcNow;
                     await _context.SaveChangesAsync();
                     _logger.LogInformation("Reactivated user {UserId} in chat {ChatId}", userId, chatId);
+
+                    var userConnections2 = ChatHub.GetConnections(userId);
+                    foreach (var connectionId in userConnections2)
+                    {
+                        await _hubContext.Groups.AddToGroupAsync(connectionId, $"Chat_{chatId}");
+                    }
                 }
                 return true;
             }
@@ -254,7 +281,31 @@ public class MeetingService
             });
 
             await _context.SaveChangesAsync();
+
+            var chat = await _context.Chats.FindAsync(chatId);
+            
+            
             _logger.LogInformation("Added user {UserId} to chat {ChatId}", userId, chatId);
+
+            var userConnections = ChatHub.GetConnections(userId);
+            foreach (var connectionId in userConnections)
+            {
+                await _hubContext.Groups.AddToGroupAsync(connectionId, $"Chat_{chatId}");
+            }
+
+            if (chat != null)
+            {
+                await _hubContext.Clients.User(userId.ToString())
+                        .SendAsync("GroupCreated", JsonHelper.Serialize(new
+                        {
+                            chatId = chat.ChatId,
+                            chatName = chat.ChatName,
+                            chatImageUrl = chat.ChatImageUrl,
+                            createdBy = userId,
+                            createdAt = chat.CreatedAt
+                        }));
+            }
+
             return true;
         }
         catch (Exception ex)

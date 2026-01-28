@@ -1,9 +1,11 @@
 ﻿using Meadow.Context;
+using Meadow.Hubs;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
 using Meadow.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -18,17 +20,20 @@ public class MeetingsController : ControllerBase
     private readonly MeetingService _meetingService;
     private readonly FirebaseService _firebaseService;
     private readonly ILogger<MeetingsController> _logger;
+    private readonly IHubContext<ChatHub> _hubContext;
 
     public MeetingsController(
         MeadowDbContext context,
         MeetingService meetingService,
         FirebaseService firebaseService,
-        ILogger<MeetingsController> logger)
+        ILogger<MeetingsController> logger,
+        IHubContext<ChatHub> hubContext)
     {
         _context = context;
         _meetingService = meetingService;
         _firebaseService = firebaseService;
         _logger = logger;
+        _hubContext = hubContext;
     }
 
     private long GetCurrentUserId()

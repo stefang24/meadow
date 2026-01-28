@@ -22,6 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -54,114 +57,127 @@ fun ChatListScreen(
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val repository = remember {
         ChatRepository(RetrofitClient.chatService)
     }
 
-    LaunchedEffect(Unit) {
-        isLoading = true
+    DisposableEffect(lifecycleOwner) {
+        Log.d("ChatListScreen", "USO")
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isLoading = true
 
-        val result = repository.getUserChats()
-        result.onSuccess { fetchedChats ->
-            chats = fetchedChats
-            isLoading = false
-        }.onFailure { error ->
-            errorMessage = error.message ?: "Neuspešno učitavanje četova :("
-            isLoading = false
-        }
-    }
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    val result = repository.getUserChats()
+                    result.onSuccess { fetchedChats ->
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            chats = fetchedChats
+                        }
+                    }
+                }
 
-    LaunchedEffect(chatManager) {
-        val deviceId = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ANDROID_ID
-        )
-
-        if(!chatManager.isConnected())
-        {
-            chatManager.connect(
-                deviceType = "Android",
-                deviceId = deviceId
-            ) {
-                Log.d("Chat", "Connected to SignalR from MainScreen")
-            }
-
-        }
-
-
-        chatManager.setOnMessageReceived { message ->
-            chats = chats.map { chat ->
-                if (chat.chatId == message.chatId) {
-                    chat.copy(
-                        lastMessage = message.content,
-                        lastMessageTime = message.sentAt,
-                        unreadCount = chat.unreadCount + 1
+                if (!chatManager.isConnected()) {
+                    val deviceId = Settings.Secure.getString(
+                        context.contentResolver,
+                        Settings.Secure.ANDROID_ID
                     )
-                } else {
-                    chat
-                }
-            }.sortedByDescending { it.lastMessageTime }
-        }
 
-        chatManager.setOnMessageRead { messageId, userId, readAt ->
-            chats = chats.map { chat ->
-                if (chat.unreadCount > 0) {
-                    chat.copy(unreadCount = maxOf(0, chat.unreadCount - 1))
-                } else {
-                    chat
-                }
-            }
-        }
-
-        chatManager.setOnUserOnline { userId ->
-            chats = chats.map { chat ->
-                if (chat.chatType == "Private" && chat.recipientUserId == userId) {
-                    chat.copy(isOnline = true)
-                } else {
-                    chat
-                }
-            }
-        }
-
-        chatManager.setOnUserOffline { userId, lastSeenAt ->
-            chats = chats.map { chat ->
-                if (chat.chatType == "Private" && chat.recipientUserId == userId) {
-                    chat.copy(isOnline = false)
-                } else {
-                    chat
-                }
-            }
-        }
-
-
-        // Listen for new private chats
-        chatManager.setOnPrivateChatCreated { chatId, createdBy, createdByName, createdByImage, createdAt ->
-            // Refresh chat list to show new chat
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                val result = repository.getUserChats()
-                result.onSuccess { fetchedChats ->
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        chats = fetchedChats
+                    Log.d("ChatListScreen", "🔌 Reconnecting ChatManager...")
+                    chatManager.connect(
+                        deviceType = "Android",
+                        deviceId = deviceId
+                    ) {
+                        Log.d("ChatListScreen", "✅ ChatManager reconnected")
                     }
                 }
-            }
-        }
 
-        // Listen for new group chats
-        chatManager.setOnGroupCreated { chatId, chatName, chatImageUrl, createdBy, createdAt ->
-            // Refresh chat list to show new group
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                val result = repository.getUserChats()
-                result.onSuccess { fetchedChats ->
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        chats = fetchedChats
+                chatManager.setOnMessageReceived { message ->
+                    chats = chats.map { chat ->
+                        if (chat.chatId == message.chatId) {
+                            chat.copy(
+                                lastMessage = message.content,
+                                lastMessageTime = message.sentAt,
+                                unreadCount = chat.unreadCount + 1
+                            )
+                        } else {
+                            chat
+                        }
+                    }.sortedByDescending { it.lastMessageTime }
+                }
+
+                chatManager.setOnMessageRead { messageId, userId, readAt ->
+                    chats = chats.map { chat ->
+                        if (chat.unreadCount > 0) {
+                            chat.copy(unreadCount = maxOf(0, chat.unreadCount - 1))
+                        } else {
+                            chat
+                        }
                     }
                 }
+
+                chatManager.setOnUserOnline { userId ->
+                    chats = chats.map { chat ->
+                        if (chat.chatType == "Private" && chat.recipientUserId == userId) {
+                            chat.copy(isOnline = true)
+                        } else {
+                            chat
+                        }
+                    }
+                }
+
+                chatManager.setOnUserOffline { userId, lastSeenAt ->
+                    chats = chats.map { chat ->
+                        if (chat.chatType == "Private" && chat.recipientUserId == userId) {
+                            chat.copy(isOnline = false)
+                        } else {
+                            chat
+                        }
+                    }
+                }
+
+
+                // Listen for new private chats
+                chatManager.setOnPrivateChatCreated { chatId, createdBy, createdByName, createdByImage, createdAt ->
+                    // Refresh chat list to show new chat
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        val result = repository.getUserChats()
+                        result.onSuccess { fetchedChats ->
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                chats = fetchedChats
+                            }
+                        }
+                    }
+                }
+
+                // Listen for new group chats
+                chatManager.setOnGroupCreated { chatId, chatName, chatImageUrl, createdBy, createdAt ->
+                    // Refresh chat list to show new group
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        val result = repository.getUserChats()
+                        result.onSuccess { fetchedChats ->
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                chats = fetchedChats
+                            }
+                        }
+                    }
+                }
+
+                isLoading = false
             }
         }
 
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
+
+    /*LaunchedEffect(chatManager) {
+
+    }*/
 
     Scaffold(
         topBar = {
@@ -239,7 +255,11 @@ fun ChatListItem(
         // Avatar with online indicator
         Box {
             AsyncImage(
-                model = BASE_IMAGE_URL +  chat.chatImageUrl,
+                model = if (chat.chatImageUrl?.startsWith("http") == true) {
+                    chat.chatImageUrl
+                } else {
+                    BASE_IMAGE_URL + chat.chatImageUrl
+                },
                 contentDescription = "Chat Avatar",
                 modifier = Modifier
                     .size(56.dp)

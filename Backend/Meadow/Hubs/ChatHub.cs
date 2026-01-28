@@ -590,5 +590,13 @@ namespace Meadow.Hubs
 
             return long.TryParse(userIdClaim, out var userId) ? userId : 0;
         }
+
+        // U ChatHub.cs dodaj ovo:
+        public static IEnumerable<string> GetConnections(long userId)
+        {
+            return _userConnections.TryGetValue(userId, out var connections)
+                ? connections
+                : Enumerable.Empty<string>();
+        }
     }
 }
