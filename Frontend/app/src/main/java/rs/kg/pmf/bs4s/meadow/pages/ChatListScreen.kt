@@ -56,6 +56,7 @@ fun ChatListScreen(
     var chats by remember { mutableStateOf<List<ChatItemResponse>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var blockedUserIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -70,10 +71,31 @@ fun ChatListScreen(
                 isLoading = true
 
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    // Prvo učitaj blokirane korisnike
+                    try {
+                        val securityService = RetrofitClient.securityService
+                        val response = securityService.getBlockedUsers()
+                        if (response.isSuccessful) {
+                            val blocked = response.body()?.blockedUsers?.map { it.userId }?.toSet() ?: emptySet()
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                blockedUserIds = blocked
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.e("ChatListScreen", "Error loading blocked users", e)
+                    }
+
+                    // Zatim učitaj chatove
                     val result = repository.getUserChats()
                     result.onSuccess { fetchedChats ->
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             chats = fetchedChats
+                            isLoading = false // Postavi na false tek kada se chats učitaju
+                        }
+                    }.onFailure { error ->
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            errorMessage = error.message
+                            isLoading = false // Postavi na false i u slučaju greške
                         }
                     }
                 }
@@ -96,8 +118,13 @@ fun ChatListScreen(
                 chatManager.setOnMessageReceived { message ->
                     chats = chats.map { chat ->
                         if (chat.chatId == message.chatId) {
+                            val isLastMessageBlocked = message.senderId?.let { it in blockedUserIds } ?: false
                             chat.copy(
-                                lastMessage = message.content,
+                                lastMessage = if (isLastMessageBlocked) {
+                                    "***************"
+                                } else {
+                                    message.content
+                                },
                                 lastMessageTime = message.sentAt,
                                 unreadCount = chat.unreadCount + 1
                             )
@@ -163,8 +190,6 @@ fun ChatListScreen(
                         }
                     }
                 }
-
-                isLoading = false
             }
         }
 
@@ -174,10 +199,6 @@ fun ChatListScreen(
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
-
-    /*LaunchedEffect(chatManager) {
-
-    }*/
 
     Scaffold(
         topBar = {
@@ -210,6 +231,13 @@ fun ChatListScreen(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
+                errorMessage != null -> {
+                    Text(
+                        text = "Greška: $errorMessage",
+                        modifier = Modifier.align(Alignment.Center),
+                        color = Color.Red
+                    )
+                }
                 chats.isEmpty() -> {
                     EmptyChatsView(modifier = Modifier.align(Alignment.Center))
                 }
@@ -220,6 +248,7 @@ fun ChatListScreen(
                         items(chats) { chat ->
                             ChatListItem(
                                 chat = chat,
+                                blockedUserIds = blockedUserIds,
                                 onClick = {
                                     chats = chats.map {
                                         if (it.chatId == chat.chatId) {
@@ -243,8 +272,12 @@ fun ChatListScreen(
 @Composable
 fun ChatListItem(
     chat: ChatItemResponse,
+    blockedUserIds: Set<Long>,
     onClick: () -> Unit
 ) {
+    // Proveri da li je pošiljaoc poslednje poruke blokiran
+    val isLastMessageBlocked = chat.lastMessageSenderId?.let { it in blockedUserIds } ?: false
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -313,7 +346,11 @@ fun ChatListItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = chat.lastMessage ?: "Nema poruka",
+                    text = if (isLastMessageBlocked) {
+                        "***************"
+                    } else {
+                        chat.lastMessage ?: "Nema poruka"
+                    },
                     fontSize = 14.sp,
                     color = Color.Gray,
                     maxLines = 2,

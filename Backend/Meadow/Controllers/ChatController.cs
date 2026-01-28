@@ -94,7 +94,11 @@ namespace Meadow.Controllers
                                 .Where(p => p.UserId != userId && p.LeftAt == null)
                                 .Select(p => p.UserId)
                                 .FirstOrDefault()
-                            : 0
+                            : 0,
+                        lastMessageSenderId = cp.Chat.Messages
+                                .OrderByDescending(m => m.SentAt)
+                                .Select(m => m.SenderId)
+                                .FirstOrDefault()
                     })
                     .OrderByDescending(c => c.lastMessageTime)
                     .ToListAsync();

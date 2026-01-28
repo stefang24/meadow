@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
@@ -74,6 +75,7 @@ fun ChatScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var blockedUserIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var blockedUsersLoaded by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -114,6 +116,13 @@ fun ChatScreen(
     }
 
     LaunchedEffect(chatId) {
+        // Očisti sve pre nego što počneš
+        messages = emptyList()
+        isLoading = true
+        errorMessage = null
+        blockedUsersLoaded = false
+
+        // Prvo učitaj blokirane korisnike
         try {
             val securityService = RetrofitClient.securityService
             val response = securityService.getBlockedUsers()
@@ -123,11 +132,11 @@ fun ChatScreen(
             }
         } catch (e: Exception) {
             Log.d(null, e.message ?: "Greška")
+        } finally {
+            blockedUsersLoaded = true
         }
 
-        isLoading = true
-        errorMessage = null
-
+        // Zatim učitaj poruke
         val result = repository.getChatMessages(chatId)
         result.onSuccess { response ->
             messages = response.messages.map { msg ->
@@ -144,7 +153,6 @@ fun ChatScreen(
                     isSentByMe = msg.isSentByMe
                 )
             }
-            isLoading = false
 
             if (messages.isNotEmpty()) {
                 listState.scrollToItem(messages.size - 1)
@@ -153,6 +161,9 @@ fun ChatScreen(
             messages.filter { !it.isSentByMe && !it.isRead }.forEach { message ->
                 chatManager.markMessageAsRead(message.messageId)
             }
+
+            // ✅ Postavi isLoading na false TEK OVDE
+            isLoading = false
         }.onFailure { error ->
             errorMessage = error.message ?: "Neuspešno učitavanje poruka"
             isLoading = false
@@ -161,6 +172,9 @@ fun ChatScreen(
 
     LaunchedEffect(chatManager) {
         chatManager.setOnMessageReceived { message ->
+            // Ne dodavaj poruke dok se blokirani korisnici ne učitaju
+            if (!blockedUsersLoaded) return@setOnMessageReceived
+
             if (message.chatId == chatId) {
                 val newMessage = MessageItem(
                     messageId = message.messageId,
@@ -249,280 +263,323 @@ fun ChatScreen(
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f, fill = false)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AsyncImage(
-                                model = if (chatImage?.startsWith("http") == true) {
-                                    chatImage
-                                } else {
-                                    BASE_IMAGE_URL + chatImage
-                                },
-                                contentDescription = "Chat Avatar",
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        if (chatType == "Private") {
-                                            navController.navigate(Routes.profile(recipientUserId))
-                                        }
-                                    },
-                                contentScale = ContentScale.Crop,
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Column(
-                                modifier = Modifier.weight(1f, fill = false),
-                                verticalArrangement = Arrangement.spacedBy(0.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f, fill = false)
                             ) {
-                                Text(
-                                    text = chatName,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable {
-                                        if (chatType == "Private") {
-                                            navController.navigate(Routes.profile(recipientUserId))
-                                        }
+                                AsyncImage(
+                                    model = if (chatImage?.startsWith("http") == true) {
+                                        chatImage
+                                    } else {
+                                        BASE_IMAGE_URL + chatImage
                                     },
+                                    contentDescription = "Chat Avatar",
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            if (chatType == "Private") {
+                                                navController.navigate(Routes.profile(recipientUserId))
+                                            }
+                                        },
+                                    contentScale = ContentScale.Crop,
                                 )
-
-                                if (typingUsers.isNotEmpty()) {
-                                    val typingText = when {
-                                        typingUsers.size == 1 -> "${typingUsers.values.first()} piše..."
-                                        typingUsers.size == 2 -> "${
-                                            typingUsers.values.joinToString(
-                                                " i "
-                                            )
-                                        } pišu..."
-
-                                        else -> "${
-                                            typingUsers.values.take(2).joinToString(", ")
-                                        } i još ${typingUsers.size - 2} pišu..."
-                                    }
-
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                                ) {
                                     Text(
-                                        text = typingText,
-                                        fontSize = 12.sp,
-                                        color = Color.White,
-                                        maxLines = 1
+                                        text = chatName,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.clickable {
+                                            if (chatType == "Private") {
+                                                navController.navigate(Routes.profile(recipientUserId))
+                                            }
+                                        },
+                                    )
+
+                                    if (typingUsers.isNotEmpty()) {
+                                        val typingText = when {
+                                            typingUsers.size == 1 -> "${typingUsers.values.first()} piše..."
+                                            typingUsers.size == 2 -> "${
+                                                typingUsers.values.joinToString(
+                                                    " i "
+                                                )
+                                            } pišu..."
+
+                                            else -> "${
+                                                typingUsers.values.take(2).joinToString(", ")
+                                            } i još ${typingUsers.size - 2} pišu..."
+                                        }
+
+                                        Text(
+                                            text = typingText,
+                                            fontSize = 12.sp,
+                                            color = Color.White,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (chatType == "Group") {
+                                IconButton(
+                                    onClick = {
+                                        showMembersSheet = true
+                                        loadChatMembers()
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Group,
+                                        contentDescription = "Members",
+                                        tint = Color.White
                                     )
                                 }
                             }
                         }
-
-                        if (chatType == "Group") {
-                            IconButton(
-                                onClick = {
-                                    showMembersSheet = true
-                                    loadChatMembers()
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Group,
-                                    contentDescription = "Members",
-                                    tint = Color.White
-                                )
-                            }
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = Color.White
-                )
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .imePadding()
-        ) {
-            // Messages Box
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                when {
-                    isLoading -> {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                    }
-                    errorMessage != null -> {
-                        Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(text = errorMessage ?: "Nepoznata greška", color = Color.Red)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Button(onClick = {
-                                coroutineScope.launch {
-                                    isLoading = true
-                                    errorMessage = null
-                                    val result = repository.getChatMessages(chatId)
-                                    result.onSuccess { response ->
-                                        messages = response.messages.map { msg ->
-                                            MessageItem(
-                                                messageId = msg.messageId,
-                                                chatId = msg.chatId,
-                                                senderId = msg.senderId,
-                                                senderName = msg.senderName,
-                                                senderImage = msg.senderImage,
-                                                content = msg.content,
-                                                sentAt = msg.sentAt,
-                                                messageType = msg.messageType,
-                                                isRead = msg.isRead,
-                                                isSentByMe = msg.isSentByMe
-                                            )
-                                        }
-                                        isLoading = false
-                                    }.onFailure { error ->
-                                        errorMessage = error.message
-                                        isLoading = false
-                                    }
-                                }
-                            }) {
-                                Text("Pokušaj ponovo")
-                            }
-                        }
-                    }
-                    messages.isEmpty() -> {
-                        Text(
-                            text = "Nema poruka\nPošalji poruku prvi!",
-                            modifier = Modifier.align(Alignment.Center),
-                            color = Color.Gray
-                        )
-                    }
-                    else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = 8.dp,
-                                end = 8.dp,
-                                top = 8.dp,
-                                bottom = 16.dp
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White
                             )
-                        ) {
-                            items(messages) { message ->
-                                MessageBubble(
-                                    message = message,
-                                    navController = navController,
-                                    isBlocked = message.senderId in blockedUserIds
-                                )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = Color.White
+                    )
+                )
+            }
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .imePadding()
+            ) {
+                // Messages Box
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    when {
+                        errorMessage != null -> {
+                            Column(
+                                modifier = Modifier.align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(text = errorMessage ?: "Nepoznata greška", color = Color.Red)
                                 Spacer(modifier = Modifier.height(8.dp))
+                                Button(onClick = {
+                                    coroutineScope.launch {
+                                        isLoading = true
+                                        errorMessage = null
+
+                                        // Prvo učitaj blokirane
+                                        try {
+                                            val securityService = RetrofitClient.securityService
+                                            val response = securityService.getBlockedUsers()
+                                            if (response.isSuccessful) {
+                                                val blocked = response.body()?.blockedUsers?.map { it.userId }?.toSet() ?: emptySet()
+                                                blockedUserIds = blocked
+                                            }
+                                        } catch (e: Exception) {
+                                            Log.d(null, e.message ?: "Greška")
+                                        } finally {
+                                            blockedUsersLoaded = true
+                                        }
+
+                                        // Zatim poruke
+                                        val result = repository.getChatMessages(chatId)
+                                        result.onSuccess { response ->
+                                            messages = response.messages.map { msg ->
+                                                MessageItem(
+                                                    messageId = msg.messageId,
+                                                    chatId = msg.chatId,
+                                                    senderId = msg.senderId,
+                                                    senderName = msg.senderName,
+                                                    senderImage = msg.senderImage,
+                                                    content = msg.content,
+                                                    sentAt = msg.sentAt,
+                                                    messageType = msg.messageType,
+                                                    isRead = msg.isRead,
+                                                    isSentByMe = msg.isSentByMe
+                                                )
+                                            }
+                                            isLoading = false
+                                        }.onFailure { error ->
+                                            errorMessage = error.message
+                                            isLoading = false
+                                        }
+                                    }
+                                }) {
+                                    Text("Pokušaj ponovo")
+                                }
+                            }
+                        }
+                        messages.isEmpty() && !isLoading -> {
+                            Text(
+                                text = "Nema poruka\nPošalji poruku prvi!",
+                                modifier = Modifier.align(Alignment.Center),
+                                color = Color.Gray
+                            )
+                        }
+                        else -> {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = 8.dp,
+                                    end = 8.dp,
+                                    top = 8.dp,
+                                    bottom = 16.dp
+                                )
+                            ) {
+                                items(messages) { message ->
+                                    MessageBubble(
+                                        message = message,
+                                        navController = navController,
+                                        isBlocked = message.senderId in blockedUserIds
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // Input Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextField(
-                    value = messageText,
-                    onValueChange = { messageText = it },
+                // Input Row
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
-                    placeholder = { Text("Ukucaj poruku...") },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFF5F5F5),
-                        unfocusedContainerColor = Color(0xFFF5F5F5),
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    maxLines = 4
-                )
+                        .fillMaxWidth()
+                        .background(Color.White),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextField(
+                        value = messageText,
+                        onValueChange = { messageText = it },
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+                        placeholder = { Text("Ukucaj poruku...") },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color(0xFFF5F5F5),
+                            unfocusedContainerColor = Color(0xFFF5F5F5),
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        shape = RoundedCornerShape(24.dp),
+                        maxLines = 4
+                    )
 
-                Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
 
-                IconButton(
-                    onClick = {
-                        if (messageText.isNotBlank()) {
-                            val sentMessage = messageText
+                    IconButton(
+                        onClick = {
+                            if (messageText.isNotBlank()) {
+                                val sentMessage = messageText
 
-                            if (chatType == "Private") {
-                                chatManager.sendPrivateMessage(recipientUserId, sentMessage)
-                            } else {
-                                chatManager.sendGroupMessage(chatId, sentMessage)
-                            }
+                                if (chatType == "Private") {
+                                    chatManager.sendPrivateMessage(recipientUserId, sentMessage)
+                                } else {
+                                    chatManager.sendGroupMessage(chatId, sentMessage)
+                                }
 
-                            messageText = ""
+                                messageText = ""
 
-                            if (isTyping) {
-                                chatManager.notifyStoppedTyping(chatId)
-                                isTyping = false
-                            }
+                                if (isTyping) {
+                                    chatManager.notifyStoppedTyping(chatId)
+                                    isTyping = false
+                                }
 
-                            // Scroll na dno nakon slanja
-                            coroutineScope.launch {
-                                delay(50)
-                                if (messages.isNotEmpty()) {
-                                    listState.animateScrollToItem(messages.size - 1)
+                                // Scroll na dno nakon slanja
+                                coroutineScope.launch {
+                                    delay(50)
+                                    if (messages.isNotEmpty()) {
+                                        listState.animateScrollToItem(messages.size - 1)
+                                    }
                                 }
                             }
-                        }
-                    },
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
+                        },
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send",
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+
+            if (showMembersSheet) {
+                ModalBottomSheet(
+                    onDismissRequest = { showMembersSheet = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send",
-                        tint = Color.White
+                    ChatMembersContent(
+                        chatName = chatName,
+                        members = chatMembers,
+                        isLoading = membersLoading,
+                        blockedUserIds = blockedUserIds,
+                        onMemberClick = { member ->
+                            showMembersSheet = false
+                            navController.navigate(Routes.profile(member.userId))
+                        },
+                        onDismiss = { showMembersSheet = false }
                     )
                 }
             }
         }
 
-        if (showMembersSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showMembersSheet = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        // Loading overlay preko celog ekrana
+        if (isLoading || !blockedUsersLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White.copy(alpha = 0.9f)),
+                contentAlignment = Alignment.Center
             ) {
-                ChatMembersContent(
-                    chatName = chatName,
-                    members = chatMembers,
-                    isLoading = membersLoading,
-                    onMemberClick = { member ->
-                        showMembersSheet = false
-                        navController.navigate(Routes.profile(member.userId))
-                    },
-                    onDismiss = { showMembersSheet = false }
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(50.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 4.dp
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Učitavanje poruka...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.Gray
+                    )
+                }
             }
         }
     }
@@ -532,7 +589,8 @@ fun ChatScreen(
 fun MessageBubble(
     message: MessageItem,
     navController: NavController,
-    isBlocked: Boolean = false) {
+    isBlocked: Boolean = false
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.isSentByMe) Arrangement.End else Arrangement.Start
@@ -561,19 +619,22 @@ fun MessageBubble(
             horizontalAlignment = if (message.isSentByMe) Alignment.End else Alignment.Start
         ) {
             if (!message.isSentByMe) {
+                val txt = if (isBlocked) {
+                    "Blokiran korisnik"
+                } else {
+                    message.senderName
+                }
                 Text(
-                    text = if (isBlocked) {
-                        "Blokiran korisnik"
-                    } else {
-                        message.senderName
-                    },
+                    text = txt,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isBlocked) Color.Gray else MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(start = 12.dp, bottom = 2.dp)
                         .clickable {
-                            navController.navigate(Routes.profile(message.senderId))
+                            if (!isBlocked) {
+                                navController.navigate(Routes.profile(message.senderId))
+                            }
                         }
                 )
             }
@@ -593,11 +654,16 @@ fun MessageBubble(
                 shadowElevation = if (isBlocked) 0.dp else 1.dp
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    Text(text = if (isBlocked) {
+                    val txt = if (isBlocked) {
                         "***************"
                     } else {
                         message.content
-                    }, fontSize = 15.sp, color = if (isBlocked) Color.Gray else Color.Black)
+                    }
+                    Text(
+                        text = txt,
+                        fontSize = 15.sp,
+                        color = if (isBlocked) Color.Gray else Color.Black
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
 
                     Row(
@@ -668,6 +734,7 @@ fun ChatMembersContent(
     chatName: String,
     members: List<ParticipantResponse>,
     isLoading: Boolean,
+    blockedUserIds: Set<Long>,
     onMemberClick: (ParticipantResponse) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -717,6 +784,7 @@ fun ChatMembersContent(
                 items(members) { member ->
                     MemberListItem(
                         member = member,
+                        isBlocked = member.userId in blockedUserIds,
                         onClick = { onMemberClick(member) }
                     )
                     Divider()
@@ -732,6 +800,7 @@ fun ChatMembersContent(
 @Composable
 fun MemberListItem(
     member: ParticipantResponse,
+    isBlocked: Boolean = false,
     onClick: () -> Unit
 ) {
     Row(
@@ -749,7 +818,7 @@ fun MemberListItem(
                 } else {
                     BASE_IMAGE_URL + member.picture
                 },
-                contentDescription = "${member.firstName} ${member.lastName}",
+                contentDescription = if (isBlocked) "Blokiran korisnik" else "${member.firstName} ${member.lastName}",
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape),
@@ -757,7 +826,7 @@ fun MemberListItem(
             )
 
             // Online indicator
-            if (member.isOnline) {
+            if (member.isOnline && !isBlocked) {
                 Box(
                     modifier = Modifier
                         .size(12.dp)
@@ -778,12 +847,13 @@ fun MemberListItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${member.firstName} ${member.lastName}",
+                    text = if (isBlocked) "Blokiran korisnik" else "${member.firstName} ${member.lastName}",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    color = if (isBlocked) Color.Gray else Color.Unspecified
                 )
 
-                if (member.isAdmin) {
+                if (member.isAdmin && !isBlocked) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
@@ -800,11 +870,13 @@ fun MemberListItem(
                 }
             }
 
-            Text(
-                text = if (member.isOnline) "Online" else "Offline",
-                fontSize = 13.sp,
-                color = if (member.isOnline) Color(0xFF4CAF50) else Color.Gray
-            )
+            if (!isBlocked) {
+                Text(
+                    text = if (member.isOnline) "Online" else "Offline",
+                    fontSize = 13.sp,
+                    color = if (member.isOnline) Color(0xFF4CAF50) else Color.Gray
+                )
+            }
         }
     }
 }

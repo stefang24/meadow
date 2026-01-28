@@ -41,7 +41,8 @@ data class ChatItemResponse(
     val lastMessageTime: String?,
     val unreadCount: Int,
     val isOnline: Boolean,
-    val recipientUserId: Long
+    val recipientUserId: Long,
+    val lastMessageSenderId: Long?
 )
 
 data class MessageResponse(
