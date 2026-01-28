@@ -45,7 +45,7 @@ class RegistrationViewModel(
             _shouldNavigateToLogin.value = false
 
             try {
-                val request = UserRegistration(email = email, password = password)
+                val request = UserRegistration(email = email.trim(), password = password)
                 val response: UserRegistrationResponse = userService.insertUser(request)
 
                 prefsManager.saveUserId(response.id)

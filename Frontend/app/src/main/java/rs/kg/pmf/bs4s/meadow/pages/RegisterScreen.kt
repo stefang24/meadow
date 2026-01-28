@@ -154,7 +154,7 @@ fun RegistrationScreen(
             OutlinedTextField(
                 value = viewModel.email,
                 onValueChange = {
-                    viewModel.email = it
+                    viewModel.email = it.trim()
                     emailError = null
                 },
                 label = { Text("Akademski email") },
