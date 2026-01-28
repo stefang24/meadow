@@ -15,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,7 +50,7 @@ private fun isPastMeeting(meetingDate: String, startTime: String): Boolean {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MeetingsListScreen(
     viewModelFactory: MeetingsListViewModelFactory,
@@ -126,7 +128,7 @@ fun MeetingsListScreen(
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { viewModel.selectTab(2) },
-                    text = { Text("Pridruženi", fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal) }
+                    text = { Text("Pridruženi", fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal, maxLines = 1) }
                 )
             }
 
@@ -216,13 +218,10 @@ fun MeetingsListScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         items(uiState.meetings) { meeting ->
-                            MeetingCard(
-                                meeting = meeting,
-                                onClick = { onMeetingClick(meeting.id) }
-                            )
+                            MeetingCard(meeting = meeting, onClick = { onMeetingClick(meeting.id) })
                         }
                     }
                 }
@@ -231,27 +230,20 @@ fun MeetingsListScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun MeetingCard(
-    meeting: MeetingResponse,
-    onClick: () -> Unit
-) {
+private fun MeetingCard(meeting: MeetingResponse, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .border(2.dp, Black, RoundedCornerShape(16.dp)),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(0.dp)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // Header with creator info
+        Column(modifier = Modifier.padding(16.dp)) {
+
+            // Header with creator info and status badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -259,11 +251,14 @@ private fun MeetingCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
+                    // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                     AsyncImage(
                         model = getImageUrl(meeting.creatorPicture),
                         contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(32.dp)
                             .clip(RoundedCornerShape(8.dp))
@@ -272,12 +267,18 @@ private fun MeetingCard(
                     Text(
                         meeting.creatorName ?: "Nepoznato",
                         fontSize = 14.sp,
-                        color = Color.Gray
+                        color = Color.Gray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Status badges
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Status badges - ✅ FIXED: Using FlowRow to prevent wrapping issues
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.wrapContentWidth()
+                ) {
                     // Full badge
                     if (meeting.isFull) {
                         Surface(
@@ -289,12 +290,13 @@ private fun MeetingCard(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1
                             )
                         }
                     }
 
-                    // ✅ ADDED: Past meeting badge
+                    // Past meeting badge
                     if (isPastMeeting(meeting.meetingDate, meeting.startTime)) {
                         Surface(
                             color = Color.Gray.copy(alpha = 0.2f),
@@ -305,24 +307,43 @@ private fun MeetingCard(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.Gray
+                                color = Color.Gray,
+                                maxLines = 1
                             )
                         }
                     }
 
-                    // ✅ ADDED: Invitation status badge
-                    if (meeting.myInvitationStatus == "Pending") {
-                        Surface(
-                            color = YellowAccent.copy(alpha = 0.3f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                "POZVAN/A",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFF57C00)
-                            )
+                    // ✅ UPDATED: Enhanced invitation status badges with IZAŠAO status
+                    when (meeting.myInvitationStatus) {
+                        "Pending" -> {
+                            Surface(
+                                color = YellowAccent.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    "POZVAN/A",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFF57C00),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        "Left" -> {  // ✅ ADDED
+                            Surface(
+                                color = Color.Gray.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    "IZAŠAO",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Gray,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -371,12 +392,13 @@ private fun MeetingCard(
                 )
             }
 
-            // Interests
+            // ✅ FIXED: Interests with proper wrapping using FlowRow
             if (meeting.interests.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     meeting.interests.take(3).forEach { interest ->
                         InterestTag(interest.name, interest.category)
@@ -390,7 +412,8 @@ private fun MeetingCard(
                                 "+${meeting.interests.size - 3}",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                         }
                     }
@@ -415,7 +438,9 @@ private fun InfoChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text
         Text(
             text,
             fontSize = 13.sp,
-            color = Color.Gray
+            color = Color.Gray,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -441,7 +466,9 @@ private fun InterestTag(name: String, category: String) {
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            color = textColor
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

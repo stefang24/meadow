@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +47,16 @@ private fun getImageUrl(picture: String?): String? {
         picture
     } else {
         "$BASE_IMAGE_URL$picture"
+    }
+}
+
+private fun isTimeInPast(timeString: String): Boolean {
+    return try {
+        val time = java.time.LocalTime.parse(timeString)
+        val now = java.time.LocalTime.now()
+        time.isBefore(now)
+    } catch (e: Exception) {
+        false
     }
 }
 
@@ -654,6 +665,10 @@ fun CreateMeetingScreen(
                         title.isBlank() -> "Unesite naziv"
                         selectedDate == null -> "Izaberite datum"
                         selectedDate!!.isBefore(today) -> "Datum ne može biti u prošlosti"
+                        // ✅ ADDED: Check if meeting datetime is in the past
+                        selectedDate == today && isTimeInPast(startTime) ->
+                            "Vreme ne može biti u prošlosti"
+                        startTime >= endTime -> "Vreme početka ne može biti posle vremena kraja"
                         !isOnline && location.isBlank() -> "Unesite lokaciju"
                         isOnline && onlineLink.isBlank() -> "Unesite link"
                         selectedInterests.isEmpty() -> "Izaberite bar jedno interesovanje"
@@ -908,11 +923,13 @@ private fun UserPickerItem(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
+                // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                 AsyncImage(
                     model = getImageUrl(user.picture),
                     contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(32.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(SoftPurple)
                 )

@@ -683,6 +683,11 @@ public class MeetingsController : ControllerBase
     /// <summary>
     /// Leave a meeting
     /// POST /api/meetings/{meetingId}/leave
+    /// 
+    /// ✅ BUG FIX #8: Properly sets invitation.Status to "Left"
+    /// - Loads invitation before making changes
+    /// - Updates both participant and invitation in single transaction
+    /// - Moves chat removal after DB update to prevent blocking
     /// </summary>
     [HttpPost("{meetingId}/leave")]
     public async Task<IActionResult> LeaveMeeting(long meetingId)
@@ -708,20 +713,52 @@ public class MeetingsController : ControllerBase
             if (participant == null)
                 return BadRequest("You are not a participant of this meeting");
 
+            // ✅ FIX: Load invitation BEFORE making changes
+            var invitation = await _context.MeetingInvitations
+                .FirstOrDefaultAsync(mi => mi.MeetingId == meetingId && mi.InvitedUserId == currentUserId);
+
+            // ✅ FIX: Update both participant and invitation status together
             participant.IsActive = false;
+
+            if (invitation != null)
+            {
+                invitation.Status = "Left";
+                _logger.LogInformation("Setting invitation {InvitationId} status to 'Left' for user {UserId}",
+                                      invitation.Id, currentUserId);
+            }
+            else
+            {
+                _logger.LogInformation("No invitation found for user {UserId} in meeting {MeetingId} (may have joined publicly)",
+                                      currentUserId, meetingId);
+            }
+
+            // ✅ FIX: Save both changes in single transaction
             await _context.SaveChangesAsync();
 
-            // Remove from chat if exists
+            _logger.LogInformation("User {UserId} left meeting {MeetingId}. Participant deactivated, invitation status updated",
+                                  currentUserId, meetingId);
+
+            // ✅ FIX: Remove from chat AFTER database updates succeed
             if (meeting.ChatId.HasValue)
             {
-                await _meetingService.RemoveUserFromMeetingChat(meeting.ChatId.Value, currentUserId);
+                try
+                {
+                    await _meetingService.RemoveUserFromMeetingChat(meeting.ChatId.Value, currentUserId);
+                }
+                catch (Exception chatEx)
+                {
+                    // Don't fail the whole operation if chat removal fails
+                    _logger.LogError(chatEx, "Error removing user {UserId} from chat {ChatId} after leaving meeting {MeetingId}. " +
+                                            "User has been removed from meeting but may still see chat.",
+                                    currentUserId, meeting.ChatId.Value, meetingId);
+                }
             }
 
             return Ok(new { message = "Successfully left the meeting" });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error leaving meeting");
+            _logger.LogError(ex, "Error leaving meeting {MeetingId} for user {UserId}", meetingId, currentUserId);
             return StatusCode(500, "Error leaving meeting");
         }
     }
@@ -772,7 +809,7 @@ public class MeetingsController : ControllerBase
             var meeting = await _context.Meetings
                 .Include(m => m.Invitations)
                 .Include(m => m.Participants)
-                .FirstOrDefaultAsync(m => m.Id == meetingId && m.IsActive);
+                .FirstOrDefaultAsync(m => m.Id == meetingId);
 
             if (meeting == null)
             {
@@ -839,9 +876,16 @@ public class MeetingsController : ControllerBase
         }
     }
 
+    // ========================================
+    // FIXED GET MY INVITATIONS ENDPOINT
+    // ========================================
+
     /// <summary>
     /// Get my meeting invitations
     /// GET /api/meetings/invitations
+    /// 
+    /// ✅ BUG FIX #7: Filters out invitations for deleted meetings
+    /// ✅ BUG FIX #8: Keeps "Left" status invitations for history
     /// </summary>
     [HttpGet("invitations")]
     public async Task<IActionResult> GetMyInvitations()
@@ -853,6 +897,9 @@ public class MeetingsController : ControllerBase
         {
             var invitations = await _context.MeetingInvitations
                 .Where(i => i.InvitedUserId == currentUserId)
+                // ✅ FIX BUG #7: Only include invitations for active meetings
+                .Where(i => i.Meeting.IsActive == true)
+                // ✅ NO FILTER on Status - keep all statuses including "Left" for history
                 .Include(i => i.Meeting)
                     .ThenInclude(m => m.Creator)
                 .OrderByDescending(i => i.InvitedAt)
@@ -867,15 +914,17 @@ public class MeetingsController : ControllerBase
                     InvitedByName = i.Meeting.Creator.FirstName + " " + i.Meeting.Creator.LastName,
                     InvitedByPicture = i.Meeting.Creator.Picture,
                     InvitedAt = i.InvitedAt,
-                    Status = i.Status
+                    Status = i.Status  // Will be "Pending", "Accepted", "Declined", or "Left"
                 })
                 .ToListAsync();
 
+            _logger.LogInformation("Retrieved {Count} invitations for user {UserId} (includes all statuses, only active meetings)",
+                                  invitations.Count, currentUserId);
             return Ok(invitations);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error getting invitations");
+            _logger.LogError(ex, "Error getting invitations for user {UserId}", currentUserId);
             return StatusCode(500, "Error fetching invitations");
         }
     }
@@ -883,6 +932,8 @@ public class MeetingsController : ControllerBase
     /// <summary>
     /// Respond to a meeting invitation
     /// POST /api/meetings/invitations/{invitationId}/respond
+    /// 
+    /// ✅ BUG FIX #7: Validates meeting is still active before allowing response
     /// </summary>
     [HttpPost("invitations/{invitationId}/respond")]
     public async Task<IActionResult> RespondToInvitation(long invitationId, [FromBody] RespondToInvitationRequest request)
@@ -890,7 +941,6 @@ public class MeetingsController : ControllerBase
         var currentUserId = GetCurrentUserId();
         if (currentUserId == 0) return Unauthorized();
 
-        // ✅ FIXED: Use transaction for atomicity
         using var transaction = await _context.Database.BeginTransactionAsync();
 
         try
@@ -904,6 +954,20 @@ public class MeetingsController : ControllerBase
             {
                 await transaction.RollbackAsync();
                 return NotFound("Invitation not found");
+            }
+
+            // ✅ FIX BUG #7: Check if meeting is still active
+            if (!invitation.Meeting.IsActive)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogWarning("User {UserId} tried to respond to invitation {InvitationId} for deleted meeting {MeetingId}",
+                                  currentUserId, invitationId, invitation.MeetingId);
+
+                return BadRequest(new
+                {
+                    message = "This meeting has been deleted by the creator",
+                    reason = "meeting_deleted"
+                });
             }
 
             if (invitation.Status != "Pending")
@@ -924,7 +988,23 @@ public class MeetingsController : ControllerBase
 
             if (request.Response == "Accepted")
             {
-                // ✅ FIXED: Re-check count within transaction and provide clear error
+                // Check if already a participant (edge case: joined through public link)
+                var existingParticipant = invitation.Meeting.Participants
+                    .FirstOrDefault(p => p.UserId == currentUserId);
+
+                if (existingParticipant != null && existingParticipant.IsActive)
+                {
+                    // Already active participant, just update invitation
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+
+                    _logger.LogInformation("User {UserId} accepted invitation {InvitationId} but was already a participant of meeting {MeetingId}",
+                                          currentUserId, invitationId, invitation.MeetingId);
+
+                    return Ok(new { message = "You are already a participant of this meeting" });
+                }
+
+                // ✅ Re-check count within transaction for thread safety
                 var activeParticipantsCount = invitation.Meeting.Participants.Count(p => p.IsActive);
                 if (activeParticipantsCount >= invitation.Meeting.ParticipantsCount)
                 {
@@ -976,7 +1056,7 @@ public class MeetingsController : ControllerBase
                     }
                 }
 
-                // ✅ ADDED: Send notification to meeting creator
+                // Send notification to meeting creator
                 try
                 {
                     var meeting = invitation.Meeting;
@@ -989,9 +1069,9 @@ public class MeetingsController : ControllerBase
                         $"{acceptingUserName} je prihvatio/la pozivnicu za \"{meeting.Title}\"",
                         new Dictionary<string, string>
                         {
-                            { "type", "invitation_accepted" },
-                            { "meetingId", meeting.Id.ToString() },
-                            { "userId", currentUserId.ToString() }
+                        { "type", "invitation_accepted" },
+                        { "meetingId", meeting.Id.ToString() },
+                        { "userId", currentUserId.ToString() }
                         }
                     );
                 }

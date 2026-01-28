@@ -25,6 +25,17 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+// ✅ ADD this helper function:
+private fun isTimeInPast(timeString: String): Boolean {
+    return try {
+        val time = java.time.LocalTime.parse(timeString)
+        val now = java.time.LocalTime.now()
+        time.isBefore(now)
+    } catch (e: Exception) {
+        false
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditMeetingScreen(
@@ -44,7 +55,20 @@ fun EditMeetingScreen(
     var onlineLink by remember { mutableStateOf("") }
     var selectedInterests by remember { mutableStateOf(setOf<Long>()) }
 
-    val datePickerState = rememberDatePickerState()
+    // Get current date for validation
+    val today = remember { LocalDate.now() }
+
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = System.currentTimeMillis(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val date = Instant.ofEpochMilli(utcTimeMillis)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+                return !date.isBefore(today)
+            }
+        }
+    )
     var showDatePicker by remember { mutableStateOf(false) }
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
 
@@ -428,9 +452,13 @@ fun EditMeetingScreen(
                         validationError = when {
                             title.isBlank() -> "Unesite naziv"
                             selectedDate == null -> "Izaberite datum"
+                            selectedDate!!.isBefore(today) -> "Datum ne može biti u prošlosti"
+                            // ✅ ADDED: Check if meeting datetime is in the past
+                            selectedDate == today && isTimeInPast(startTime) ->
+                                "Vreme ne može biti u prošlosti"
+                            startTime >= endTime -> "Vreme početka ne može biti posle vremena kraja"
                             !isOnline && location.isBlank() -> "Unesite lokaciju"
                             isOnline && onlineLink.isBlank() -> "Unesite link"
-                            selectedInterests.isEmpty() -> "Izaberite bar jedno interesovanje"
                             else -> null
                         }
 

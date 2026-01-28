@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,13 +75,15 @@ fun MeetingInviteDialog(
                         .background(SoftPurple, RoundedCornerShape(12.dp))
                         .padding(12.dp)
                 ) {
+                    // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                     AsyncImage(
                         model = getImageUrl(userPicture),
                         contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(32.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(PurpleSecondary)
+                            .background(SoftPurple)
                     )
                     Text(
                         userName,
@@ -138,12 +141,24 @@ fun MeetingInviteDialog(
                                     tint = Color.Gray,
                                     modifier = Modifier.size(48.dp)
                                 )
-                                Text(
-                                    "Nemaš aktivne sastanke ili si već pozvao korsinika na sve svoje sastanke",
-                                    color = Color.Gray,
-                                    fontSize = 14.sp,
-                                    textAlign = TextAlign.Center
-                                )
+                                // NEW MESSAGE:
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "Nema dostupnih sastanaka",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Gray
+                                    )
+                                    Text(
+                                        "Prikazuju se samo sastanci:\n• koje si kreirao/la\n• koji nisu prošli\n• koji nisu puni\n• na koje korisnik nije već pozvan",
+                                        fontSize = 12.sp,
+                                        color = Color.Gray,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                                 Text(
                                     "Kreiraj sastanak da bi pozvao/la korisnike",
                                     color = Color.Gray,

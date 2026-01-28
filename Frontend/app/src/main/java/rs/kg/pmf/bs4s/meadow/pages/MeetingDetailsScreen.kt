@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -56,17 +57,25 @@ private fun isPastMeeting(meetingDate: String, startTime: String): Boolean {
     }
 }
 
+// NEW CODE:
 private fun formatJoinedDate(joinedAt: String): String {
     return try {
-        val dateTime = java.time.LocalDateTime.parse(joinedAt.take(19))
+        // Parse the UTC datetime
+        val utcDateTime = java.time.LocalDateTime.parse(joinedAt.take(19))
+
+        // Convert to local time (assuming server returns UTC)
+        val localDateTime = utcDateTime.atZone(java.time.ZoneId.of("UTC"))
+            .withZoneSameInstant(java.time.ZoneId.systemDefault())
+            .toLocalDateTime()
+
         val now = java.time.LocalDateTime.now()
-        val minutesAgo = java.time.Duration.between(dateTime, now).toMinutes()
+        val minutesAgo = java.time.Duration.between(localDateTime, now).toMinutes()
 
         when {
             minutesAgo < 1 -> "upravo"
             minutesAgo < 60 -> "pre $minutesAgo min"
             minutesAgo < 1440 -> "pre ${minutesAgo / 60}h"
-            else -> dateTime.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+            else -> localDateTime.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
         }
     } catch (e: Exception) {
         ""
@@ -90,12 +99,21 @@ fun MeetingDetailsScreen(
     val meeting = uiState.meeting
     val uriHandler = LocalUriHandler.current
     var showDeleteDialog by remember { mutableStateOf(false) }
+    val canJoin = meeting?.meetingVisibility == "Public" ||
+            ( meeting?.myInvitationStatus == "Pending" && meeting?.meetingVisibility == "Private")
 
     // Clear messages after showing
     LaunchedEffect(uiState.actionSuccess, uiState.error) {
         if (uiState.actionSuccess != null || uiState.error != null) {
             kotlinx.coroutines.delay(3000)
             viewModel.clearMessages()
+        }
+    }
+
+    // ✅ ADDED: Handle deleted meeting - navigate back
+    LaunchedEffect(uiState.deleted) {
+        if (uiState.deleted) {
+            onBackClick()
         }
     }
 
@@ -135,6 +153,47 @@ fun MeetingDetailsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = PurplePrimary)
+                }
+            }
+
+            // ✅ ADDED: Show error if meeting not found
+            uiState.error != null && meeting == null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Error,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(64.dp)
+                        )
+                        Text(
+                            "Sastanak nije pronađen",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            "Ovaj sastanak je možda obrisan",
+                            fontSize = 14.sp,
+                            color = Color.Gray
+                        )
+                        Button(
+                            onClick = onBackClick,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PurplePrimary
+                            )
+                        ) {
+                            Text("Nazad")
+                        }
+                    }
                 }
             }
 
@@ -179,12 +238,14 @@ fun MeetingDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                        // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                             AsyncImage(
                                 model = getImageUrl(meeting.creatorPicture),
                                 contentDescription = null,
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(SoftPurple)
                             )
                             Column {
@@ -321,11 +382,13 @@ fun MeetingDetailsScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
+                                        // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                                         AsyncImage(
                                             model = getImageUrl(participant.picture),
                                             contentDescription = null,
+                                            contentScale = ContentScale.Crop,
                                             modifier = Modifier
-                                                .size(40.dp)
+                                                .size(32.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(SoftPurple)
                                         )
@@ -466,28 +529,30 @@ fun MeetingDetailsScreen(
                         !meeting.isFull -> {
                             val isPast = isPastMeeting(meeting.meetingDate, meeting.startTime)
 
-                            Button(
-                                onClick = { viewModel.joinMeeting() },
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isPast) Color.Gray else PurplePrimary
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                enabled = !uiState.isLoading && !isPast // ✅ CHANGED: Disable if past
-                            ) {
-                                if (uiState.isLoading) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        color = Color.White
-                                    )
-                                } else {
-                                    Icon(Icons.Default.Group, null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        if (isPast) "Sastanak je prošao" else "Pridruži se", // ✅ CHANGED
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                            if(canJoin) {
+                                Button(
+                                    onClick = { viewModel.joinMeeting() },
+                                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isPast) Color.Gray else PurplePrimary
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    enabled = !uiState.isLoading && !isPast // ✅ CHANGED: Disable if past
+                                ) {
+                                    if (uiState.isLoading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            color = Color.White
+                                        )
+                                    } else {
+                                        Icon(Icons.Default.Group, null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            if (isPast) "Sastanak je prošao" else "Pridruži se", // ✅ CHANGED
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -774,9 +839,11 @@ private fun InvitationCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                     AsyncImage(
                         model = getImageUrl(invitation.invitedByPicture),
                         contentDescription = null,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(32.dp)
                             .clip(RoundedCornerShape(8.dp))
@@ -846,7 +913,7 @@ private fun InvitationCard(
             // Action buttons (only for pending invitations)
             if (invitation.status == "Pending") {
                 Spacer(Modifier.height(12.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -859,7 +926,9 @@ private fun InvitationCard(
                     ) {
                         Icon(Icons.Default.Close, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Odbij")
+                        Text("Odbij",overflow = TextOverflow.Clip,style = TextStyle(
+                            lineBreak = LineBreak.Simple
+                        ), maxLines = 1)
                     }
                     Button(
                         onClick = onDecline,
@@ -869,7 +938,10 @@ private fun InvitationCard(
                         )
                     ) {
                         Spacer(Modifier.width(4.dp))
-                        Text("Ignoriši")
+                        Text("Ignoriši",overflow = TextOverflow.Clip,style = TextStyle(
+                            lineBreak = LineBreak.Simple
+                        ), maxLines = 1)
+
                     }
                     Button(
                         onClick = onAccept,
@@ -897,6 +969,7 @@ private fun StatusBadge(status: String) {
     val (color, text) = when (status) {
         "Accepted" -> Color(0xFF4CAF50) to "PRIHVAĆENO"
         "Declined" -> MaterialTheme.colorScheme.error to "ODBIJENO"
+        "Left" -> Color(0xFFFF9800) to "NAPUŠTENO"  // ← ADD THIS LINE (Orange color)
         else -> YellowAccent to "NA ČEKANJU"
     }
 

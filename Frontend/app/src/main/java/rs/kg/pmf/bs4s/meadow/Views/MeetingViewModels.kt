@@ -487,6 +487,9 @@ class InvitationsViewModel(
                                 json.has("reason") && json.getString("reason") == "meeting_full" -> {
                                     json.optString("message", "Sastanak je trenutno popunjen")
                                 }
+                                json.has("reason") && json.getString("reason") == "meeting_deleted" -> {  // ← ADD THIS
+                                    json.optString("message", "Ovaj sastanak je obrisan od strane kreatora")
+                                }
                                 json.has("message") -> json.getString("message")
                                 else -> "Greška pri obradi pozivnice"
                             }
