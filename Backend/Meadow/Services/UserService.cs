@@ -113,7 +113,7 @@ namespace Meadow.Services
             return result;
         }
 
-        public async Task<string> UploadProfilePictureAsync(long userId, IFormFile file)
+        public async Task<(bool, string)> UploadProfilePictureAsync(long userId, IFormFile file)
         {
             // CV MODERATION - Koristi MLService
             try
@@ -123,14 +123,14 @@ namespace Meadow.Services
                 if (moderationResult == null)
                 {
                     Console.WriteLine($"[UserService] CV moderation service unavailable for user {userId}");
-                    return "ERROR: Servis za proveru slike nije dostupan. Molimo pokušajte ponovo.";
+                    return (false, "Greska");
                 }
 
                 if (!moderationResult.IsApproved)
                 {
                     var rejectionMessage = moderationResult.RejectionMessage ?? "Slika nije prošla proveru.";
                     Console.WriteLine($"[UserService] Image rejected for user {userId}. Reason: {moderationResult.Reason}");
-                    return $"REJECTED: {rejectionMessage}";
+                    return (false, "Greska");
                 }
 
                 Console.WriteLine($"[UserService] Image approved for user {userId}. Scores - Faces: {moderationResult.Scores?.Faces}, Confidence: {moderationResult.Scores?.FaceConfidence}, NSFW: {moderationResult.Scores?.Nsfw}");
@@ -138,7 +138,7 @@ namespace Meadow.Services
             catch (Exception ex)
             {
                 Console.WriteLine($"[UserService] Error during image moderation for user {userId}: {ex.Message}");
-                return "ERROR: Greška pri proveri slike. Molimo pokušajte ponovo.";
+                return (false, "Greska");
             }
 
             var uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "images", "profiles");
@@ -178,7 +178,7 @@ namespace Meadow.Services
             await _repository.SaveChangesAsync();
             Console.WriteLine(dbPath);
 
-            return dbPath;
+            return (true, dbPath);
         }
 
         public async Task<string> ChangePasswordAsync(ChangePasswordDto dto)

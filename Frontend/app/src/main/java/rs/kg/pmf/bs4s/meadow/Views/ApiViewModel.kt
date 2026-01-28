@@ -135,7 +135,7 @@ class ApiViewModel(
                 }
             } catch (e: Exception) {
                 Log.e("Upload", "Greška pri uploadu: ${e.message}", e)
-                _uploadError.value = "Greška pri uploadovanju slike: ${e.message}"
+                _uploadError.value = "Slika nije ažurirana, pokušajte ponovo"
             } finally {
                 _isUploadingImage.value = false
             }

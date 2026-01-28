@@ -322,6 +322,10 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
             // ✅ Restore original image on error
             profileImageUrl = originalImageUrl
             selectedImageUri = null
+
+            // Automatski očisti error nakon 3 sekunde
+            delay(3000)
+            viewModel.clearUploadError()
         }
     }
 
@@ -684,36 +688,12 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
                         uploadError?.let { error ->
                             Spacer(modifier = Modifier.height(8.dp))
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer
-                                ),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = error,
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    TextButton(
-                                        onClick = {
-                                            viewModel.clearUploadError()
-                                            // ✅ Restore original image when clearing error
-                                            profileImageUrl = originalImageUrl
-                                            selectedImageUri = null
-                                        }
-                                    ) {
-                                        Text("Zatvori", color = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                            }
+                            Text(
+                                error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center
+                            )
                         }
 
                         if (showImageSourceDialog) {

@@ -2,6 +2,7 @@ using Meadow.Models;
 using Meadow.Models.DTOs;
 using Meadow.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
@@ -58,8 +59,16 @@ namespace Meadow.Controllers
             {
                 return BadRequest("Nije poslat fajl.");
             }
-
-            return Ok(await _userService.UploadProfilePictureAsync(userId, file));
+            var (ker, zer) = await _userService.UploadProfilePictureAsync(userId, file);
+            
+            if(ker)
+            {
+                return Ok(zer);
+            }
+            else
+            {
+                return BadRequest(zer);
+            }
         }
 
         [Authorize]
