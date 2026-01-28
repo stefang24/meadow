@@ -1,6 +1,8 @@
 ﻿using Meadow.Context;
+using Meadow.Hubs;
 using Meadow.Models.DTOs;
 using Meadow.Models.Entities;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Services;
@@ -10,15 +12,18 @@ public class MeetingService
     private readonly MeadowDbContext _context;
     private readonly FirebaseService _firebaseService;
     private readonly ILogger<MeetingService> _logger;
+    private readonly IHubContext<ChatHub> _hubContext;
 
     public MeetingService(
         MeadowDbContext context,
         FirebaseService firebaseService,
-        ILogger<MeetingService> logger)
+        ILogger<MeetingService> logger,
+        IHubContext<ChatHub> hubContext)
     {
         _context = context;
         _firebaseService = firebaseService;
         _logger = logger;
+        _hubContext = hubContext;
     }
 
     /// <summary>
@@ -241,6 +246,12 @@ public class MeetingService
                     existingParticipant.JoinedAt = DateTime.UtcNow;
                     await _context.SaveChangesAsync();
                     _logger.LogInformation("Reactivated user {UserId} in chat {ChatId}", userId, chatId);
+
+                    var userConnections2 = ChatHub.GetConnections(userId);
+                    foreach (var connectionId in userConnections2)
+                    {
+                        await _hubContext.Groups.AddToGroupAsync(connectionId, $"Chat_{chatId}");
+                    }
                 }
                 return true;
             }
@@ -255,6 +266,13 @@ public class MeetingService
 
             await _context.SaveChangesAsync();
             _logger.LogInformation("Added user {UserId} to chat {ChatId}", userId, chatId);
+
+            var userConnections = ChatHub.GetConnections(userId);
+            foreach (var connectionId in userConnections)
+            {
+                await _hubContext.Groups.AddToGroupAsync(connectionId, $"Chat_{chatId}");
+            }
+
             return true;
         }
         catch (Exception ex)

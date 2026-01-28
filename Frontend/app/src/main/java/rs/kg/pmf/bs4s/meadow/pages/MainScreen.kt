@@ -82,20 +82,6 @@ fun MainScreen(
         }
     }
 
-    LaunchedEffect(chatManager) {
-        val deviceId = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ANDROID_ID
-        )
-
-        chatManager.connect(
-            deviceType = "Android",
-            deviceId = deviceId
-        ) {
-            Log.d("Chat", "Connected to SignalR from MainScreen")
-        }
-    }
-
     DisposableEffect(Unit) {
         val isBanned = prefsManager.getBan()
         if (isBanned == "yes") {

@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -255,51 +256,73 @@ fun ChatScreen(
                 title = {
                     Row(modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,) {
-                        AsyncImage(
-                            model = BASE_IMAGE_URL + chatImage,
-                            contentDescription = "Chat Avatar",
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    if(chatType == "Private") {
-                                        navController.navigate(Routes.profile(recipientUserId))
-                                    }
+                        .height(56.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            AsyncImage(
+                                model = if (chatImage?.startsWith("http") == true) {
+                                    chatImage
+                                } else {
+                                    BASE_IMAGE_URL + chatImage
                                 },
-                            contentScale = ContentScale.Crop,
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            Text(
-                                text = chatName,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable {
-                                    if(chatType == "Private") {
-                                        navController.navigate(Routes.profile(recipientUserId))
-                                    }
-                                },
+                                contentDescription = "Chat Avatar",
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        if (chatType == "Private") {
+                                            navController.navigate(Routes.profile(recipientUserId))
+                                        }
+                                    },
+                                contentScale = ContentScale.Crop,
                             )
-                            if (typingUsers.isNotEmpty()) {
-                                val typingText = when {
-                                    typingUsers.size == 1 -> "${typingUsers.values.first()} piše..."
-                                    typingUsers.size == 2 -> "${typingUsers.values.joinToString(" i ")} pišu..."
-                                    else -> "${typingUsers.values.take(2).joinToString(", ")} i još ${typingUsers.size - 2} pišu..."
-                                }
-
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Column(
+                                modifier = Modifier.weight(1f, fill = false),
+                                verticalArrangement = Arrangement.spacedBy(0.dp)
+                            ) {
                                 Text(
-                                    text = typingText,
-                                    fontSize = 12.sp,
-                                    color = Color.White,
-                                    maxLines = 1
+                                    text = chatName,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable {
+                                        if (chatType == "Private") {
+                                            navController.navigate(Routes.profile(recipientUserId))
+                                        }
+                                    },
                                 )
+
+                                if (typingUsers.isNotEmpty()) {
+                                    val typingText = when {
+                                        typingUsers.size == 1 -> "${typingUsers.values.first()} piše..."
+                                        typingUsers.size == 2 -> "${
+                                            typingUsers.values.joinToString(
+                                                " i "
+                                            )
+                                        } pišu..."
+
+                                        else -> "${
+                                            typingUsers.values.take(2).joinToString(", ")
+                                        } i još ${typingUsers.size - 2} pišu..."
+                                    }
+
+                                    Text(
+                                        text = typingText,
+                                        fontSize = 12.sp,
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(4.dp))
                         if (chatType == "Group") {
                             IconButton(
                                 onClick = {
@@ -516,7 +539,11 @@ fun MessageBubble(
     ) {
         if (!message.isSentByMe) {
             AsyncImage(
-                model = BASE_IMAGE_URL + message.senderImage,
+                model = if (message.senderImage?.startsWith("http") == true) {
+                    message.senderImage
+                } else {
+                    BASE_IMAGE_URL + message.senderImage
+                },
                 contentDescription = "Sender Avatar",
                 modifier = Modifier
                     .size(36.dp)
@@ -717,7 +744,11 @@ fun MemberListItem(
         // Member Avatar
         Box {
             AsyncImage(
-                model = BASE_IMAGE_URL + member.picture,
+                model = if (member.picture?.startsWith("http") == true) {
+                    member.picture
+                } else {
+                    BASE_IMAGE_URL + member.picture
+                },
                 contentDescription = "${member.firstName} ${member.lastName}",
                 modifier = Modifier
                     .size(48.dp)
