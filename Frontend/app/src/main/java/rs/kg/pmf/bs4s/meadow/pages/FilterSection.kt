@@ -15,7 +15,10 @@ import rs.kg.pmf.bs4s.meadow.Views.SearchViewModel
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 
 @Composable
-fun FilterSection(viewModel: SearchViewModel) {
+fun FilterSection(
+    viewModel: SearchViewModel,
+    onFiltersApplied: () -> Unit = {}
+) {
     val lookups by viewModel.lookupsState.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val filters = uiState.pendingFilters
@@ -110,7 +113,10 @@ fun FilterSection(viewModel: SearchViewModel) {
                 )
         ) {
             Button(
-                onClick = { viewModel.applyFilters() },
+                onClick = {
+                    viewModel.applyFilters()
+                    onFiltersApplied()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
