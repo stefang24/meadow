@@ -9,6 +9,7 @@ interface UserSearchApi {
 
     @GET("api/user/search")
     suspend fun searchUsers(
+        @Query("SearchTerm") searchTerm: String?,
         @Query("Cities") cities: List<String>?,
         @Query("Genders") genders: List<String>?,
         @Query("StudyLevels") studyLevels: List<String>?,

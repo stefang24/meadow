@@ -1,6 +1,8 @@
 package rs.kg.pmf.bs4s.meadow.models
 
 data class UserSearchRequestDto(
+    val searchTerm: String? = null,
+
     val cities: List<String>? = null,
     val genders: List<String>? = null,
     val studyLevels: List<String>? = null,

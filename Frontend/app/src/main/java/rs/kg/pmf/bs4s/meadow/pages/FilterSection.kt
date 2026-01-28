@@ -28,6 +28,42 @@ fun FilterSection(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
+        // Search by Name TextField
+        OutlinedTextField(
+            value = filters.searchTerm,
+            onValueChange = { newValue ->
+                // Dozvoli samo slova (latinična i ćirilična) i razmake
+                val filteredValue = newValue.filter { char ->
+                    char.isLetter() || char.isWhitespace()
+                }
+                viewModel.updateSearchTerm(filteredValue)
+            },
+            label = { Text("Pretraži po imenu", fontSize = 14.sp) },
+            placeholder = { Text("Unesite ime ili prezime", fontSize = 14.sp) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(
+                    width = 2.dp,
+                    color = Black,
+                    shape = RoundedCornerShape(8.dp)
+                ),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = Black,
+                unfocusedTextColor = Black,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                focusedLabelColor = Black.copy(alpha = 0.6f),
+                unfocusedLabelColor = Black.copy(alpha = 0.6f)
+            ),
+            shape = RoundedCornerShape(8.dp),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            singleLine = true
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         // Univerzitet Dropdown
         FilterDropdown(
             label = "Univerzitet",

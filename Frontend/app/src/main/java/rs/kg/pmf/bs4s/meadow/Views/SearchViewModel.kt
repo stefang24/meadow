@@ -32,6 +32,7 @@ data class TypeaheadState(
 )
 
 data class FilterState(
+    val searchTerm: String = "",
     val cities: Set<String> = emptySet(),
     val genders: Set<String> = emptySet(),
     val studyLevels: Set<String> = emptySet(),
@@ -41,6 +42,7 @@ data class FilterState(
     val activityTypes: Set<String> = emptySet()
 ) {
     fun toRequestDto(pageNumber: Int, pageSize: Int) = UserSearchRequestDto(
+        searchTerm = searchTerm.ifBlank { null },
         cities = cities.toList().ifEmpty { null },
         genders = genders.toList().ifEmpty { null },
         studyLevels = studyLevels.toList().ifEmpty { null },
@@ -142,6 +144,14 @@ class SearchViewModel(
             )
         }
         searchUsers(resetPage = true)
+    }
+
+    fun updateSearchTerm(newSearchTerm: String) {
+        _uiState.update { currentState ->
+            currentState.copy(
+                pendingFilters = currentState.pendingFilters.copy(searchTerm = newSearchTerm)
+            )
+        }
     }
 
     fun updatePendingFilter(type: FilterType, item: Any, isSelected: Boolean) {

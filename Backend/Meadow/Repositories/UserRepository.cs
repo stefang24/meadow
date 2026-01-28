@@ -184,6 +184,18 @@ namespace Meadow.Repositories
             Console.WriteLine("AAAAAAAAAAAAA");
             Console.WriteLine(currentUserId);
 
+            // Pretraga po imenu i prezimenu
+            if (!string.IsNullOrWhiteSpace(searchDto.SearchTerm))
+            {
+                var searchTerm = searchDto.SearchTerm.ToLower().Trim();
+                query = query.Where(u =>
+                    (u.FirstName != null && u.FirstName.ToLower().Contains(searchTerm)) ||
+                    (u.LastName != null && u.LastName.ToLower().Contains(searchTerm)) ||
+                    (u.FirstName != null && u.LastName != null &&
+                     (u.FirstName + " " + u.LastName).ToLower().Contains(searchTerm))
+                );
+            }
+
             if (searchDto.Cities != null && searchDto.Cities.Any())
                 query = query.Where(u => searchDto.Cities.Contains(u.City!));
 
@@ -262,7 +274,7 @@ namespace Meadow.Repositories
            double radiusInKm = 1.0,
            NearbyUsersFilterDto? filters = null)
         {
-          
+
             try
             {
                 var blockedUserIds = await GetBlockedUserIdsAsync(currentUserId);

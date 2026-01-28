@@ -6,6 +6,8 @@
     /// </summary>
     public class UserSearchRequestDto
     {
+        public string? SearchTerm { get; set; }
+
         public List<string>? Cities { get; set; }
         public List<string>? Genders { get; set; }
         public List<string>? StudyLevels { get; set; }
