@@ -135,6 +135,9 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     var showInviteDialog by remember { mutableStateOf(false) }
     var inviteError by remember { mutableStateOf<String?>(null) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
     LaunchedEffect(key1 = Unit) {
         viewModel.fetchUserProfile(id)
 
@@ -273,7 +276,6 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
         }
     }
 
-    val coroutineScope = rememberCoroutineScope()
     LaunchedEffect(userProfile?.picture) {
         if (userProfile?.picture != null) {
             val fullUrl = BASE_IMAGE_URL + userProfile!!.picture
@@ -442,7 +444,6 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
 
     if (showInviteDialog) {
         val userProfile = viewModel.userProfile.collectAsState().value
-        val coroutineScope = rememberCoroutineScope()
 
         MeetingInviteDialog(
             userId = id,
@@ -467,7 +468,12 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                             showInviteDialog = false
                             inviteError = null
                             availableMeetings = emptyList()
-                            // TODO: Show success toast/snackbar
+
+                            // Prikaži success poruku
+                            snackbarHostState.showSnackbar(
+                                message = "Korisnik je uspešno pozvan na sastanak!",
+                                duration = SnackbarDuration.Short
+                            )
                         } else {
                             inviteError = "Greška pri slanju pozivnice"
                         }
@@ -480,6 +486,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(title = {
                 if(id == prefsManager.getUserId())

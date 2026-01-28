@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -103,6 +104,9 @@ fun MapScreen(navController: NavController) {
     var showInviteDialog by remember { mutableStateOf(false) }
     var userToInvite by remember { mutableStateOf<NearbyUserDto?>(null) }
     var inviteError by remember { mutableStateOf<String?>(null) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -432,21 +436,21 @@ fun MapScreen(navController: NavController) {
     }
 
     // Load available meetings when user is selected
-        LaunchedEffect(userToInvite) {
-            if (userToInvite != null) {
-                isLoadingMeetings = true
-                try {
-                    val response = RetrofitClient.meetingsApi.getMeetingsAvailableForInvite(userToInvite!!.userId)
-                    if (response.isSuccessful && response.body() != null) {
-                        availableMeetings = response.body()!!
-                    }
-                } catch (e: Exception) {
-                    Log.e("MapScreen", "Error loading available meetings", e)
-                } finally {
-                    isLoadingMeetings = false
+    LaunchedEffect(userToInvite) {
+        if (userToInvite != null) {
+            isLoadingMeetings = true
+            try {
+                val response = RetrofitClient.meetingsApi.getMeetingsAvailableForInvite(userToInvite!!.userId)
+                if (response.isSuccessful && response.body() != null) {
+                    availableMeetings = response.body()!!
                 }
+            } catch (e: Exception) {
+                Log.e("MapScreen", "Error loading available meetings", e)
+            } finally {
+                isLoadingMeetings = false
             }
         }
+    }
 
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -667,6 +671,13 @@ fun MapScreen(navController: NavController) {
                 }
             }
         }
+
+        // Snackbar za prikaz poruka - ispod bottom navigation-a
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter) // Iznad bottom navigation (80dp + 10dp razmak)
+        )
     }
 
     if (showFilters && filterMetadata != null) {
@@ -681,7 +692,6 @@ fun MapScreen(navController: NavController) {
     }
 
     if (showInviteDialog && userToInvite != null) {
-        val coroutineScope = rememberCoroutineScope()
         MeetingInviteDialog(
             userId = userToInvite!!.userId,
             userName = "${userToInvite!!.firstName} ${userToInvite!!.lastName}",
@@ -707,7 +717,12 @@ fun MapScreen(navController: NavController) {
                             userToInvite = null
                             inviteError = null
                             availableMeetings = emptyList()
-                            // TODO: Show success toast/snackbar
+
+                            // Prikaži success poruku
+                            snackbarHostState.showSnackbar(
+                                message = "Korisnik je uspešno pozvan na sastanak!",
+                                duration = SnackbarDuration.Short
+                            )
                         } else {
                             inviteError = "Greška pri slanju pozivnice"
                         }
@@ -900,60 +915,42 @@ fun StudentDetailCard(
                     color = Color.Gray
                 )
                 Spacer(Modifier.height(4.dp))
-                // Prikazujemo do 6 interesovanja u 2 reda po 3
-                Column(
+                // FlowRow automatski prelama u novi red kada ne stane
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Prvi red - do 3 interesovanja
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        student.interests.take(3).forEach { interest ->
-                            SuggestionChip(
-                                onClick = {},
-                                label = {
-                                    Text(
-                                        text = interest.name,
-                                        fontSize = 11.sp,
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = SuggestionChipDefaults.suggestionChipColors(
-                                    containerColor = PurplePrimary.copy(alpha = 0.1f),
-                                    labelColor = PurplePrimary
+                    student.interests.take(6).forEach { interest ->
+                        SuggestionChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = interest.name,
+                                    fontSize = 11.sp,
+                                    maxLines = 1
                                 )
+                            },
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = PurplePrimary.copy(alpha = 0.1f),
+                                labelColor = PurplePrimary
                             )
-                        }
+                        )
                     }
-                    // Drugi red - sledeća 3 ili +broj
-                    if (student.interests.size > 3) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            student.interests.drop(3).take(3).forEach { interest ->
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = {
-                                        Text(
-                                            text = interest.name,
-                                            fontSize = 11.sp,
-                                            maxLines = 1
-                                        )
-                                    },
-                                    colors = SuggestionChipDefaults.suggestionChipColors(
-                                        containerColor = PurplePrimary.copy(alpha = 0.1f),
-                                        labelColor = PurplePrimary
-                                    )
+                    if (student.interests.size > 6) {
+                        SuggestionChip(
+                            onClick = {},
+                            label = {
+                                Text(
+                                    text = "+${student.interests.size - 6}",
+                                    fontSize = 11.sp
                                 )
-                            }
-                            if (student.interests.size > 6) {
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text("+${student.interests.size - 6}", fontSize = 11.sp) }
-                                )
-                            }
-                        }
+                            },
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = Color.Gray.copy(alpha = 0.1f),
+                                labelColor = Color.Gray
+                            )
+                        )
                     }
                 }
             }

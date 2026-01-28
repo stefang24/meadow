@@ -226,17 +226,44 @@ namespace Meadow.Hubs
 
             await Clients.Group($"Chat_{chatId}").SendAsync("ReceiveMessage", JsonHelper.Serialize(messageDto));
 
-
             var senderName = $"{sender.FirstName} {sender.LastName}";
 
+            // Uzmi sve učesnike koji nisu sender i nisu napustili chat
             var participants = await _context.ChatParticipants
                 .Where(cp => cp.ChatId == chatId
-                    && cp.UserId != senderId  
-                    && cp.LeftAt == null)     
+                    && cp.UserId != senderId
+                    && cp.LeftAt == null)
                 .Select(cp => cp.UserId)
                 .ToListAsync();
 
-            if (participants.Any())
+            Console.WriteLine("participants");
+            foreach (var item in participants)
+            {
+                Console.WriteLine(item);
+            }
+
+            // Filtriraj korisnike koji su blokirali pošiljaoca
+            var usersWhoBlockedSender = await _context.UserBlocks
+                .Where(bu => bu.BlockerId != senderId && bu.BlockedId == senderId && participants.Contains(bu.BlockerId))
+                .Select(bu => bu.BlockerId)
+                .ToListAsync();
+
+            Console.WriteLine("usersWhoBlockedSender");
+            foreach (var item in usersWhoBlockedSender)
+            {
+                Console.WriteLine(item);
+            }
+
+            // Ukloni korisnike koji su blokirali pošiljaoca
+            var participantsToNotify = participants.Except(usersWhoBlockedSender).ToList();
+
+            Console.WriteLine("participantsToNotify");
+            foreach (var item in participantsToNotify)
+            {
+                Console.WriteLine(item);
+            }
+
+            if (participantsToNotify.Any())
             {
                 string notificationTitle = chat?.ChatName ?? "Group Chat";
                 string notificationBody = $"{senderName}: {messageContent}";
@@ -247,14 +274,14 @@ namespace Meadow.Hubs
                 }
 
                 await _firebaseService.SendNotificationToMultipleUsers(
-                    participants,
+                    participantsToNotify,
                     title: notificationTitle,
                     body: notificationBody,
                     data: null
                 );
 
                 _logger.LogInformation(
-                    $"Push notifications sent to {participants.Count} group members for chat {chatId}"
+                    $"Push notifications sent to {participantsToNotify.Count} group members for chat {chatId}"
                 );
             }
         }

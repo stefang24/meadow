@@ -139,7 +139,7 @@ fun MeetingInviteDialog(
                                     modifier = Modifier.size(48.dp)
                                 )
                                 Text(
-                                    "Nemaš aktivne sastanke",
+                                    "Nemaš aktivne sastanke ili si već pozvao korsinika na sve svoje sastanke",
                                     color = Color.Gray,
                                     fontSize = 14.sp,
                                     textAlign = TextAlign.Center
