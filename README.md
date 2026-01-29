@@ -140,7 +140,7 @@ Korisnici mogu pretraživati studente prema:
 - **Coil** - Učitavanje slika
 - **Retrofit** - HTTP klijent
 - **SignalR** - Real-time komunikacija
-- **OSMDroid** - Prikaz mapa
+- **OpenStreetMap** - Prikaz mapa
 
 ### Backend
 - **ASP.NET Core 8** - Web API framework
@@ -148,11 +148,6 @@ Korisnici mogu pretraživati studente prema:
 - **PostgreSQL** - Relaciona baza podataka
 - **SignalR** - WebSocket komunikacija
 - **JWT Authentication** - Autentifikacija
-
-### Dodatne Tehnologije
-- **Computer Vision API** - Provera profilnih slika
-- **Email Service** - Verifikacioni mejlovi
-- **GitLab** - Kontrola verzija i CI/CD
 
 ---
 
@@ -257,7 +252,7 @@ Ukoliko pronađete greške ili imate sugestije, možete:
 
 Za dodatna pitanja i informacije, kontaktirajte tim projekta preko:
 - GitLab repozitorijuma
-- Email: [Vaš email]
+- Email: meadow2090@gmail.com
 
 ---
 
