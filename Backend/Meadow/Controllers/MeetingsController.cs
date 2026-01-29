@@ -227,7 +227,6 @@ public class MeetingsController : ControllerBase
                     var activeParticipants = m.Participants.Count(p => p.IsActive);
                     return activeParticipants < m.ParticipantsCount;
                 })
-                .Where(m => !m.Participants.Any(p => p.UserId == currentUserId && p.IsActive)) // ✅ NEW: Exclude meetings where user is participant
                 .ToList();
 
             var response = meetings.Select(m => MapToMeetingResponse(m, currentUserId)).ToList();
