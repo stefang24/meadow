@@ -193,7 +193,7 @@ public class MeetingsController : ControllerBase
     /// Get all public meetings
     /// GET /api/meetings/public
     /// 
-    /// ✅ UPDATED: Filters out meetings where current user is already a participant
+    /// ✅ UPDATED: Filters out meetings where current user is already a participant or was kicked
     /// </summary>
     [HttpGet("public")]
     public async Task<IActionResult> GetPublicMeetings()
@@ -219,7 +219,7 @@ public class MeetingsController : ControllerBase
                 .ThenBy(m => m.StartTime)
                 .ToListAsync();
 
-            // ✅ UPDATED: Filter out past meetings, full meetings, AND meetings where user is already participant
+            // ✅ UPDATED: Filter out past meetings, full meetings, kicked meetings, AND meetings where user is already participant
             meetings = meetings
                 .Where(m => !IsPastMeeting(m))
                 .Where(m =>
@@ -227,6 +227,8 @@ public class MeetingsController : ControllerBase
                     var activeParticipants = m.Participants.Count(p => p.IsActive);
                     return activeParticipants < m.ParticipantsCount;
                 })
+                // ✅ NEW: Filter out meetings where user was kicked
+                .Where(m => !m.Invitations.Any(i => i.InvitedUserId == currentUserId && i.Status == "Kicked"))
                 .ToList();
 
             var response = meetings.Select(m => MapToMeetingResponse(m, currentUserId)).ToList();
@@ -289,16 +291,16 @@ public class MeetingsController : ControllerBase
                     if (m.MeetingVisibility == "Public")
                     {
                         // For PUBLIC: Can invite if no invitation OR invitation status is "Left"
-                        // Cannot invite if: Pending, Accepted, Declined
+                        // Cannot invite if: Pending, Accepted, Declined, Kicked
                         var invitation = m.Invitations.FirstOrDefault(i => i.InvitedUserId == userId);
                         if (invitation != null && invitation.Status != "Left")
                         {
-                            return false; // Already invited with active status (not Left)
+                            return false; // Already invited with active status (not Left) or kicked
                         }
                     }
                     else // Private
                     {
-                        // For PRIVATE: Cannot invite if ANY invitation exists (any status)
+                        // For PRIVATE: Cannot invite if ANY invitation exists (any status including Kicked)
                         if (m.Invitations.Any(i => i.InvitedUserId == userId))
                         {
                             return false; // Already invited, cannot reinvite
@@ -383,7 +385,9 @@ public class MeetingsController : ControllerBase
             var meetings = await _context.Meetings
                 .Where(m => m.IsActive &&
                        m.CreatorUserId != currentUserId && // ✅ DODATO: Isključi svoje sastanke
-                       m.Participants.Any(p => p.UserId == currentUserId && p.IsActive))
+                       m.Participants.Any(p => p.UserId == currentUserId && p.IsActive) &&
+                       // ✅ NEW: Exclude meetings where user was kicked
+                       !m.Invitations.Any(i => i.InvitedUserId == currentUserId && i.Status == "Kicked"))
                 .Include(m => m.Creator)
                 .Include(m => m.MeetingInterests)
                     .ThenInclude(mi => mi.Interest)
@@ -415,6 +419,7 @@ public class MeetingsController : ControllerBase
     /// <summary>
     /// Get meeting by ID
     /// GET /api/meetings/{meetingId}
+    /// ✅ NEW: Prevents kicked users from accessing meeting details
     /// </summary>
     [HttpGet("{meetingId}")]
     public async Task<IActionResult> GetMeeting(long meetingId)
@@ -440,6 +445,15 @@ public class MeetingsController : ControllerBase
 
             if (meeting == null)
                 return NotFound("Meeting not found");
+
+            // ✅ NEW: Check if user was kicked from this meeting
+            var wasKicked = meeting.Invitations
+                .Any(i => i.InvitedUserId == currentUserId && i.Status == "Kicked");
+
+            if (wasKicked)
+            {
+                return Forbid(); // Or return NotFound to hide the fact the meeting exists
+            }
 
             var response = MapToMeetingResponse(meeting, currentUserId);
 
@@ -510,10 +524,10 @@ public class MeetingsController : ControllerBase
                 return BadRequest($"Ne možete smanjiti kapacitet ispod trenutnog broja učesnika ({currentParticipants})");
             }
 
-            if(meeting.ChatId != null && meeting.MeetingFormat == 1)
+            if (meeting.ChatId != null && meeting.MeetingFormat == 1)
             {
                 var chat = await _context.Chats.FindAsync(meeting.ChatId);
-                if(chat != null)
+                if (chat != null)
                 {
                     chat.ChatName = request.Title;
                 }
@@ -1117,6 +1131,7 @@ public class MeetingsController : ControllerBase
     /// 
     /// ✅ BUG FIX #7: Filters out invitations for deleted meetings
     /// ✅ BUG FIX #8: Keeps "Left" status invitations for history
+    /// ✅ NEW: Filters out "Kicked" invitations (user should not see meetings they were kicked from)
     /// </summary>
     [HttpGet("invitations")]
     public async Task<IActionResult> GetMyInvitations()
@@ -1130,7 +1145,9 @@ public class MeetingsController : ControllerBase
                 .Where(i => i.InvitedUserId == currentUserId)
                 // ✅ FIX BUG #7: Only include invitations for active meetings
                 .Where(i => i.Meeting.IsActive == true)
-                // ✅ NO FILTER on Status - keep all statuses including "Left" for history
+                // ✅ NEW: Exclude kicked invitations
+                .Where(i => i.Status != "Kicked")
+                // ✅ NO FILTER on other Status - keep all statuses including "Left" for history
                 .Include(i => i.Meeting)
                     .ThenInclude(m => m.Creator)
                 .OrderByDescending(i => i.InvitedAt)
@@ -1145,11 +1162,11 @@ public class MeetingsController : ControllerBase
                     InvitedByName = i.Meeting.Creator.FirstName + " " + i.Meeting.Creator.LastName,
                     InvitedByPicture = i.Meeting.Creator.Picture,
                     InvitedAt = i.InvitedAt,
-                    Status = i.Status  // Will be "Pending", "Accepted", "Declined", or "Left"
+                    Status = i.Status  // Will be "Pending", "Accepted", "Declined", or "Left" (not "Kicked")
                 })
                 .ToListAsync();
 
-            _logger.LogInformation("Retrieved {Count} invitations for user {UserId} (includes all statuses, only active meetings)",
+            _logger.LogInformation("Retrieved {Count} invitations for user {UserId} (excludes kicked, includes all other statuses)",
                                   invitations.Count, currentUserId);
             return Ok(invitations);
         }

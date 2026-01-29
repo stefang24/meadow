@@ -142,6 +142,36 @@ fun HomeScreen(
             }
         }
 
+        // Refresh FAB (positioned above map button)
+        FloatingActionButton(
+            onClick = {
+                when (val state = uiState.recommendationState) {
+                    is RecommendationState.Success -> viewModel.refresh()
+                    else -> {}
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(bottom = 88.dp, end = 16.dp), // Position above map button
+            containerColor = if (uiState.isRefreshing) PurplePrimary.copy(alpha = 0.7f) else PurplePrimary,
+            contentColor = Color.White
+        ) {
+            if (uiState.isRefreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = Color.White,
+                    strokeWidth = 3.dp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Osveži",
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
+        // Map FAB (bottom position)
         FloatingActionButton(
             onClick = {
                 navController.navigate(Routes.Map)
@@ -339,64 +369,22 @@ private fun RecommendationsList(
     isRefreshing: Boolean,
     onRefresh: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Refresh button in top-right corner
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.End
-        ) {
-            IconButton(
-                onClick = onRefresh,
-                enabled = !isRefreshing,
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = if (isRefreshing) YellowAccent.copy(alpha = 0.5f) else YellowAccent,
-                        shape = CircleShape
-                    )
-                    .border(
-                        width = 2.dp,
-                        color = Black,
-                        shape = CircleShape
-                    )
-            ) {
-                if (isRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = Black,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Osveži",
-                        tint = Black,
-                        modifier = Modifier.size(20.dp)
-                    )
+    // Recommendations list (refresh button moved to FAB)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(recommendations) { user ->
+            RecommendationCard(
+                user = user,
+                onViewProfile = {
+                    navController.navigate(Routes.profile(user.id))
+                },
+                onSendInvite = {
+                    // Implementacija poziva na sastanak se nalazi u samoj kartici
                 }
-            }
-        }
-
-        // Recommendations list
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(recommendations) { user ->
-                RecommendationCard(
-                    user = user,
-                    onViewProfile = {
-                        navController.navigate(Routes.profile(user.id))
-                    },
-                    onSendInvite = {
-                        // Implementacija poziva na sastanak se nalazi u samoj kartici
-                    }
-                )
-            }
+            )
         }
     }
 }
