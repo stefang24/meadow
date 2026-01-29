@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +31,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.R
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModel
 import rs.kg.pmf.bs4s.meadow.Views.HomeViewModelFactory
@@ -38,7 +41,11 @@ import rs.kg.pmf.bs4s.meadow.models.RecommendedUserDto
 import rs.kg.pmf.bs4s.meadow.models.RecommendedUserInterestDto
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
+import rs.kg.pmf.bs4s.meadow.components.MeetingInviteDialog
 import rs.kg.pmf.bs4s.meadow.config.Routes
+import rs.kg.pmf.bs4s.meadow.models.InviteUsersRequest
+import rs.kg.pmf.bs4s.meadow.models.MeetingResponse
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 @Composable
 fun HomeScreen(
@@ -217,63 +224,18 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(
                     containerColor = YellowAccent
                 ),
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(0.dp)
+                shape = RoundedCornerShape(8.dp)
             ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    tint = Black,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Pokušaj ponovo",
                     color = Black,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoEmbeddingsState(navController: NavController) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = "👤",
-                fontSize = 48.sp
-            )
-            Text(
-                text = "Molimo te da dovršiš svoj profil i izabereš interesovanja kako bismo mogli da ti preporučimo studente sa sličnim interesima!",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Black.copy(alpha = 0.7f),
-                textAlign = TextAlign.Center
-            )
-
-            Button(
-                onClick = {
-                    navController.navigate("InterestSelectionScreen")
-                },
-                modifier = Modifier
-                    .fillMaxWidth(0.7f)
-                    .height(48.dp)
-                    .border(
-                        width = 2.dp,
-                        color = Black,
-                        shape = RoundedCornerShape(8.dp)
-                    ),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PurplePrimary
-                ),
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Text(
-                    text = "Izaberi interesovanja",
-                    color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -298,11 +260,74 @@ private fun EmptyState() {
                 fontSize = 48.sp
             )
             Text(
-                text = "Trenutno nema preporuka koje odgovaraju tvom profilu. Pokušaj malo kasnije!",
+                text = "Trenutno nema preporuka za tebe",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Black.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
+            Text(
+                text = "Dodaj još interesovanja ili pokušaj kasnije",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Black.copy(alpha = 0.5f),
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoEmbeddingsState(navController: NavController) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "🎯",
+                fontSize = 48.sp
+            )
+            Text(
+                text = "Dodaj svoja interesovanja",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold
+                ),
+                color = Black,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Da bi dobio/la personalizovane preporuke, potrebno je da odabereš najmanje jedno interesovanje",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Black.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = { navController.navigate(Routes.Interests) },
+                modifier = Modifier
+                    .fillMaxWidth(0.7f)
+                    .height(48.dp)
+                    .border(
+                        width = 2.dp,
+                        color = Black,
+                        shape = RoundedCornerShape(8.dp)
+                    ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PurplePrimary
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = "Dodaj interesovanja",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            }
         }
     }
 }
@@ -314,57 +339,70 @@ private fun RecommendationsList(
     isRefreshing: Boolean,
     onRefresh: () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Refresh button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Button(
+                onClick = onRefresh,
+                enabled = !isRefreshing,
+                modifier = Modifier
+                    .height(40.dp)
+                    .border(
+                        width = 2.dp,
+                        color = Black,
+                        shape = RoundedCornerShape(8.dp)
+                    ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = YellowAccent,
+                    disabledContainerColor = YellowAccent.copy(alpha = 0.5f)
+                ),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp)
+            ) {
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = Black,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Osveži",
+                        tint = Black,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Osveži",
+                        color = Black,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        // Recommendations list
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            items(recommendations, key = { it.id }) { user ->
+            items(recommendations) { user ->
                 RecommendationCard(
                     user = user,
                     onViewProfile = {
-                        // ✅ Navigate to user profile
                         navController.navigate(Routes.profile(user.id))
                     },
                     onSendInvite = {
-                        // TODO: Open chat or send invite
+                        // Implementacija poziva na sastanak se nalazi u samoj kartici
                     }
-                )
-            }
-        }
-
-        // FAB button (Refresh only - Map moved to main screen)
-        if (!isRefreshing) {
-            FloatingActionButton(
-                onClick = onRefresh,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .padding(bottom = 72.dp), // ✅ Extra padding to avoid Map FAB
-                containerColor = PurplePrimary,
-                contentColor = Color.White
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "Osveži",
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-
-        // Show loading indicator when refreshing
-        if (isRefreshing) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Black.copy(alpha = 0.3f)),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(48.dp),
-                    color = Color.White,
-                    strokeWidth = 4.dp
                 )
             }
         }
@@ -377,48 +415,119 @@ private fun RecommendationCard(
     onViewProfile: () -> Unit,
     onSendInvite: () -> Unit
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    // State for meeting invite dialog
+    var showInviteDialog by remember { mutableStateOf(false) }
+    var availableMeetings by remember { mutableStateOf<List<MeetingResponse>>(emptyList()) }
+    var isLoadingMeetings by remember { mutableStateOf(false) }
+    var inviteError by remember { mutableStateOf<String?>(null) }
+
+    // Load available meetings when dialog opens
+    LaunchedEffect(showInviteDialog) {
+        if (showInviteDialog) {
+            isLoadingMeetings = true
+            try {
+                val response = RetrofitClient.meetingsApi.getMeetingsAvailableForInvite(user.id)
+                if (response.isSuccessful && response.body() != null) {
+                    availableMeetings = response.body()!!
+                }
+            } catch (e: Exception) {
+                Log.e("HomeScreen", "Error loading available meetings", e)
+                inviteError = "Greška pri učitavanju sastanaka"
+            } finally {
+                isLoadingMeetings = false
+            }
+        }
+    }
+
+    // Show meeting invite dialog
+    if (showInviteDialog) {
+        MeetingInviteDialog(
+            userId = user.id,
+            userName = "${user.firstName} ${user.lastName}",
+            userPicture = user.picture,
+            meetings = availableMeetings,
+            isLoading = isLoadingMeetings,
+            error = inviteError,
+            onDismiss = {
+                showInviteDialog = false
+                inviteError = null
+                availableMeetings = emptyList()
+            },
+            onInviteToMeeting = { meetingId ->
+                coroutineScope.launch {
+                    try {
+                        val response = RetrofitClient.meetingsApi.inviteUsers(
+                            meetingId,
+                            InviteUsersRequest(listOf(user.id))
+                        )
+                        if (response.isSuccessful) {
+                            showInviteDialog = false
+                            inviteError = null
+                            availableMeetings = emptyList()
+
+                            // Show success message
+                            snackbarHostState.showSnackbar(
+                                message = "Korisnik je uspešno pozvan na sastanak!",
+                                duration = SnackbarDuration.Short
+                            )
+                        } else {
+                            inviteError = "Greška pri slanju pozivnice"
+                        }
+                    } catch (e: Exception) {
+                        inviteError = e.message ?: "Greška"
+                    }
+                }
+            }
+        )
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 2.dp,
                 color = Black,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp)
             ),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(0.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        elevation = CardDefaults.cardElevation(4.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Header with profile picture and info
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+            // User header
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 // Profile picture
-                Box(
+                AsyncImage(
+                    model = if (user.picture.isNullOrBlank()) {
+                        null
+                    } else if (user.picture.startsWith("http")) {
+                        user.picture
+                    } else {
+                        BASE_IMAGE_URL + user.picture
+                    },
+                    contentDescription = "Profile picture",
                     modifier = Modifier
                         .size(60.dp)
+                        .clip(CircleShape)
                         .border(
                             width = 2.dp,
-                            color = Black,
+                            color = PurplePrimary,
                             shape = CircleShape
-                        )
-                ) {
-                    AsyncImage(
-                        model = if (user.picture?.startsWith("http") == true) {
-                            user.picture
-                        } else {
-                            BASE_IMAGE_URL + user.picture
-                        },
-                        contentDescription = "Profile picture",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape),
-                        contentScale = ContentScale.Crop,
-                        //error = painterResource(id = R.drawable.meadow_logo)
-                    )
-                }
+                        ),
+                    contentScale = ContentScale.Crop,
+                    placeholder = painterResource(id = R.drawable.meadow_logo),
+                    error = painterResource(id = R.drawable.meadow_logo)
+                )
 
                 Spacer(modifier = Modifier.width(12.dp))
 
@@ -541,9 +650,9 @@ private fun RecommendationCard(
                     )
                 }
 
-                // Send invite button
+                // Send invite button - removed, replaced with meeting invite
                 Button(
-                    onClick = onSendInvite,
+                    onClick = { showInviteDialog = true },
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
@@ -558,8 +667,15 @@ private fun RecommendationCard(
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(0.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.Send,
+                        contentDescription = null,
+                        tint = Black,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Pošalji poziv",
+                        text = "Pozovi",
                         color = Black,
                         fontWeight = FontWeight.Medium,
                         fontSize = 14.sp
@@ -568,6 +684,9 @@ private fun RecommendationCard(
             }
         }
     }
+
+    // Snackbar host for success messages
+    SnackbarHost(hostState = snackbarHostState)
 }
 
 @Composable
