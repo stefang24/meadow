@@ -840,8 +840,9 @@ public class MeetingsController : ControllerBase
     /// 
     /// ✅ REINVITATION RULES:
     /// PUBLIC meetings: Can ONLY reinvite users who LEFT the meeting (status changes back to Pending)
-    ///                  Cannot invite: Pending, Accepted, or Declined status
+    ///                  Cannot invite: Pending, Accepted, Declined, or Kicked status
     /// PRIVATE meetings: Cannot reinvite anyone who already has ANY invitation (any status)
+    /// ✅ KICKED USERS: Cannot be reinvited to any meeting (Public or Private)
     /// </summary>
     [HttpPost("{meetingId}/invite")]
     public async Task<IActionResult> InviteUsers(long meetingId, [FromBody] InviteUsersRequest request)
@@ -881,13 +882,34 @@ public class MeetingsController : ControllerBase
                 return BadRequest($"Cannot invite {request.UserIds.Count} users. Only {availableSlots} slots available.");
             }
 
+            // ✅ NEW: Check if any users were previously kicked
+            var kickedUsers = meeting.Invitations
+                .Where(i => request.UserIds.Contains(i.InvitedUserId) && i.Status == "Kicked")
+                .ToList();
+
+            if (kickedUsers.Any())
+            {
+                await transaction.RollbackAsync();
+
+                var kickedUserNames = await _context.Users
+                    .Where(u => kickedUsers.Select(k => k.InvitedUserId).Contains(u.Id))
+                    .Select(u => $"{u.FirstName} {u.LastName}")
+                    .ToListAsync();
+
+                return BadRequest(new
+                {
+                    message = "Cannot invite users who were previously kicked from this meeting",
+                    kickedUsers = kickedUserNames
+                });
+            }
+
             // ✅ UPDATED: Filter based on meeting visibility and invitation status
             List<long> newInvites;
 
             if (meeting.MeetingVisibility == "Public")
             {
                 // For PUBLIC meetings: Can only reinvite users who LEFT
-                // Cannot invite: Pending, Accepted, Declined
+                // Cannot invite: Pending, Accepted, Declined, Kicked
                 var usersWithActiveInvitations = meeting.Invitations
                     .Where(i => i.Status != "Left")
                     .Select(i => i.InvitedUserId)
@@ -973,6 +995,7 @@ public class MeetingsController : ControllerBase
 
                 _context.MeetingInvitations.AddRange(invitations);
             }
+
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
@@ -993,6 +1016,94 @@ public class MeetingsController : ControllerBase
             await transaction.RollbackAsync();
             _logger.LogError(ex, "Error inviting users to meeting {MeetingId}", meetingId);
             return StatusCode(500, "Error inviting users");
+        }
+    }
+
+    /// <summary>
+    /// Kick a user from a meeting (creator only)
+    /// POST /api/meetings/{meetingId}/kick/{userId}
+    /// </summary>
+    [HttpPost("{meetingId}/kick/{userId}")]
+    public async Task<IActionResult> KickUserFromMeeting(long meetingId, long userId)
+    {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == 0) return Unauthorized();
+
+        using var transaction = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            var meeting = await _context.Meetings
+                .Include(m => m.Participants)
+                .Include(m => m.Invitations)
+                .FirstOrDefaultAsync(m => m.Id == meetingId && m.IsActive);
+
+            if (meeting == null)
+                return NotFound("Meeting not found");
+
+            if (meeting.CreatorUserId != currentUserId)
+                return Forbid("Only the meeting creator can kick participants");
+
+            if (userId == currentUserId)
+                return BadRequest("You cannot kick yourself from the meeting");
+
+            var participant = meeting.Participants.FirstOrDefault(p => p.UserId == userId && p.IsActive);
+            if (participant == null)
+                return BadRequest("User is not an active participant");
+
+            participant.IsActive = false;
+
+            var invitation = meeting.Invitations.FirstOrDefault(i => i.InvitedUserId == userId);
+            if (invitation != null)
+            {
+                invitation.Status = "Kicked";
+            }
+            else
+            {
+                _context.MeetingInvitations.Add(new MeetingInvitation
+                {
+                    MeetingId = meetingId,
+                    InvitedUserId = userId,
+                    InvitedAt = DateTime.UtcNow,
+                    Status = "Kicked"
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            if (meeting.ChatId.HasValue)
+            {
+                await _meetingService.RemoveUserFromMeetingChat(meeting.ChatId.Value, userId);
+            }
+
+            try
+            {
+                await _firebaseService.SendNotificationToMultipleUsers(
+                    new List<long> { userId },
+                    "Uklonjen iz sastanka",
+                    $"Uklonjen si iz sastanka \"{meeting.Title}\"",
+                    new Dictionary<string, string>
+                    {
+                    { "type", "kicked_from_meeting" },
+                    { "meetingId", meetingId.ToString() }
+                    }
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error sending kick notification");
+            }
+
+            _logger.LogInformation("User {KickedUserId} was kicked from meeting {MeetingId} by creator {CreatorId}",
+                                  userId, meetingId, currentUserId);
+
+            return Ok(new { message = "User kicked from meeting successfully" });
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Error kicking user {UserId} from meeting {MeetingId}", userId, meetingId);
+            return StatusCode(500, "Error kicking user from meeting");
         }
     }
 
@@ -1075,6 +1186,15 @@ public class MeetingsController : ControllerBase
             {
                 await transaction.RollbackAsync();
                 return NotFound("Invitation not found");
+            }
+
+            if (invitation.Status == "Kicked")
+            {
+                return BadRequest(new
+                {
+                    message = "You were removed from this meeting and cannot rejoin",
+                    reason = "kicked"
+                });
             }
 
             // ✅ FIX BUG #7: Check if meeting is still active

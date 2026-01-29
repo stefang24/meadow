@@ -517,51 +517,14 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            TopAppBar(title = {
-                if(id == prefsManager.getUserId())
-                {
-                    Text("Moj Profil")
-                }
-
-                else
-                    Text("Profil")            },
-                actions = {
+            TopAppBar(
+                title = {
                     if(id == prefsManager.getUserId())
                     {
-                        IconButton(
-                            onClick ={ navController.navigate(Routes.BlockedUsers)}
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Block,
-                                contentDescription = "Block",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        if(prefsManager.getUserRole() == "Admin")
-                        {
-                            IconButton(
-                                onClick = { navController.navigate(Routes.AdminDashboard)}
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AdminPanelSettings,
-                                    contentDescription = "Admin",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = onChatClick
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Chat,
-                                contentDescription = "Chat",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        Text("Moj Profil")
                     }
-
+                    else
+                        Text("Profil")
                 },
                 navigationIcon = {
                     if(id != prefsManager.getUserId())
@@ -1073,7 +1036,9 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                         popUpTo(0) { inclusive = true }
                                         launchSingleTop = true
                                     }
-                                }
+                                },
+                                prefsManager,
+                                navController,
                             )
                         }
 
@@ -1807,7 +1772,9 @@ fun InterestsBlockWithEdit(
 fun ProfileActionButtons(
     onEditProfile: () -> Unit,
     onChangePassword: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    prefsManager: SharedPreferencesManager,
+    navController: NavController
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -1874,6 +1841,37 @@ fun ProfileActionButtons(
                 thickness = 1.dp,
                 color = Color.LightGray
             )
+
+            // Admin Dashboard Button (Only for Admins)
+            if(prefsManager.getUserRole() == "Admin") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = { navController.navigate(Routes.AdminDashboard) })
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AdminPanelSettings,
+                        contentDescription = "Admin Panel",
+                        tint = PurplePrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = "Admin Panel",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Divider
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    thickness = 1.dp,
+                    color = Color.LightGray
+                )
+            }
 
             // Logout Button
             Row(

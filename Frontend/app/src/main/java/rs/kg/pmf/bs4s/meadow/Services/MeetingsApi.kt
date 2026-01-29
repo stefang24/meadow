@@ -78,6 +78,16 @@ interface MeetingsApi {
     ): Response<MessageResponseMeeting>
 
     /**
+     * Kick a user from a meeting (creator only)
+     * POST /api/meetings/{meetingId}/kick/{userId}
+     */
+    @POST("api/meetings/{meetingId}/kick/{userId}")
+    suspend fun kickUser(
+        @Path("meetingId") meetingId: Long,
+        @Path("userId") userId: Long
+    ): Response<MessageResponseMeeting>
+
+    /**
      * Join a public meeting
      * POST /api/meetings/{meetingId}/join
      */

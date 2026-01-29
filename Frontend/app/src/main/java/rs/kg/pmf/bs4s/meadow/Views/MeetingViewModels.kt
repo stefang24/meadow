@@ -292,6 +292,45 @@ class MeetingDetailsViewModel(
         }
     }
 
+    fun kickUser(userId: Long) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            try {
+                val response = meetingsApi.kickUser(meetingId, userId)
+                if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        actionSuccess = "Korisnik je uspešno uklonjen"
+                    )
+                    loadMeetingDetails()
+                } else {
+                    val errorMessage = try {
+                        val errorBody = response.errorBody()?.string()
+                        if (errorBody != null) {
+                            val json = JSONObject(errorBody)
+                            json.optString("message", "Greška pri uklanjanju korisnika")
+                        } else {
+                            "Greška: ${response.code()}"
+                        }
+                    } catch (e: Exception) {
+                        "Greška: ${response.code()}"
+                    }
+
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = errorMessage
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("MeetingDetailsVM", "Error kicking user", e)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = e.message ?: "Greška pri uklanjanju korisnika"
+                )
+            }
+        }
+    }
+
     fun deleteMeeting(onSuccess: () -> Unit) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)

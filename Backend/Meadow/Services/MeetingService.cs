@@ -31,6 +31,7 @@ public class MeetingService
 
     /// <summary>
     /// Get matched users for a meeting based on interests, gender, and exclusions
+    /// ✅ UPDATED: Excludes kicked users from being shown as potential invites
     /// </summary>
     public async Task<List<MatchedUserDto>> GetMatchedUsersForMeeting(
         long currentUserId,
@@ -59,8 +60,20 @@ public class MeetingService
                 .Select(u => u.Id)
                 .ToListAsync();
 
-            // Combine all excluded user IDs
-            var excludedUserIds = blockedUserIds.Concat(bannedUserIds).Append(currentUserId).Distinct().ToList();
+            // ✅ NEW: Get users who were kicked from meetings by current user
+            var kickedByCurrentUser = await _context.MeetingInvitations
+                .Where(i => i.Meeting.CreatorUserId == currentUserId && i.Status == "Kicked")
+                .Select(i => i.InvitedUserId)
+                .Distinct()
+                .ToListAsync();
+
+            // ✅ UPDATED: Combine all excluded user IDs (including kicked users)
+            var excludedUserIds = blockedUserIds
+                .Concat(bannedUserIds)
+                .Concat(kickedByCurrentUser)
+                .Append(currentUserId)
+                .Distinct()
+                .ToList();
 
             // Build query for matched users
             var query = _context.Users
@@ -116,7 +129,8 @@ public class MeetingService
                 })
                 .ToList();
 
-            _logger.LogInformation("Found {Count} matched users for user {UserId}", result.Count, currentUserId);
+            _logger.LogInformation("Found {Count} matched users for user {UserId} (excluded {ExcludedCount} users including {KickedCount} kicked)",
+                                  result.Count, currentUserId, excludedUserIds.Count, kickedByCurrentUser.Count);
             return result;
         }
         catch (Exception ex)

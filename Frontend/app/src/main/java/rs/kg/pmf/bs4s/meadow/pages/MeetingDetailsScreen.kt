@@ -1,5 +1,6 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -105,6 +106,8 @@ fun MeetingDetailsScreen(
     val uriHandler = LocalUriHandler.current
     var showDeleteDialog by remember { mutableStateOf(false) }
     val canJoin = meeting?.meetingVisibility == "Public"
+    var showKickDialog by remember { mutableStateOf(false) }
+    var userToKick by remember { mutableStateOf<Long?>(null) }
 
     // ✅ ADDED: Reload meeting details when screen becomes visible
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -244,6 +247,63 @@ fun MeetingDetailsScreen(
                         }
                     }
 
+                    // Meeting Type Indicator
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(2.dp, Black, RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (meeting.meetingFormat == 0) Icons.Default.Person else Icons.Default.Group,
+                                    contentDescription = null,
+                                    tint = PurplePrimary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Column {
+                                    Text(
+                                        "Tip sastanka",
+                                        fontSize = 12.sp,
+                                        color = Color.Gray
+                                    )
+                                    Text(
+                                        if (meeting.meetingFormat == 0) "1-na-1" else "Grupni",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = if (meeting.meetingVisibility == "Public")
+                                    PurplePrimary.copy(alpha = 0.1f)
+                                else
+                                    Color(0xFFFFF3CD),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    if (meeting.meetingVisibility == "Public") "Javni" else "Privatni",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (meeting.meetingVisibility == "Public") PurplePrimary else Color(0xFF856404)
+                                )
+                            }
+                        }
+                    }
+
                     // Creator Info
                     Card(
                         modifier = Modifier
@@ -375,7 +435,6 @@ fun MeetingDetailsScreen(
                         }
                     }
 
-                    // ✅ NEW: Participants Section
                     if (meeting.participants.isNotEmpty()) {
                         Card(
                             modifier = Modifier
@@ -394,15 +453,14 @@ fun MeetingDetailsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
 
-                                // Active participants
                                 meeting.participants.forEach { participant ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .fillMaxWidth()
                                             .clickable { onUserClick(participant.userId) },
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                                         AsyncImage(
                                             model = getImageUrl(participant.picture),
                                             contentDescription = null,
@@ -424,6 +482,7 @@ fun MeetingDetailsScreen(
                                                 color = Color.Gray
                                             )
                                         }
+
                                         if (participant.userId == meeting.creatorUserId) {
                                             Surface(
                                                 color = PurplePrimary.copy(alpha = 0.1f),
@@ -435,6 +494,21 @@ fun MeetingDetailsScreen(
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = PurplePrimary
+                                                )
+                                            }
+                                        } else if (meeting.isCreator) {
+                                            IconButton(
+                                                onClick = {
+                                                    userToKick = participant.userId
+                                                    showKickDialog = true
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.PersonRemove,
+                                                    contentDescription = "Ukloni korisnika",
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                         }
@@ -622,6 +696,62 @@ fun MeetingDetailsScreen(
             }
         )
     }
+
+    // Kick User Dialog
+    if (showKickDialog && userToKick != null) {
+        val participantToKick = meeting?.participants?.find { it.userId == userToKick }
+
+        AlertDialog(
+            onDismissRequest = {
+                showKickDialog = false
+                userToKick = null
+            },
+            icon = {
+                Icon(
+                    Icons.Default.PersonRemove,
+                    null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text(
+                    "Ukloni korisnika",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "Da li ste sigurni da želite da uklonite ${participantToKick?.firstName} ${participantToKick?.lastName} sa sastanka?\n\n" +
+                            "Korisnik neće moći ponovo da se pridruži sastanku.",
+                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        userToKick?.let { userId ->
+                            viewModel.kickUser(userId)
+                        }
+                        showKickDialog = false
+                        userToKick = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Ukloni")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showKickDialog = false
+                    userToKick = null
+                }) {
+                    Text("Otkaži")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -689,8 +819,26 @@ fun InvitationsScreen(
 ) {
     val viewModel: InvitationsViewModel = viewModel(factory = viewModelFactory)
     val uiState by viewModel.uiState
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     //val swipeRefreshState = rememberSwipeRefreshState(uiState.isLoading)
+
+    // ✅ FIX FOR BUG 1: Reload invitations when screen becomes visible
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                Log.d("InvitationsScreen", "🔄 Screen RESUMED - reloading invitations")
+                viewModel.loadInvitations()
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            Log.d("InvitationsScreen", "👋 Removing lifecycle observer")
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     // Clear messages after showing
     LaunchedEffect(uiState.success, uiState.error) {
@@ -699,6 +847,8 @@ fun InvitationsScreen(
             viewModel.clearMessages()
         }
     }
+
+
 
     Scaffold(
         topBar = {

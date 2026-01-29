@@ -340,7 +340,7 @@ private fun RecommendationsList(
     onRefresh: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Refresh button
+        // Refresh button in top-right corner
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -348,22 +348,20 @@ private fun RecommendationsList(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.End
         ) {
-            Button(
+            IconButton(
                 onClick = onRefresh,
                 enabled = !isRefreshing,
                 modifier = Modifier
-                    .height(40.dp)
+                    .size(40.dp)
+                    .background(
+                        color = if (isRefreshing) YellowAccent.copy(alpha = 0.5f) else YellowAccent,
+                        shape = CircleShape
+                    )
                     .border(
                         width = 2.dp,
                         color = Black,
-                        shape = RoundedCornerShape(8.dp)
-                    ),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = YellowAccent,
-                    disabledContainerColor = YellowAccent.copy(alpha = 0.5f)
-                ),
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp)
+                        shape = CircleShape
+                    )
             ) {
                 if (isRefreshing) {
                     CircularProgressIndicator(
@@ -377,12 +375,6 @@ private fun RecommendationsList(
                         contentDescription = "Osveži",
                         tint = Black,
                         modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Osveži",
-                        color = Black,
-                        fontWeight = FontWeight.Medium
                     )
                 }
             }
