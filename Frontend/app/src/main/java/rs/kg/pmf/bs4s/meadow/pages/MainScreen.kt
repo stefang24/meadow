@@ -221,6 +221,9 @@ fun MainScreen(
                         navController.navigate(
                             "chat/$chatId?chatName=Meeting Chat&chatType=Group&recipientUserId=0&chatImage="
                         )
+                    },
+                    onUserClick = { userId ->
+                        navController.navigate(Routes.profile(userId))
                     }
                 )
             }

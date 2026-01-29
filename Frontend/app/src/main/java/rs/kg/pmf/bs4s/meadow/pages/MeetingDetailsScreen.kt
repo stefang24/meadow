@@ -1,6 +1,7 @@
 package rs.kg.pmf.bs4s.meadow.pages
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -92,7 +93,8 @@ fun MeetingDetailsScreen(
     viewModelFactory: MeetingDetailsViewModelFactory,
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
-    onChatClick: (Long) -> Unit
+    onChatClick: (Long) -> Unit,
+    onUserClick: (Long) -> Unit = {}
 ) {
     val viewModel: MeetingDetailsViewModel = viewModel(factory = viewModelFactory)
     val uiState by viewModel.uiState
@@ -237,7 +239,7 @@ fun MeetingDetailsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                        // ✅ FIXED: Added ContentScale.Crop to fill the image properly
+                            // ✅ FIXED: Added ContentScale.Crop to fill the image properly
                             AsyncImage(
                                 model = getImageUrl(meeting.creatorPicture),
                                 contentDescription = null,
@@ -377,7 +379,8 @@ fun MeetingDetailsScreen(
                                 // Active participants
                                 meeting.participants.forEach { participant ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clickable { onUserClick(participant.userId) },
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
@@ -707,7 +710,7 @@ fun InvitationsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    //.padding(paddingValues)
+                //.padding(paddingValues)
             ) {
                 // Status Messages
                 uiState.success?.let { message ->
