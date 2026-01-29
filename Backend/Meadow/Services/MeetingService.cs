@@ -183,6 +183,12 @@ public class MeetingService
                         createdByImage = "",
                         createdAt = chat.CreatedAt
                     }));
+
+                var userConnections = ChatHub.GetConnections(userId);
+                foreach (var connectionId in userConnections)
+                {
+                    await _hubContext.Groups.AddToGroupAsync(connectionId, $"Chat_{chat.ChatId}");
+                }
             }
 
             await _context.SaveChangesAsync();
@@ -216,8 +222,8 @@ public class MeetingService
                 return;
             }
 
-            var notificationTitle = "Meeting Invitation";
-            var notificationBody = $"{creatorName} invited you to \"{meeting.Title}\"";
+            var notificationTitle = "Pozivnica za Sastanak";
+            var notificationBody = $"{creatorName} te je pozvao/la na sastanak \"{meeting.Title}\"";
             var notificationData = new Dictionary<string, string>
             {
                 { "type", "meeting_invitation" },

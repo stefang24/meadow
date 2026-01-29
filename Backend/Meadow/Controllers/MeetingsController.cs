@@ -511,6 +511,15 @@ public class MeetingsController : ControllerBase
                 return BadRequest($"Ne možete smanjiti kapacitet ispod trenutnog broja učesnika ({currentParticipants})");
             }
 
+            if(meeting.ChatId != null && meeting.MeetingFormat == 1)
+            {
+                var chat = await _context.Chats.FindAsync(meeting.ChatId);
+                if(chat != null)
+                {
+                    chat.ChatName = request.Title;
+                }
+            }
+
             // Update meeting
             meeting.Title = request.Title;
             meeting.PreferredGender = request.PreferredGender;
