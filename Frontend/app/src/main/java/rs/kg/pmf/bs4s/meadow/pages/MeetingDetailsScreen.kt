@@ -27,6 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.Views.MeetingDetailsViewModel
@@ -102,6 +105,21 @@ fun MeetingDetailsScreen(
     val uriHandler = LocalUriHandler.current
     var showDeleteDialog by remember { mutableStateOf(false) }
     val canJoin = meeting?.meetingVisibility == "Public"
+
+    // ✅ ADDED: Reload meeting details when screen becomes visible
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                // Reload data when returning from edit screen
+                viewModel.reloadMeetingDetails()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+        }
+    }
 
     // Clear messages after showing
     LaunchedEffect(uiState.actionSuccess, uiState.error) {

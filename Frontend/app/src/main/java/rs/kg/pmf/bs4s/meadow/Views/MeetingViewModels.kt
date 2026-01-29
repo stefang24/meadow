@@ -204,6 +204,11 @@ class MeetingDetailsViewModel(
         loadMeetingDetails()
     }
 
+    // ✅ ADDED: Public function to reload meeting details
+    fun reloadMeetingDetails() {
+        loadMeetingDetails()
+    }
+
     private fun loadMeetingDetails() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
