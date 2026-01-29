@@ -28,11 +28,11 @@ fun ReportUserDialog(
     val securityApi = RetrofitClient.securityService
 
     val reportReasons = listOf(
-        "Harassment" to "Uznemiravanje ili maltretiranje",
-        "Spam" to "Spam ili reklamiranje",
-        "Inappropriate" to "Neprikladan sadržaj",
-        "Fake" to "Lažni profil ili lažno predstavljanje",
-        "Other" to "Drugi razlog"
+        "Uznemiravanje ili maltretiranje" to "Uznemiravanje ili maltretiranje",
+        "Spam ili reklamiranje" to "Spam ili reklamiranje",
+        "Neprikladan sadržaj" to "Neprikladan sadržaj",
+        "Lažni profil ili lažno predstavljanje" to "Lažni profil ili lažno predstavljanje",
+        "Drugi razlog" to "Drugi razlog"
     )
 
     AlertDialog(

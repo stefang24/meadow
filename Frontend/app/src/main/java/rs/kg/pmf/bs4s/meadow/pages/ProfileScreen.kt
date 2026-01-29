@@ -184,6 +184,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
     }
 
     var showAfterMessage by remember { mutableStateOf(false) }
+    var showReportAfterMessage by remember { mutableStateOf(false) }
 
     var showReportDialog by remember { mutableStateOf(false) }
     var showBlockDialog by remember { mutableStateOf(false) }
@@ -922,7 +923,9 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                     userId = userProfile!!.id,
                                     userName = userProfile!!.firstName + " " + userProfile!!.lastName,
                                     onDismiss = { showReportDialog = false },
-                                    onReportSuccess = {}
+                                    onReportSuccess = {
+                                        showReportAfterMessage = true
+                                    }
                                 )
                             }
 
@@ -957,6 +960,21 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                             }
                                         }) {
                                             Text("Idi odmah")
+                                        }
+                                    }
+                                )
+                            }
+
+                            if(showReportAfterMessage)
+                            {
+                                AlertDialog(
+                                    onDismissRequest = { },
+                                    title = { Text("✅ Uspešno") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            showReportAfterMessage = false
+                                        }) {
+                                            Text("Gotvo")
                                         }
                                     }
                                 )
