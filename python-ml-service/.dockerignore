@@ -1,0 +1,44 @@
+# --- CRITICAL AI MODEL CACHE ---
+model_cache/
+.cache/
+data/
+
+# --- PYTHON & VENV ---
+venv/
+.venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# --- BUILD & DIST ---
+dist/
+build/
+*.egg-info/
+*.egg
+
+# --- IDE & SYSTEM ---
+.vscode/
+.idea/
+.git/
+.gitignore
+.gitattributes
+*.swp
+*.swo
+*~
+.env
+.env.local
+
+# --- LOGS & TESTS ---
+*.log
+tests/
+pytest_cache/
+.coverage
+htmlcov/
+
+# --- DOCS ---
+README.md
+*.md

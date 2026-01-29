@@ -5,3 +5,13 @@
 **/bin/
 **/obj/
 **/.vs/
+.vscode/
+
+# Database credentials
+python-ml-service/.env
+database-scripts/.env
+.env
+
+# Keep the example
+!database-scripts/.env.example
+!.env.example

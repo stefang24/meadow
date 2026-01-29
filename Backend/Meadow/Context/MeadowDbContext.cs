@@ -1,62 +1,338 @@
-﻿using System;
-using System.Collections.Generic;
-using Meadow.Models;
+using Meadow.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Meadow.Context;
 
 public partial class MeadowDbContext : DbContext
 {
-    public MeadowDbContext()
-    {
-    }
-
     public MeadowDbContext(DbContextOptions<MeadowDbContext> options)
         : base(options)
     {
     }
 
-    public virtual DbSet<User> Users { get; set; }
+    public DbSet<User> Users { get; set; } = default!;
+    public DbSet<University> Universities { get; set; }
+    public DbSet<Faculty> Faculties { get; set; }
+    public DbSet<StudyProgram> StudyPrograms { get; set; }
+    public DbSet<Interest> Interests { get; set; }
+    public DbSet<Chat> Chats { get; set; }
+    public DbSet<ChatParticipant> ChatParticipants { get; set; }
+    public DbSet<Message> Messages { get; set; }
+    public DbSet<MessageReadReceipt> MessageReadReceipts { get; set; }
+    public DbSet<UserConnection> UserConnections { get; set; }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseNpgsql("Host=aws-1-eu-west-1.pooler.supabase.com;Port=6543;Database=postgres;Username=postgres.srfephxpmrkowczzqbmf;Password=livada321;SSL Mode=Require;Trust Server Certificate=true");
+    // Meeting entities
+    public DbSet<Meeting> Meetings { get; set; }
+    public DbSet<MeetingInterest> MeetingInterests { get; set; }
+    public DbSet<MeetingParticipant> MeetingParticipants { get; set; }
+    public DbSet<MeetingInvitation> MeetingInvitations { get; set; }
+
+    public DbSet<UserDevice> UserDevices { get; set; }
+    public virtual DbSet<AllowedEmailDomain> AllowedEmailDomains { get; set; }
+    public DbSet<UserInterest> UserInterests { get; set; }
+    public DbSet<FacultyStudyProgram> FacultyStudyPrograms { get; set; }
+    public DbSet<UserBlock> UserBlocks { get; set; }
+    public DbSet<UserReport> UserReports { get; set; }
+    public DbSet<UserBan> UserBans { get; set; }
+    public DbSet<UnbanRequest> UnbanRequests { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder
-            .HasPostgresEnum("auth", "aal_level", new[] { "aal1", "aal2", "aal3" })
-            .HasPostgresEnum("auth", "code_challenge_method", new[] { "s256", "plain" })
-            .HasPostgresEnum("auth", "factor_status", new[] { "unverified", "verified" })
-            .HasPostgresEnum("auth", "factor_type", new[] { "totp", "webauthn", "phone" })
-            .HasPostgresEnum("auth", "oauth_authorization_status", new[] { "pending", "approved", "denied", "expired" })
-            .HasPostgresEnum("auth", "oauth_client_type", new[] { "public", "confidential" })
-            .HasPostgresEnum("auth", "oauth_registration_type", new[] { "dynamic", "manual" })
-            .HasPostgresEnum("auth", "oauth_response_type", new[] { "code" })
-            .HasPostgresEnum("auth", "one_time_token_type", new[] { "confirmation_token", "reauthentication_token", "recovery_token", "email_change_token_new", "email_change_token_current", "phone_change_token" })
-            .HasPostgresEnum("realtime", "action", new[] { "INSERT", "UPDATE", "DELETE", "TRUNCATE", "ERROR" })
-            .HasPostgresEnum("realtime", "equality_op", new[] { "eq", "neq", "lt", "lte", "gt", "gte", "in" })
-            .HasPostgresEnum("storage", "buckettype", new[] { "STANDARD", "ANALYTICS", "VECTOR" })
-            .HasPostgresExtension("extensions", "pg_stat_statements")
-            .HasPostgresExtension("extensions", "pgcrypto")
-            .HasPostgresExtension("extensions", "uuid-ossp")
-            .HasPostgresExtension("graphql", "pg_graphql")
-            .HasPostgresExtension("vault", "supabase_vault");
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<UserInterest>()
+            .HasKey(ui => new { ui.UserId, ui.InterestId });
+
+        modelBuilder.Entity<AllowedEmailDomain>().HasData(
+            new AllowedEmailDomain { Id = 1, Domain = "ac.rs" },
+            new AllowedEmailDomain { Id = 2, Domain = "edu.rs" }
+        );
+
+        modelBuilder.Entity<UserInterest>()
+            .HasOne(ui => ui.User)
+            .WithMany(u => u.UserInterests)
+            .HasForeignKey(ui => ui.UserId);
+
+        modelBuilder.Entity<UserInterest>()
+            .HasOne(ui => ui.Interest)
+            .WithMany(i => i.UserInterests)
+            .HasForeignKey(ui => ui.InterestId);
+
+        modelBuilder.Entity<FacultyStudyProgram>()
+            .HasKey(fsp => fsp.Id);
+
+        modelBuilder.Entity<FacultyStudyProgram>()
+            .HasOne(fsp => fsp.Faculty)
+            .WithMany(f => f.FacultyStudyPrograms)
+            .HasForeignKey(fsp => fsp.FacultyId);
+
+        modelBuilder.Entity<FacultyStudyProgram>()
+            .HasOne(fsp => fsp.StudyProgram)
+            .WithMany(sp => sp.FacultyStudyPrograms)
+            .HasForeignKey(fsp => fsp.StudyProgramId);
+
+        // Meeting configuration
+        modelBuilder.Entity<Meeting>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+
+            entity.HasOne(m => m.Creator)
+                .WithMany()
+                .HasForeignKey(m => m.CreatorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(m => m.FacultyStudyProgram)
+                .WithMany()
+                .HasForeignKey(m => m.FacultyStudyProgramId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(m => m.Chat)
+                .WithMany()
+                .HasForeignKey(m => m.ChatId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(m => m.IsActive);
+            entity.HasIndex(m => m.MeetingDate);
+            entity.HasIndex(m => m.MeetingVisibility);
+        });
+
+        // MeetingInterest configuration
+        modelBuilder.Entity<MeetingInterest>()
+            .HasKey(mi => new { mi.MeetingId, mi.InterestId });
+
+        modelBuilder.Entity<MeetingInterest>()
+            .HasOne(mi => mi.Meeting)
+            .WithMany(m => m.MeetingInterests)
+            .HasForeignKey(mi => mi.MeetingId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MeetingInterest>()
+            .HasOne(mi => mi.Interest)
+            .WithMany(i => i.MeetingInterests)
+            .HasForeignKey(mi => mi.InterestId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // MeetingParticipant configuration
+        modelBuilder.Entity<MeetingParticipant>(entity =>
+        {
+            entity.HasKey(mp => mp.Id);
+
+            entity.HasOne(mp => mp.Meeting)
+                .WithMany(m => m.Participants)
+                .HasForeignKey(mp => mp.MeetingId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(mp => mp.User)
+                .WithMany()
+                .HasForeignKey(mp => mp.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(mp => new { mp.MeetingId, mp.UserId });
+        });
+
+        // MeetingInvitation configuration
+        modelBuilder.Entity<MeetingInvitation>(entity =>
+        {
+            entity.HasKey(mi => mi.Id);
+
+            entity.HasOne(mi => mi.Meeting)
+                .WithMany(m => m.Invitations)
+                .HasForeignKey(mi => mi.MeetingId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(mi => mi.InvitedUser)
+                .WithMany()
+                .HasForeignKey(mi => mi.InvitedUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(mi => new { mi.MeetingId, mi.InvitedUserId }).IsUnique();
+            entity.HasIndex(mi => mi.Status);
+        });
+
+        modelBuilder.Entity<User>()
+            .HasOne(u => u.FacultyStudyProgram)
+            .WithMany(fsp => fsp.EnrolledUsers)
+            .HasForeignKey(u => u.FacultyStudyProgramId);
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("User_pkey");
-
-            entity.ToTable("User");
-
-            entity.HasIndex(e => e.Id, "User_id_key").IsUnique();
-
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.FirstName).HasColumnType("character varying");
+            entity.ToTable("Users");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.HasIndex(e => e.IsBanned);
+            entity.HasIndex(e => e.ReportCount);
         });
 
-        OnModelCreatingPartial(modelBuilder);
-    }
+        modelBuilder.Entity<ChatParticipant>()
+            .HasIndex(cp => new { cp.ChatId, cp.UserId })
+            .IsUnique();
 
-    partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
+        modelBuilder.Entity<MessageReadReceipt>()
+            .HasOne(e => e.Message)
+            .WithMany(m => m.ReadReceipts)
+            .HasForeignKey(e => e.MessageId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<MessageReadReceipt>()
+            .HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Message>()
+            .HasOne(e => e.Chat)
+            .WithMany(c => c.Messages)
+            .HasForeignKey(e => e.ChatId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Message>()
+            .HasOne(e => e.Sender)
+            .WithMany(u => u.Messages)
+            .HasForeignKey(e => e.SenderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Message>()
+            .HasOne(e => e.ReplyToMessage)
+            .WithMany()
+            .HasForeignKey(e => e.ReplyToMessageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ChatParticipant>()
+            .HasOne(e => e.Chat)
+            .WithMany(c => c.Participants)
+            .HasForeignKey(e => e.ChatId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChatParticipant>()
+            .HasOne(e => e.User)
+            .WithMany(u => u.ChatParticipants)
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UserConnection>()
+            .HasOne(e => e.User)
+            .WithMany(u => u.Connections)
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UserBlock>(entity =>
+        {
+            entity.ToTable("UserBlocks");
+            entity.HasKey(e => e.BlockId);
+            entity.Property(e => e.BlockedAt).IsRequired().HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.Blocker)
+                .WithMany(u => u.BlockedUsers)
+                .HasForeignKey(e => e.BlockerId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.BlockedUser)
+                .WithMany(u => u.BlockedByUsers)
+                .HasForeignKey(e => e.BlockedId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => e.BlockerId);
+            entity.HasIndex(e => e.BlockedId);
+            entity.HasIndex(e => new { e.BlockerId, e.BlockedId }).IsUnique();
+        });
+
+        modelBuilder.Entity<UserReport>(entity =>
+        {
+            entity.ToTable("UserReports");
+            entity.HasKey(e => e.ReportId);
+            entity.Property(e => e.Reason).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(50).HasDefaultValue("Pending");
+            entity.Property(e => e.ReportedAt).IsRequired().HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.Reporter)
+                .WithMany(u => u.ReportsMade)
+                .HasForeignKey(e => e.ReporterId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ReportedUser)
+                .WithMany(u => u.ReportsReceived)
+                .HasForeignKey(e => e.ReportedUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.ReporterId);
+            entity.HasIndex(e => e.ReportedUserId);
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.ReportedAt);
+        });
+
+        modelBuilder.Entity<UserBan>(entity =>
+        {
+            entity.ToTable("UserBans");
+            entity.HasKey(e => e.BanId);
+            entity.Property(e => e.BanType).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Reason).IsRequired();
+            entity.Property(e => e.BannedAt).IsRequired().HasDefaultValueSql("NOW()");
+            entity.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.Bans)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.BannedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.BannedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UnbannedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.UnbannedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => e.IsActive);
+            entity.HasIndex(e => e.BannedAt);
+        });
+
+        modelBuilder.Entity<UserDevice>(entity =>
+        {
+            entity.HasKey(e => e.DeviceId);
+            entity.Property(e => e.FcmToken).IsRequired().HasMaxLength(500);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.UserId, e.FcmToken }).IsUnique();
+        });
+
+        modelBuilder.Entity<UnbanRequest>(entity =>
+        {
+            entity.ToTable("UnbanRequests");
+            entity.HasKey(e => e.RequestId);
+            entity.Property(e => e.RequestMessage).IsRequired();
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(50).HasDefaultValue("Pending");
+            entity.Property(e => e.RequestedAt).IsRequired().HasDefaultValueSql("NOW()");
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.UnbanRequests)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Ban)
+                .WithMany()
+                .HasForeignKey(e => e.BanId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ReviewedBy)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.RequestedAt);
+        });
+    }
 }

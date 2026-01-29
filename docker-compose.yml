@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  # PostgreSQL with pgvector
+  postgres:
+    image: ankane/pgvector:latest
+    container_name: meadow-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: meadow
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - meadow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Python ML Service
+  python-ml-service:
+    build:
+      context: ./python-ml-service
+      dockerfile: Dockerfile
+    image: jevticn/meadow-python-ml:latest # <-- Add your username here
+    container_name: meadow-python-ml
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/meadow
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - meadow-network
+    restart: unless-stopped
+    # volumes:
+    #   - ./python-ml-service/app:/app/app:ro
+
+  # .NET Backend API
+  dotnet-api:
+    build:
+      context: ./Backend/Meadow
+      dockerfile: Dockerfile
+    image: jevticn/meadow-api:latest # <-- Add your username here
+    container_name: meadow-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=meadow;Username=postgres;Password=postgres
+      - MLService__BaseUrl=http://python-ml-service:8000
+    ports:
+      - "5000:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      python-ml-service:
+        condition: service_started
+    networks:
+      - meadow-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  meadow-network:
+    driver: bridge
