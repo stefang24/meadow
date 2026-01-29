@@ -50,7 +50,7 @@ namespace Meadow.Controllers
                 .FirstOrDefaultAsync();
 
             if (existingReport != null)
-                return BadRequest("Već si prijavio ovog korisnika.");
+                return BadRequest("Već si prijavio/la ovog korisnika.");
 
             // Create report
             var report = new UserReport

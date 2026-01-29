@@ -1354,6 +1354,31 @@ public class MeetingsController : ControllerBase
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
 
+                try
+                {
+                    var meeting = invitation.Meeting;
+                    var decliningUser = await _context.Users.FindAsync(currentUserId);
+                    var decliningUserName = $"{decliningUser.FirstName} {decliningUser.LastName}";
+
+                    await _firebaseService.SendNotificationToMultipleUsers(
+                        new List<long> { meeting.CreatorUserId },
+                        "Pozivnica odbijena",
+                        $"{decliningUserName} je odbio/la pozivnicu za \"{meeting.Title}\"",
+                        new Dictionary<string, string>
+                        {
+                            { "type", "invitation_declined" },
+                            { "meetingId", meeting.Id.ToString() },
+                            { "userId", currentUserId.ToString() }
+                        }
+                    );
+
+                    Console.WriteLine("POSLATA NOTIFFFFFFFFFFFFFFFFFFFFF");
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error sending invitation declined notification");
+                }
+
                 _logger.LogInformation("User {UserId} declined invitation {InvitationId} for meeting {MeetingId}",
                                       currentUserId, invitationId, invitation.MeetingId);
             }
@@ -1465,6 +1490,47 @@ public class MeetingsController : ControllerBase
                              meeting?.Participants?.Count,
                              meeting?.MeetingInterests?.Count);
             return null;
+        }
+    }
+
+    [HttpPost("invitations/{invitationId}/ignore")]
+    public async Task<IActionResult> IgnoreInvitation(long invitationId)
+    {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == 0) return Unauthorized();
+
+        try
+        {
+            var invitation = await _context.MeetingInvitations
+                .FirstOrDefaultAsync(i => i.Id == invitationId && i.InvitedUserId == currentUserId);
+
+            if (invitation == null)
+            {
+                return NotFound("Invitation not found");
+            }
+
+            if (invitation.Status != "Pending")
+            {
+                return BadRequest("Invitation has already been responded to");
+            }
+
+            // Set status to Ignored (silent reject - no notification to creator)
+            invitation.Status = "Ignored";
+            invitation.RespondedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            _logger.LogInformation(
+                "User {UserId} ignored invitation {InvitationId} for meeting {MeetingId}",
+                currentUserId, invitationId, invitation.MeetingId
+            );
+
+            return Ok(new { message = "Uspešno ignorisan poziv." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error ignoring invitation {InvitationId}", invitationId);
+            return StatusCode(500, "An error occurred while ignoring the invitation");
         }
     }
 }

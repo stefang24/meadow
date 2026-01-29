@@ -32,12 +32,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import rs.kg.pmf.bs4s.meadow.BASE_IMAGE_URL
 import rs.kg.pmf.bs4s.meadow.Views.MeetingDetailsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.MeetingDetailsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.Views.InvitationsViewModel
 import rs.kg.pmf.bs4s.meadow.Views.InvitationsViewModelFactory
 import rs.kg.pmf.bs4s.meadow.models.MeetingInvitationDto
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 import rs.kg.pmf.bs4s.meadow.ui.theme.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -820,6 +823,7 @@ fun InvitationsScreen(
     val viewModel: InvitationsViewModel = viewModel(factory = viewModelFactory)
     val uiState by viewModel.uiState
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
 
     //val swipeRefreshState = rememberSwipeRefreshState(uiState.isLoading)
 
@@ -967,6 +971,7 @@ fun InvitationsScreen(
                                     invitation = invitation,
                                     onAccept = { viewModel.respondToInvitation(invitation.id, true) },
                                     onDecline = { viewModel.respondToInvitation(invitation.id, false) },
+                                    onIgnore = {viewModel.ignoreInvitation(invitation.id)},
                                     onMeetingClick = { onMeetingClick(invitation.meetingId) }
                                 )
                             }
@@ -984,6 +989,7 @@ private fun InvitationCard(
     invitation: MeetingInvitationDto,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
+    onIgnore: () -> Unit,
     onMeetingClick: () -> Unit
 ) {
     Card(
@@ -1083,50 +1089,48 @@ private fun InvitationCard(
             // Action buttons (only for pending invitations)
             if (invitation.status == "Pending") {
                 Spacer(Modifier.height(12.dp))
-                FlowRow(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onDecline,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
+                    // Prvi red: Odbij i Ignoriši
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Close, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Odbij",overflow = TextOverflow.Clip,style = TextStyle(
-                            lineBreak = LineBreak.Simple
-                        ), maxLines = 1)
+                        OutlinedButton(
+                            onClick = onDecline,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(Icons.Default.Close, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Odbij")
+                        }
+                        Button(
+                            onClick = onIgnore,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Gray
+                            )
+                        ) {
+                            Text("Ignoriši")
+                        }
                     }
-                    Button(
-                        onClick = onDecline,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Gray
-                        )
-                    ) {
-                        Spacer(Modifier.width(4.dp))
-                        Text("Ignoriši",overflow = TextOverflow.Clip,style = TextStyle(
-                            lineBreak = LineBreak.Simple
-                        ), maxLines = 1)
 
-                    }
+                    // Drugi red: Prihvati centrirano
                     Button(
                         onClick = onAccept,
+                        modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = PurplePrimary
                         )
                     ) {
                         Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Prihvati", style = TextStyle(
-                            lineBreak = LineBreak.Simple
-                        ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip
-                        )
+                        Text("Prihvati")
                     }
                 }
             }
@@ -1140,6 +1144,7 @@ private fun StatusBadge(status: String) {
         "Accepted" -> Color(0xFF4CAF50) to "PRIHVAĆENO"
         "Declined" -> MaterialTheme.colorScheme.error to "ODBIJENO"
         "Left" -> Color(0xFFFF9800) to "NAPUŠTENO"  // ← ADD THIS LINE (Orange color)
+        "Ignored" -> Color.Gray to "IGNORISANO"
         else -> YellowAccent to "NA ČEKANJU"
     }
 

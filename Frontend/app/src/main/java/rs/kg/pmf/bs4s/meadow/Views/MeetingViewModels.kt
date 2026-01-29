@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import rs.kg.pmf.bs4s.meadow.Services.MeetingsApi
 import rs.kg.pmf.bs4s.meadow.models.*
+import rs.kg.pmf.bs4s.meadow.networking.RetrofitClient
 
 // ============================================================================
 // MEETINGS LIST VIEW MODEL
@@ -561,6 +562,41 @@ class InvitationsViewModel(
                     isLoading = false,
                     error = errorMessage
                 )
+            }
+        }
+    }
+
+    fun ignoreInvitation(inv: Long)
+    {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            try {
+                val response = meetingsApi.ignoreInvitation(
+                    inv
+                )
+                if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        success = "Pozivnica ignorisana"
+                    )
+                    loadInvitations()
+                } else {
+                    val errorMessage = "Neuspešno ignorisanje pozivnice"
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = errorMessage
+                    )
+                    loadInvitations()
+                }
+            } catch (e: Exception) {
+
+            } finally {
+                val errorMessage = "Neuspešno ignorisanje pozivnice"
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = errorMessage
+                )
+                loadInvitations()
             }
         }
     }

@@ -937,7 +937,7 @@ fun ProfileScreen(navController: NavController, id: Long, onInterestsClick: () -
                                         TextButton(onClick = {
                                             showReportAfterMessage = false
                                         }) {
-                                            Text("Gotvo")
+                                            Text("Gotovo")
                                         }
                                     }
                                 )

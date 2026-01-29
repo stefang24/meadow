@@ -144,6 +144,12 @@ interface MeetingsApi {
         @Path("invitationId") invitationId: Long,
         @Body request: RespondToInvitationRequest
     ): Response<MessageResponseMeeting>
+
+    @POST("api/meetings/invitations/{invitationId}/ignore")
+    suspend fun ignoreInvitation(
+        @Path("invitationId") invitationId: Long
+    ): Response<MessageResponseMeeting>
+
 }
 
 // Helper response models
