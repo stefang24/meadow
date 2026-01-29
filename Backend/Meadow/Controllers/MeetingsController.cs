@@ -192,6 +192,8 @@ public class MeetingsController : ControllerBase
     /// <summary>
     /// Get all public meetings
     /// GET /api/meetings/public
+    /// 
+    /// ✅ UPDATED: Filters out meetings where current user is already a participant
     /// </summary>
     [HttpGet("public")]
     public async Task<IActionResult> GetPublicMeetings()
@@ -207,8 +209,8 @@ public class MeetingsController : ControllerBase
                 .Include(m => m.MeetingInterests)
                     .ThenInclude(mi => mi.Interest)
                 .Include(m => m.Participants)
-                    .ThenInclude(p => p.User) // ✅ DODATO: Učitaj User podatke
-                .Include(m => m.Invitations)  // ✅ DODATO: Učitaj Invitations
+                    .ThenInclude(p => p.User)
+                .Include(m => m.Invitations)
                 .Include(m => m.FacultyStudyProgram)
                     .ThenInclude(fsp => fsp.Faculty)
                 .Include(m => m.FacultyStudyProgram)
@@ -217,7 +219,7 @@ public class MeetingsController : ControllerBase
                 .ThenBy(m => m.StartTime)
                 .ToListAsync();
 
-            // ✅ ADDED: Filter out past meetings and full meetings for public view
+            // ✅ UPDATED: Filter out past meetings, full meetings, AND meetings where user is already participant
             meetings = meetings
                 .Where(m => !IsPastMeeting(m))
                 .Where(m =>
@@ -225,12 +227,8 @@ public class MeetingsController : ControllerBase
                     var activeParticipants = m.Participants.Count(p => p.IsActive);
                     return activeParticipants < m.ParticipantsCount;
                 })
+                .Where(m => !m.Participants.Any(p => p.UserId == currentUserId && p.IsActive)) // ✅ NEW: Exclude meetings where user is participant
                 .ToList();
-
-            //var response = meetings
-            //.Select(m => MapToMeetingResponse(m, currentUserId))
-            //.Where(r => r != null)
-            //.ToList();
 
             var response = meetings.Select(m => MapToMeetingResponse(m, currentUserId)).ToList();
 
@@ -246,6 +244,10 @@ public class MeetingsController : ControllerBase
     /// <summary>
     /// Get meetings available for inviting a specific user
     /// GET /api/meetings/available-for-invite/{userId}
+    /// 
+    /// ✅ Applies reinvitation rules:
+    /// - PUBLIC: Shows meetings where user left (can reinvite) or was never invited
+    /// - PRIVATE: Only shows meetings where user was never invited
     /// </summary>
     [HttpGet("available-for-invite/{userId}")]
     public async Task<IActionResult> GetMeetingsAvailableForInvite(long userId)
@@ -271,11 +273,7 @@ public class MeetingsController : ControllerBase
                 .ThenBy(m => m.StartTime)
                 .ToListAsync();
 
-            // ✅ Filter meetings:
-            // 1. Not past
-            // 2. Not full
-            // 3. User not already invited
-            // 4. User not already a participant
+            // ✅ UPDATED: Filter meetings based on meeting visibility and invitation status
             var availableMeetings = meetings
                 .Where(m => {
                     // Check if past
@@ -285,11 +283,28 @@ public class MeetingsController : ControllerBase
                     var activeParticipants = m.Participants.Count(p => p.IsActive);
                     if (activeParticipants >= m.ParticipantsCount) return false;
 
-                    // Check if user already invited
-                    if (m.Invitations.Any(i => i.InvitedUserId == userId && i.Status == "Pending")) return false;
-
                     // Check if user already participant
                     if (m.Participants.Any(p => p.UserId == userId && p.IsActive)) return false;
+
+                    // ✅ NEW: Check invitation status based on meeting visibility
+                    if (m.MeetingVisibility == "Public")
+                    {
+                        // For PUBLIC: Can invite if no invitation OR invitation status is "Left"
+                        // Cannot invite if: Pending, Accepted, Declined
+                        var invitation = m.Invitations.FirstOrDefault(i => i.InvitedUserId == userId);
+                        if (invitation != null && invitation.Status != "Left")
+                        {
+                            return false; // Already invited with active status (not Left)
+                        }
+                    }
+                    else // Private
+                    {
+                        // For PRIVATE: Cannot invite if ANY invitation exists (any status)
+                        if (m.Invitations.Any(i => i.InvitedUserId == userId))
+                        {
+                            return false; // Already invited, cannot reinvite
+                        }
+                    }
 
                     return true;
                 })
@@ -569,6 +584,8 @@ public class MeetingsController : ControllerBase
     /// <summary>
     /// Join a public meeting
     /// POST /api/meetings/{meetingId}/join
+    /// 
+    /// ✅ UPDATED: Automatically creates/updates invitation with "Accepted" status when joining
     /// </summary>
     [HttpPost("{meetingId}/join")]
     public async Task<IActionResult> JoinMeeting(long meetingId)
@@ -642,29 +659,47 @@ public class MeetingsController : ControllerBase
                 await _meetingService.AddUserToMeetingChat(meeting.ChatId.Value, currentUserId);
             }
 
-            // ✅ ADDED: Auto-accept pending invitation if exists
+            // ✅ UPDATED: Auto-create/update invitation with "Accepted" status when joining
             try
             {
-                var pendingInvitation = await _context.MeetingInvitations
+                var invitation = await _context.MeetingInvitations
                     .FirstOrDefaultAsync(i =>
                         i.MeetingId == meetingId &&
-                        i.InvitedUserId == currentUserId &&
-                        i.Status == "Pending"
+                        i.InvitedUserId == currentUserId
                     );
 
-                if (pendingInvitation != null)
+                if (invitation != null)
                 {
-                    pendingInvitation.Status = "Accepted";
-                    pendingInvitation.RespondedAt = DateTime.UtcNow;
+                    // Update existing invitation to Accepted
+                    var previousStatus = invitation.Status;
+                    invitation.Status = "Accepted";
+                    invitation.RespondedAt = DateTime.UtcNow;
                     await _context.SaveChangesAsync();
 
-                    _logger.LogInformation("Auto-accepted invitation {InvitationId} when user {UserId} joined meeting {MeetingId}",
-                                          pendingInvitation.Id, currentUserId, meetingId);
+                    _logger.LogInformation("Updated invitation {InvitationId} from '{PreviousStatus}' to 'Accepted' when user {UserId} joined meeting {MeetingId}",
+                                          invitation.Id, previousStatus, currentUserId, meetingId);
+                }
+                else
+                {
+                    // No invitation exists, create one with Accepted status (for public meetings joined directly)
+                    var newInvitation = new MeetingInvitation
+                    {
+                        MeetingId = meetingId,
+                        InvitedUserId = currentUserId,
+                        InvitedAt = DateTime.UtcNow,
+                        Status = "Accepted",
+                        RespondedAt = DateTime.UtcNow
+                    };
+                    _context.MeetingInvitations.Add(newInvitation);
+                    await _context.SaveChangesAsync();
+
+                    _logger.LogInformation("Created new invitation with 'Accepted' status when user {UserId} joined public meeting {MeetingId}",
+                                          currentUserId, meetingId);
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error auto-accepting invitation when joining meeting");
+                _logger.LogError(ex, "Error updating/creating invitation status when joining meeting");
                 // Don't fail the operation if this fails
             }
 
@@ -792,8 +827,13 @@ public class MeetingsController : ControllerBase
     }
 
     /// <summary>
-    /// Invite users to a private meeting
+    /// Invite users to a meeting
     /// POST /api/meetings/{meetingId}/invite
+    /// 
+    /// ✅ REINVITATION RULES:
+    /// PUBLIC meetings: Can ONLY reinvite users who LEFT the meeting (status changes back to Pending)
+    ///                  Cannot invite: Pending, Accepted, or Declined status
+    /// PRIVATE meetings: Cannot reinvite anyone who already has ANY invitation (any status)
     /// </summary>
     [HttpPost("{meetingId}/invite")]
     public async Task<IActionResult> InviteUsers(long meetingId, [FromBody] InviteUsersRequest request)
@@ -833,26 +873,98 @@ public class MeetingsController : ControllerBase
                 return BadRequest($"Cannot invite {request.UserIds.Count} users. Only {availableSlots} slots available.");
             }
 
-            // Filter out already invited users
-            var alreadyInvitedUserIds = meeting.Invitations.Select(i => i.InvitedUserId).ToList();
-            var newInvites = request.UserIds.Where(id => !alreadyInvitedUserIds.Contains(id)).ToList();
+            // ✅ UPDATED: Filter based on meeting visibility and invitation status
+            List<long> newInvites;
+
+            if (meeting.MeetingVisibility == "Public")
+            {
+                // For PUBLIC meetings: Can only reinvite users who LEFT
+                // Cannot invite: Pending, Accepted, Declined
+                var usersWithActiveInvitations = meeting.Invitations
+                    .Where(i => i.Status != "Left")
+                    .Select(i => i.InvitedUserId)
+                    .ToList();
+
+                newInvites = request.UserIds
+                    .Where(id => !usersWithActiveInvitations.Contains(id))
+                    .ToList();
+            }
+            else // Private meeting
+            {
+                // For PRIVATE meetings: Cannot reinvite anyone who already has ANY invitation
+                var alreadyInvitedUserIds = meeting.Invitations
+                    .Select(i => i.InvitedUserId)
+                    .ToList();
+
+                newInvites = request.UserIds
+                    .Where(id => !alreadyInvitedUserIds.Contains(id))
+                    .ToList();
+            }
 
             if (!newInvites.Any())
             {
                 await transaction.RollbackAsync();
-                return BadRequest("All selected users have already been invited");
+
+                if (meeting.MeetingVisibility == "Public")
+                {
+                    return BadRequest("Selected users have already been invited or haven't left the meeting yet");
+                }
+                else
+                {
+                    return BadRequest("All selected users have already been invited to this private meeting");
+                }
             }
 
-            // Create invitations
-            var invitations = newInvites.Select(userId => new MeetingInvitation
-            {
-                MeetingId = meetingId,
-                InvitedUserId = userId,
-                InvitedAt = DateTime.UtcNow,
-                Status = "Pending"
-            }).ToList();
+            // ✅ UPDATED: Create new invitations AND update Left ones for public meetings
+            var invitations = new List<MeetingInvitation>();
 
-            _context.MeetingInvitations.AddRange(invitations);
+            if (meeting.MeetingVisibility == "Public")
+            {
+                // For public meetings: Update Left invitations back to Pending
+                var leftInvitations = meeting.Invitations
+                    .Where(i => newInvites.Contains(i.InvitedUserId) && i.Status == "Left")
+                    .ToList();
+
+                foreach (var leftInvite in leftInvitations)
+                {
+                    leftInvite.Status = "Pending";
+                    leftInvite.InvitedAt = DateTime.UtcNow;
+                    leftInvite.RespondedAt = null;
+                    _logger.LogInformation("Reinviting user {UserId} to public meeting {MeetingId} - updating Left invitation {InvitationId} to Pending",
+                                          leftInvite.InvitedUserId, meetingId, leftInvite.Id);
+                }
+
+                // Create invitations for users who were never invited
+                var usersNeverInvited = newInvites
+                    .Where(userId => !meeting.Invitations.Any(i => i.InvitedUserId == userId))
+                    .ToList();
+
+                invitations = usersNeverInvited.Select(userId => new MeetingInvitation
+                {
+                    MeetingId = meetingId,
+                    InvitedUserId = userId,
+                    InvitedAt = DateTime.UtcNow,
+                    Status = "Pending"
+                }).ToList();
+
+                if (invitations.Any())
+                {
+                    _context.MeetingInvitations.AddRange(invitations);
+                }
+            }
+            else
+            {
+                // For private meetings: Only create new invitations (no reinvites)
+                invitations = newInvites.Select(userId => new MeetingInvitation
+                {
+                    MeetingId = meetingId,
+                    InvitedUserId = userId,
+                    InvitedAt = DateTime.UtcNow,
+                    Status = "Pending"
+                }).ToList();
+
+                _context.MeetingInvitations.AddRange(invitations);
+            }
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
@@ -934,6 +1046,7 @@ public class MeetingsController : ControllerBase
     /// POST /api/meetings/invitations/{invitationId}/respond
     /// 
     /// ✅ BUG FIX #7: Validates meeting is still active before allowing response
+    /// ✅ UPDATED: Allows accepting invitations with "Left" status (rejoining)
     /// </summary>
     [HttpPost("invitations/{invitationId}/respond")]
     public async Task<IActionResult> RespondToInvitation(long invitationId, [FromBody] RespondToInvitationRequest request)
@@ -970,7 +1083,8 @@ public class MeetingsController : ControllerBase
                 });
             }
 
-            if (invitation.Status != "Pending")
+            // ✅ UPDATED: Allow accepting invitations with "Pending" or "Left" status
+            if (invitation.Status != "Pending" && invitation.Status != "Left")
             {
                 await transaction.RollbackAsync();
                 return BadRequest("Invitation has already been responded to");
@@ -981,6 +1095,8 @@ public class MeetingsController : ControllerBase
                 await transaction.RollbackAsync();
                 return BadRequest("Invalid response");
             }
+
+            var previousStatus = invitation.Status;
 
             // Update invitation status
             invitation.Status = request.Response;
@@ -998,8 +1114,8 @@ public class MeetingsController : ControllerBase
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
 
-                    _logger.LogInformation("User {UserId} accepted invitation {InvitationId} but was already a participant of meeting {MeetingId}",
-                                          currentUserId, invitationId, invitation.MeetingId);
+                    _logger.LogInformation("User {UserId} accepted invitation {InvitationId} (previous status: {PreviousStatus}) but was already a participant of meeting {MeetingId}",
+                                          currentUserId, invitationId, previousStatus, invitation.MeetingId);
 
                     return Ok(new { message = "You are already a participant of this meeting" });
                 }
@@ -1012,8 +1128,8 @@ public class MeetingsController : ControllerBase
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
 
-                    _logger.LogWarning("User {UserId} tried to accept invitation {InvitationId} but meeting {MeetingId} is full",
-                                      currentUserId, invitationId, invitation.MeetingId);
+                    _logger.LogWarning("User {UserId} tried to accept invitation {InvitationId} (previous status: {PreviousStatus}) but meeting {MeetingId} is full",
+                                      currentUserId, invitationId, previousStatus, invitation.MeetingId);
 
                     return BadRequest(new
                     {
@@ -1022,14 +1138,30 @@ public class MeetingsController : ControllerBase
                     });
                 }
 
-                // Add as participant
-                _context.MeetingParticipants.Add(new MeetingParticipant
+                // ✅ UPDATED: Reactivate participant if they had left, or add new participant
+                if (existingParticipant != null && !existingParticipant.IsActive)
                 {
-                    MeetingId = invitation.MeetingId,
-                    UserId = currentUserId,
-                    JoinedAt = DateTime.UtcNow,
-                    IsActive = true
-                });
+                    // User had left, reactivate them
+                    existingParticipant.IsActive = true;
+                    existingParticipant.JoinedAt = DateTime.UtcNow;
+
+                    _logger.LogInformation("Reactivating participant for user {UserId} in meeting {MeetingId} (was inactive)",
+                                          currentUserId, invitation.MeetingId);
+                }
+                else if (existingParticipant == null)
+                {
+                    // Add as new participant
+                    _context.MeetingParticipants.Add(new MeetingParticipant
+                    {
+                        MeetingId = invitation.MeetingId,
+                        UserId = currentUserId,
+                        JoinedAt = DateTime.UtcNow,
+                        IsActive = true
+                    });
+
+                    _logger.LogInformation("Adding new participant for user {UserId} in meeting {MeetingId}",
+                                          currentUserId, invitation.MeetingId);
+                }
 
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
@@ -1063,15 +1195,20 @@ public class MeetingsController : ControllerBase
                     var acceptingUser = await _context.Users.FindAsync(currentUserId);
                     var acceptingUserName = $"{acceptingUser.FirstName} {acceptingUser.LastName}";
 
+                    var notificationMessage = previousStatus == "Left"
+                        ? $"{acceptingUserName} se ponovo pridružio/la sastanku \"{meeting.Title}\""
+                        : $"{acceptingUserName} je prihvatio/la pozivnicu za \"{meeting.Title}\"";
+
                     await _firebaseService.SendNotificationToMultipleUsers(
                         new List<long> { meeting.CreatorUserId },
-                        "Pozivnica prihvaćena",
-                        $"{acceptingUserName} je prihvatio/la pozivnicu za \"{meeting.Title}\"",
+                        previousStatus == "Left" ? "Korisnik se vratio" : "Pozivnica prihvaćena",
+                        notificationMessage,
                         new Dictionary<string, string>
                         {
                         { "type", "invitation_accepted" },
                         { "meetingId", meeting.Id.ToString() },
-                        { "userId", currentUserId.ToString() }
+                        { "userId", currentUserId.ToString() },
+                        { "wasRejoining", (previousStatus == "Left").ToString() }
                         }
                     );
                 }
@@ -1081,8 +1218,8 @@ public class MeetingsController : ControllerBase
                     // Don't fail the whole operation if notification fails
                 }
 
-                _logger.LogInformation("User {UserId} accepted invitation {InvitationId} for meeting {MeetingId}",
-                                      currentUserId, invitationId, invitation.MeetingId);
+                _logger.LogInformation("User {UserId} accepted invitation {InvitationId} for meeting {MeetingId} (previous status: {PreviousStatus})",
+                                      currentUserId, invitationId, invitation.MeetingId, previousStatus);
             }
             else
             {
@@ -1093,7 +1230,11 @@ public class MeetingsController : ControllerBase
                                       currentUserId, invitationId, invitation.MeetingId);
             }
 
-            return Ok(new { message = $"Invitation {request.Response.ToLower()}" });
+            var responseMessage = previousStatus == "Left" && request.Response == "Accepted"
+                ? "Successfully rejoined the meeting"
+                : $"Invitation {request.Response.ToLower()}";
+
+            return Ok(new { message = responseMessage });
         }
         catch (Exception ex)
         {

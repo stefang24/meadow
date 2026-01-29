@@ -99,8 +99,7 @@ fun MeetingDetailsScreen(
     val meeting = uiState.meeting
     val uriHandler = LocalUriHandler.current
     var showDeleteDialog by remember { mutableStateOf(false) }
-    val canJoin = meeting?.meetingVisibility == "Public" ||
-            ( meeting?.myInvitationStatus == "Pending" && meeting?.meetingVisibility == "Private")
+    val canJoin = meeting?.meetingVisibility == "Public"
 
     // Clear messages after showing
     LaunchedEffect(uiState.actionSuccess, uiState.error) {
