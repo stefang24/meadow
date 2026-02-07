@@ -2,258 +2,240 @@
 
 ---
 
-## 🔗 Linkovi
+**Mobile application for connecting students for collaborative learning and socializing**
 
-- **Figma dizajn:** [Link](https://www.figma.com/design/4CTLnsD2r6y8i1W63zDpOQ/Meadow---Figma?node-id=0-1&t=GZFVk2mQ92xb6td5-1)
-- **APK preuzimanje:** [http://softeng.pmf.kg.ac.rs:10036/](http://softeng.pmf.kg.ac.rs:10036/)
-
----
-
-## 👥 Test Nalozi
-
-| Email                     | Lozinka    | Uloga     |
-|---------------------------|------------|-----------|
-| `40-2022@pmf.kg.ac.rs`    | `Sifra123` | Admin     |
-| `43-2022@pmf.kg.ac.rs`    | `Admin123` | Korisnik  |
-| `95-2022@pmf.kg.ac.rs`    | `Lozinka123` | Korisnik |
+Meadow is an Android application designed exclusively for students, created to enable easy and secure connections with peers for collaborative studying, exam preparation, project work, or informal activities. Registration is only allowed through academic email addresses, ensuring that all users are verified students.
 
 ---
 
-**Mobilna aplikacija za povezivanje studenata radi zajedničkog učenja i druženja**
+## 📱 About the Project
 
-Meadow je Android aplikacija namenjena isključivo studentima, dizajnirana da omogući jednostavno i bezbedno povezivanje sa kolegama radi zajedničkog učenja, pripreme ispita, rada na projektima ili neformalnih aktivnosti. Registracija je dozvoljena samo putem akademskih mejl adresa, čime se obezbeđuje da su svi korisnici zaista studenti.
+Meadow solves the problem of finding peers with whom students can study the same subjects, share materials, work on projects, or simply meet for coffee. Unlike traditional social networks that aren't optimized for the academic community, Meadow provides a completely student-oriented, verified, and secure space for connections.
 
----
+### ✨ Key Features
 
-## 📱 O Projektu
-
-Meadow rešava problem pronalaženja kolega sa kojima studenti mogu da uče iste predmete, dele materijale, rade projekte ili jednostavno izađu na kafu. Za razliku od klasičnih društvenih mreža koje nisu optimizovane za akademsku zajednicu, Meadow pruža potpuno studentski, verifikovan i bezbedan prostor za povezivanje.
-
-### ✨ Ključne Karakteristike
-
-- 🎓 **Verifikovana akademska zajednica** - Pristup samo sa akademskim email-ovima
-- 🔒 **Bezbednost na prvom mestu** - Chat tek nakon obostrane saglasnosti
-- 🎯 **Personalizovane preporuke** - Algoritam povezuje studente sa sličnim interesovanjima
-- 📍 **Zaštita privatnosti** - GPS zona umesto tačne lokacije
-- 🤝 **Fleksibilni sastanci** - Organizacija učenja, projekata ili druženja
-- 🚫 **Moderacija i zaštita** - Sistem blokiranja i prijavljivanja neprimerenog ponašanja
+- 🎓 **Verified academic community** - Access only with academic emails
+- 🔒 **Security first** - Chat only after mutual consent
+- 🎯 **Personalized recommendations** - Algorithm connects students with similar interests
+- 🌍 **Privacy protection** - GPS zone instead of exact location
+- 🤝 **Flexible meetings** - Organization of study sessions, projects, or social gatherings
+- 🚫 **Moderation and protection** - System for blocking and reporting inappropriate behavior
 
 ---
 
-## 🚀 Implementirane Funkcionalnosti
+## 🚀 Implemented Features
 
-### 1. Registracija i Verifikacija Naloga
+### 1. Registration and Account Verification
 
-- ✅ Registracija isključivo putem akademskog email-a
-- ✅ Automatsko slanje verifikacionog mejla sa aktivacionim linkom
-- ✅ Obavezno unošenje:
-  - Univerzitet (dropdown iz baze)
-  - Fakultet (filtriran po univerzitetu)
-  - Studijski program (filtriran po fakultetu)
-  - Grad studija
-  - Nivo i godina studija (OAS1-OAS6, MAS1-MAS2, DAS1-DAS3)
-  - Pol (muški, ženski, ne želim da navedem)
-- ✅ Obavezna profilna fotografija sa Computer Vision proverom pristojnosti
+- ✅ Registration exclusively through academic email
+- ✅ Automatic verification email with activation link
+- ✅ Required input:
+  - University (dropdown from database)
+  - Faculty (filtered by university)
+  - Study program (filtered by faculty)
+  - City of study
+  - Study level and year (OAS1-OAS6, MAS1-MAS2, DAS1-DAS3)
+  - Gender (male, female, prefer not to say)
+- ✅ Required profile photo with Computer Vision decency check
 
-### 2. Korisnički Profil i Interesovanja
+### 2. User Profile and Interests
 
-- ✅ Profil sadrži: ime, prezime, fakultet, program, godina studija, grad
-- ✅ Izbor interesovanja iz unapred definisanih kategorija:
-  - Akademska interesovanja (Matematika, Informatika, Programiranje, itd.)
-  - Tipovi aktivnosti (učenje, projekti, kafa, bioskop, sport, itd.)
-  - Stil učenja/druženja (mala grupa, veća grupa, online, uživo)
-- ✅ Mogućnost izmene interesovanja u bilo kom trenutku
+- ✅ Profile contains: name, surname, faculty, program, year of study, city
+- ✅ Selection of interests from predefined categories:
+  - Academic interests (Mathematics, Computer Science, Programming, etc.)
+  - Activity types (studying, projects, coffee, cinema, sports, etc.)
+  - Study/socializing style (small group, larger group, online, in-person)
+- ✅ Ability to modify interests at any time
 
-### 3. Preporuke Korisnika
+### 3. User Recommendations
 
-- ✅ Algoritam preporučuje studente na osnovu:
-  - Grada
-  - Fakulteta/programa
-  - Tipova aktivnosti
-  - Sličnih akademskih interesovanja
-- ✅ Pregled osnovnih podataka i interesovanja preporučenih profila
+- ✅ Algorithm recommends students based on:
+  - City
+  - Faculty/program
+  - Activity types
+  - Similar academic interests
+- ✅ View basic information and interests of recommended profiles
 
-### 4. Napredna Pretraga sa Filterima
+### 4. Advanced Search with Filters
 
-Korisnici mogu pretraživati studente prema:
-- ✅ Univerzitet / Fakultet
-- ✅ Grad
-- ✅ Pol
-- ✅ Nivo i godina studija
-- ✅ Tip aktivnosti
-- ✅ Konkretni predmet
-- ✅ Kombinovanje više filtera
+Users can search for students by:
+- ✅ University / Faculty
+- ✅ City
+- ✅ Gender
+- ✅ Study level and year
+- ✅ Activity type
+- ✅ Specific subject
+- ✅ Combining multiple filters
 
-### 5. Kreiranje Sastanaka
+### 5. Creating Meetings
 
-- ✅ Kreiranje sastanka sa opcijama:
-  - Tip aktivnosti (učenje, projekat, kafa, bioskop, događaji)
-  - Predmet (za akademske sastanke)
-  - Broj učesnika (1-na-1 ili grupa)
-  - Preferirani pol (opciono)
-  - Vremenski opseg (opciono)
-  - Lokacija (čitaonica, biblioteka, kampus, kafić, online)
-- ✅ Slanje poziva studentima ili kreiranje otvorenog sastanka
-- ✅ Prikaz pridruženih sastanaka i poziva
+- ✅ Create meetings with options:
+  - Activity type (studying, project, coffee, cinema, events)
+  - Subject (for academic meetings)
+  - Number of participants (1-on-1 or group)
+  - Preferred gender (optional)
+  - Time range (optional)
+  - Location (reading room, library, campus, café, online)
+- ✅ Send invitations to students or create open meetings
+- ✅ Display joined meetings and invitations
 
-### 6. Chat Sistem
+### 6. Chat System
 
-- ✅ Chat se otvara samo nakon prihvatanja poziva
-- ✅ Real-time komunikacija preko SignalR
-- ✅ Typing indicators ("piše...")
+- ✅ Chat opens only after accepting invitation
+- ✅ Real-time communication via SignalR
+- ✅ Typing indicators ("typing...")
 - ✅ Online/offline status
 - ✅ Read receipts (✓✓)
-- ✅ Grupni i privatni chat-ovi
-- ✅ Lista aktivnih konverzacija
+- ✅ Group and private chats
+- ✅ List of active conversations
 
-### 7. Bezbednost i Moderacija
+### 7. Security and Moderation
 
-- ✅ Blokiranje korisnika
-- ✅ Sistem prijavljivanja (report) neprimerenog ponašanja
-- ✅ Automatsko banovanje nakon 5 prijava
-- ✅ Request za unbanning sa razlogom
-- ✅ Admin panel za pregled prijava i banovanih korisnika
-- ✅ Blokirani korisnici se ne vide u pretrazi i preporukama
+- ✅ User blocking
+- ✅ Reporting system for inappropriate behavior
+- ✅ Automatic ban after 5 reports
+- ✅ Unban request with reason
+- ✅ Admin panel for reviewing reports and banned users
+- ✅ Blocked users don't appear in search and recommendations
 
-### 8. Mapa i Lokacija
+### 8. Map and Location
 
-- ✅ Prikaz korisnika na mapi u radijusu (zona umesto tačne GPS lokacije)
-- ✅ Filteri na mapi
-- ✅ Kliktabilni markeri sa osnovnim podacima
-- ✅ Zaštita privatnosti - precizna lokacija se ne prikazuje
+- ✅ Display users on map within radius (zone instead of exact GPS location)
+- ✅ Filters on map
+- ✅ Clickable markers with basic information
+- ✅ Privacy protection - exact location not displayed
 
 ### 9. Admin Panel
 
-- ✅ Dashboard sa statistikama
-- ✅ Pregled svih prijava korisnika
-- ✅ Pregled banovanih korisnika
-- ✅ Odobravanje/odbijanje zahteva za unbanning
-- ✅ Mogućnost banovanja/odbanovanja korisnika
+- ✅ Dashboard with statistics
+- ✅ View all user reports
+- ✅ View banned users
+- ✅ Approve/reject unban requests
+- ✅ Ability to ban/unban users
 
 ---
 
-## 🛠️ Tehnologije
+## 🛠️ Technologies
 
 ### Frontend (Android)
-- **Kotlin** - Programski jezik
+- **Kotlin** - Programming language
 - **Jetpack Compose** - UI framework
-- **Coil** - Učitavanje slika
-- **Retrofit** - HTTP klijent
-- **SignalR** - Real-time komunikacija
-- **OpenStreetMap** - Prikaz mapa
+- **Coil** - Image loading
+- **Retrofit** - HTTP client
+- **SignalR** - Real-time communication
+- **OpenStreetMap** - Map display
 
 ### Backend
 - **ASP.NET Core 8** - Web API framework
 - **Entity Framework Core** - ORM
-- **PostgreSQL** - Relaciona baza podataka
-- **SignalR** - WebSocket komunikacija
-- **JWT Authentication** - Autentifikacija
+- **PostgreSQL** - Relational database
+- **SignalR** - WebSocket communication
+- **JWT Authentication** - Authentication
 
 ---
 
-## 📊 Baza Podataka
+## 📊 Database
 
-Struktura baze sadrži sledeće tabele:
+Database structure contains the following tables:
 
-- **Universities** - Spisak univerziteta
-- **Faculties** - Fakulteti povezani sa univerzitetima
-- **StudyPrograms** - Studijski programi povezani sa fakultetima
-- **Cities** - Gradovi u Srbiji
-- **Users** - Korisnički profili
-- **Interests** - Definisana interesovanja
-- **UserInterests** - Veze korisnika i interesovanja
-- **Meetings** - Kreirana događanja/sastanci
-- **MeetingParticipants** - Učesnici sastanaka
-- **MeetingInvitations** - Pozivi za sastanke
-- **Chats** - Chat sobe (privatne i grupne)
-- **ChatParticipants** - Učesnici chat-a
-- **Messages** - Poruke
-- **BlockedUsers** - Blokirani korisnici
-- **Reports** - Prijave korisnika
-- **BannedUsers** - Banovani korisnici
-- **UnbanRequests** - Zahtevi za uklanjanje ban-a
-- **Locations** - GPS lokacije korisnika
+- **Universities** - List of universities
+- **Faculties** - Faculties linked to universities
+- **StudyPrograms** - Study programs linked to faculties
+- **Cities** - Cities in Serbia
+- **Users** - User profiles
+- **Interests** - Defined interests
+- **UserInterests** - Links between users and interests
+- **Meetings** - Created events/meetings
+- **MeetingParticipants** - Meeting participants
+- **MeetingInvitations** - Meeting invitations
+- **Chats** - Chat rooms (private and group)
+- **ChatParticipants** - Chat participants
+- **Messages** - Messages
+- **BlockedUsers** - Blocked users
+- **Reports** - User reports
+- **BannedUsers** - Banned users
+- **UnbanRequests** - Unban requests
+- **Locations** - User GPS locations
 
+## 🎯 Implemented Required Features
 
-## 🎯 Implementirane Obavezne Funkcionalnosti
+### ✅ All required features from the project assignment are fully implemented:
 
-### ✅ Sve obavezne funkcionalnosti iz projektnog zadatka su u potpunosti implementirane:
-
-1. ✅ Registracija i verifikacija naloga sa akademskim email-om
-2. ✅ Korisnički profil i sistem interesovanja
-3. ✅ Prikaz preporučenih korisnika
-4. ✅ Napredna pretraga sa filterima
-5. ✅ Kreiranje zahteva za sastanak
-6. ✅ Prihvatanje poziva i chat sistem
-7. ✅ Bezbednost, prijave i blokiranje
-8. ✅ Mapa bez prikaza tačne GPS lokacije
-
----
-
-## 📱 Instalacija i Pokretanje
-
-### Preduslovi
-- Android 8.0 (API 26) ili noviji
-- Minimalno 100MB slobodnog prostora
-
-### Korak 1: Preuzmite APK
-Preuzmite najnoviju verziju APK fajla sa [http://softeng.pmf.kg.ac.rs:10036/](http://softeng.pmf.kg.ac.rs:10036/)
-
-### Korak 2: Instalirajte
-1. Otvorite preuzeti APK fajl
-2. Dozvolite instalaciju sa nepoznatih izvora ako je potrebno
-3. Pratite uputstva na ekranu
-
-### Korak 3: Registracija
-1. Pokrenite aplikaciju
-2. Kliknite na "Registruj se"
-3. Unesite akademski email (mora biti sa domenom obrazovne institucije)
-4. Proverite email i potvrdite nalog
-5. Završite registraciju popunjavanjem profila
+1. ✅ Registration and verification with academic email
+2. ✅ User profile and interest system
+3. ✅ Display of recommended users
+4. ✅ Advanced search with filters
+5. ✅ Creating meeting requests
+6. ✅ Accepting invitations and chat system
+7. ✅ Security, reports, and blocking
+8. ✅ Map without exact GPS location display
 
 ---
 
-## 🔐 Bezbednosne Mere
+## 📱 Installation and Launch
 
-- **Email verifikacija** - Obavezna potvrda akademskog email-a
-- **Computer Vision** - Automatska provera profilnih fotografija
-- **JWT autentifikacija** - Sigurna autentifikacija korisnika
-- **Rate limiting** - Zaštita od spam-a i zloupotrebe
-- **Middleware provera** - Real-time provera ban statusa
-- **Enkripcija** - Sigurna komunikacija preko HTTPS
-- **Privacy by design** - GPS zona umesto tačne lokacije
+### Prerequisites
+- Android 8.0 (API 26) or newer
+- Minimum 100MB free storage
 
----
+### Step 1: Download APK
+Download the latest APK version from [http://softeng.pmf.kg.ac.rs:10036/](http://softeng.pmf.kg.ac.rs:10036/)
 
-## 👨‍💻 Tim
+### Step 2: Install
+1. Open the downloaded APK file
+2. Allow installation from unknown sources if needed
+3. Follow on-screen instructions
 
-**Projekat razvijen u okviru kursa Programiranje Mobilnih Uređaja**
-- Institut za matematiku i informatiku
-- PMF Kragujevac
-- Akademska godina 2025/2026
-
----
-
-## 📄 Licenca
-
-Ovaj projekat je razvijen u obrazovne svrhe kao deo kursa PMU na PMF-u u Kragujevcu.
+### Step 3: Registration
+1. Launch the application
+2. Click "Sign up"
+3. Enter academic email (must be from educational institution domain)
+4. Check email and confirm account
+5. Complete registration by filling out profile
 
 ---
 
-## 🐛 Prijava Grešaka
+## 🔐 Security Measures
 
-Ukoliko pronađete greške ili imate sugestije, možete:
-1. Kreirati issue na GitLab repozitorijumu
-2. Kontaktirati razvojni tim preko službenih kanala
+- **Email verification** - Required confirmation of academic email
+- **Computer Vision** - Automatic profile photo check
+- **JWT authentication** - Secure user authentication
+- **Rate limiting** - Protection against spam and abuse
+- **Middleware check** - Real-time ban status verification
+- **Encryption** - Secure communication via HTTPS
+- **Privacy by design** - GPS zone instead of exact location
 
 ---
 
-## 📞 Kontakt
+## 👨‍💻 Team
 
-Za dodatna pitanja i informacije, kontaktirajte tim projekta preko:
-- GitLab repozitorijuma
+**Project developed as part of Mobile Application Development course**
+- Institute of Mathematics and Computer Science
+- Faculty of Science, Kragujevac
+- Academic year 2025/2026
+
+---
+
+## 📄 License
+
+This project was developed for educational purposes as part of the Mobile Application Development course at the Faculty of Science in Kragujevac.
+
+---
+
+## 🐛 Bug Reporting
+
+If you find bugs or have suggestions, you can:
+1. Create an issue on the GitLab repository
+2. Contact the development team through official channels
+
+---
+
+## 📞 Contact
+
+For additional questions and information, contact the project team via:
+- GitLab repository
 - Email: meadow2090@gmail.com
 
 ---
 
-**🌿 Meadow - Povezujemo studente, gradimo zajednicu! 🎓**
+**🌿 Meadow - Connecting students, building community! 🎓**
